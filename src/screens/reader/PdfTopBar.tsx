@@ -1,4 +1,4 @@
-import { ArrowLeft, Bookmark, LayoutGrid, Search, SlidersHorizontal } from 'lucide-react';
+import { ArrowLeft, Bookmark, Highlighter, LayoutGrid, Search, SlidersHorizontal } from 'lucide-react';
 import { IconButton } from '@/components/ui/Button';
 import { cn } from '@/utils/cn';
 import type { PdfPanelKind } from './pdfPanels';
@@ -42,6 +42,14 @@ export function PdfTopBar({ visible, title, position, activePanel, onBack, onOpe
           onClick={() => onOpenPanel('search')}
         >
           <Search size={20} strokeWidth={1.9} />
+        </IconButton>
+        <IconButton
+          label="Notas y anotaciones"
+          variant={activePanel === 'annotations' ? 'soft' : 'ghost'}
+          active={activePanel === 'annotations'}
+          onClick={() => onOpenPanel('annotations')}
+        >
+          <Highlighter size={20} strokeWidth={1.9} />
         </IconButton>
         <IconButton
           label="Marcadores"

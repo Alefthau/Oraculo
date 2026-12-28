@@ -1,9 +1,10 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Bookmark,
   CircleAlert,
+  Highlighter,
   LayoutGrid,
   LoaderCircle,
   Lock,
@@ -14,8 +15,12 @@ import {
 import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/ui/Toast';
 import { useLibrary } from '@/library/LibraryContext';
+import type { Annotation, AnnotationColorKey } from '@/models';
 import { ROUTES } from '@/navigation/routes';
 import type { PdfEngine, PdfLink } from '@/reader/pdf/PdfEngine';
+import type { PdfAnnotationClick, PdfAnnotationMark } from '@/reader/pdf/pdfAnnotations';
+import { pageChapterLabel, pageLocator, pagePercentage, parsePageLocator } from '@/reader/pdf/pdfLocator';
+import { capturePdfSelection, type PdfSelectionInfo } from '@/reader/pdf/pdfSelection';
 import { READER_THEME_COLORS } from '@/reader/epub/epubTheme';
 import { mapReaderKey, type ReaderTapZone } from '@/reader/epub/readerKeys';
 import type { PdfSearchMatch } from '@/reader/pdf/pdfText';
@@ -25,7 +30,9 @@ import {
   type PdfRotation,
   type PdfZoomMode,
 } from '@/reader/pdf/pdfView';
+import { bookTextAnnotations, normalizeAnnotationColor } from '@/services/reading/annotationQueries';
 import { usePreferences } from '@/settings/PreferencesContext';
+import { copyTextToClipboard } from '@/utils/clipboard';
 import { PdfBookmarksPanel } from './PdfBookmarksPanel';
 import { PdfBottomBar } from './PdfBottomBar';
 import { PdfNavigationPanel } from './PdfNavigationPanel';
@@ -34,7 +41,10 @@ import { PdfSearchBar } from './PdfSearchBar';
 import { PdfSearchPanel } from './PdfSearchPanel';
 import { PdfSettingsPanel } from './PdfSettingsPanel';
 import { PdfTopBar } from './PdfTopBar';
+import { ReaderAnnotationEditor, type AnnotationEditorValues } from './ReaderAnnotationEditor';
+import { ReaderAnnotationsPanel } from './ReaderAnnotationsPanel';
 import { ReaderSheet } from './ReaderSheet';
+import { ReaderSelectionMenu, type SelectionAnchorRect } from './ReaderSelectionMenu';
 import type { PdfPanelKind } from './pdfPanels';
 import { usePdfReader } from './usePdfReader';
 
@@ -49,6 +59,11 @@ const PANEL_META: Record<PdfPanelKind, { title: string; subtitle: string; icon: 
   nav: { title: 'Navegación', subtitle: 'Índice del PDF y miniaturas', icon: <LayoutGrid size={18} /> },
   search: { title: 'Buscar en el PDF', subtitle: 'Palabras o frases en todas las páginas', icon: <Search size={18} /> },
   bookmarks: { title: 'Marcadores', subtitle: 'Vuelve a las páginas que guardes', icon: <Bookmark size={18} /> },
+  annotations: {
+    title: 'Notas y anotaciones',
+    subtitle: 'Resaltados, subrayados y notas del PDF',
+    icon: <Highlighter size={18} />,
+  },
   settings: { title: 'Ajustes de vista', subtitle: 'Disposición, zoom y rotación', icon: <SlidersHorizontal size={18} /> },
 };
 
@@ -67,6 +82,9 @@ interface PdfContinuousListProps {
   onLinkPage: (page: number) => void;
   onLinkUrl: (url: string) => void;
   onTap: (zone: ReaderTapZone) => void;
+  annotationsByPage: Map<number, PdfAnnotationMark[]>;
+  activeAnnotationId: string | null;
+  onAnnotationClick: (click: PdfAnnotationClick) => void;
 }
 
 /**
@@ -89,6 +107,9 @@ const PdfContinuousList = memo(function PdfContinuousList({
   onLinkPage,
   onLinkUrl,
   onTap,
+  annotationsByPage,
+  activeAnnotationId,
+  onAnnotationClick,
 }: PdfContinuousListProps) {
   const pages = useMemo(() => Array.from({ length: pageCount }, (_, index) => index + 1), [pageCount]);
   return (
@@ -122,6 +143,9 @@ const PdfContinuousList = memo(function PdfContinuousList({
               loadLinks={loadLinks}
               onLinkPage={onLinkPage}
               onLinkUrl={onLinkUrl}
+              annotations={annotationsByPage.get(pageNumber)}
+              activeAnnotationId={activeAnnotationId}
+              onAnnotationClick={onAnnotationClick}
             />
           </div>
         );
@@ -138,8 +162,9 @@ const PdfContinuousList = memo(function PdfContinuousList({
 export function PdfReaderScreen() {
   const { bookId = '' } = useParams();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { toast } = useToast();
-  const { books } = useLibrary();
+  const { books, annotations, addAnnotation, updateAnnotation, removeAnnotation } = useLibrary();
   const { preferences } = usePreferences();
   const book = useMemo(() => books.find((item) => item.id === bookId), [books, bookId]);
 
@@ -149,6 +174,12 @@ export function PdfReaderScreen() {
   const [panel, setPanel] = useState<PdfPanelKind | null>(null);
   const [chromeVisible, setChromeVisible] = useState(true);
   const [immersive, setImmersive] = useState(false);
+  const [selection, setSelection] = useState<PdfSelectionInfo | null>(null);
+  const [selectionBusy, setSelectionBusy] = useState(false);
+  const [noteDraft, setNoteDraft] = useState<PdfSelectionInfo | null>(null);
+  const [editing, setEditing] = useState<{ id: string; rect: SelectionAnchorRect | null } | null>(null);
+  const [editBusy, setEditBusy] = useState(false);
+  const [activeAnnotationId, setActiveAnnotationId] = useState<string | null>(null);
   const [visiblePages, setVisiblePages] = useState<Set<number>>(() => new Set());
   const [passwordInput, setPasswordInput] = useState('');
   const [avail, setAvail] = useState(() => ({
@@ -170,6 +201,9 @@ export function PdfReaderScreen() {
   actionsRef.current = actions;
   const currentPageRef = useRef(currentPage);
   currentPageRef.current = currentPage;
+  const jumpedAnnRef = useRef<string | null>(null);
+  const overlayOpenRef = useRef(false);
+  overlayOpenRef.current = Boolean(selection || noteDraft || editing);
 
   const colors = READER_THEME_COLORS[preferences.theme];
   const themeStyle = {
@@ -261,6 +295,96 @@ export function PdfReaderScreen() {
     const id = requestAnimationFrame(() => scrollToPage(currentPageRef.current));
     return () => cancelAnimationFrame(id);
   }, [status, view.layout, view.zoomMode, view.zoomPercent, view.rotation, avail.width, avail.height, scrollToPage]);
+
+  // --- Anotaciones del libro agrupadas por página ---
+  const bookAnnotations = useMemo(() => bookTextAnnotations(annotations, bookId), [annotations, bookId]);
+
+  const annotationsByPage = useMemo(() => {
+    const map = new Map<number, PdfAnnotationMark[]>();
+    for (const annotation of bookAnnotations) {
+      const page = annotation.page ?? parsePageLocator(annotation.locator);
+      if (!page) continue;
+      const mark: PdfAnnotationMark = {
+        id: annotation.id,
+        type: annotation.type,
+        color: normalizeAnnotationColor(annotation.color),
+        rects: annotation.rects ?? [],
+        quote: annotation.quote,
+        note: annotation.note,
+      };
+      const list = map.get(page);
+      if (list) list.push(mark);
+      else map.set(page, [mark]);
+    }
+    return map;
+  }, [bookAnnotations]);
+
+  const editingAnnotation = useMemo(() => {
+    if (!editing) return null;
+    return bookAnnotations.find((item) => item.id === editing.id) ?? null;
+  }, [bookAnnotations, editing]);
+
+  useEffect(() => {
+    if (editing && !editingAnnotation) setEditing(null);
+  }, [editing, editingAnnotation]);
+
+  // La marca activa (recién abierta desde el panel o la ficha) se destaca unos segundos.
+  useEffect(() => {
+    if (!activeAnnotationId) return undefined;
+    const timer = window.setTimeout(() => setActiveAnnotationId(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [activeAnnotationId]);
+
+  // Al cambiar de página se oculta el menú de selección.
+  useEffect(() => {
+    setSelection(null);
+  }, [currentPage]);
+
+  // --- Selección de texto sobre las páginas ---
+  useEffect(() => {
+    if (status !== 'ready') return undefined;
+    const scroller = scrollerRef.current;
+    if (!scroller) return undefined;
+    let timer: number | null = null;
+    const schedule = () => {
+      if (timer != null) window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        timer = null;
+        setSelection(capturePdfSelection(scrollerRef.current));
+      }, 220);
+    };
+    const onSelectionChange = () => {
+      const current = window.getSelection();
+      if (!current || current.isCollapsed) return; // Pulsar un botón del menú no debe cerrarlo.
+      schedule();
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Element | null;
+      if (target && typeof target.closest === 'function' && target.closest('.pdf-annotation, .pdf-annotation-note')) return;
+      setSelection(null);
+      setNoteDraft(null);
+    };
+    document.addEventListener('selectionchange', onSelectionChange);
+    scroller.addEventListener('pointerdown', onPointerDown, true);
+    return () => {
+      document.removeEventListener('selectionchange', onSelectionChange);
+      scroller.removeEventListener('pointerdown', onPointerDown, true);
+      if (timer != null) window.clearTimeout(timer);
+    };
+  }, [status]);
+
+  // Salto directo desde la ficha: /read/:id?ann=<id>
+  const targetAnnotationId = searchParams.get('ann');
+  useEffect(() => {
+    if (status !== 'ready' || !targetAnnotationId || jumpedAnnRef.current === targetAnnotationId) return;
+    const target = bookAnnotations.find((item) => item.id === targetAnnotationId);
+    if (!target) return;
+    const page = target.page ?? parsePageLocator(target.locator);
+    if (!page) return;
+    jumpedAnnRef.current = targetAnnotationId;
+    actionsRef.current.goToPage(page);
+    setActiveAnnotationId(target.id);
+  }, [bookAnnotations, status, targetAnnotationId]);
 
   // --- Páginas que se dibujan alrededor de la ventana visible (continuo) ---
   useEffect(() => {
@@ -421,6 +545,7 @@ export function PdfReaderScreen() {
 
   const handleTap = useCallback(
     (zone: ReaderTapZone) => {
+      setSelection(null);
       if (layoutRef.current === 'single') {
         if (zone === 'left') actionsRef.current.prev();
         else if (zone === 'right') actionsRef.current.next();
@@ -435,6 +560,7 @@ export function PdfReaderScreen() {
   const openPanel = useCallback((kind: PdfPanelKind) => {
     setChromeVisible(true);
     setImmersive(false);
+    setSelection(null);
     setPanel(kind);
   }, []);
 
@@ -447,6 +573,7 @@ export function PdfReaderScreen() {
       const target = event.target as HTMLElement | null;
       const tag = target?.tagName?.toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) return;
+      if (overlayOpenRef.current) return;
       if (event.altKey || event.ctrlKey || event.metaKey) return;
       const current = actionsRef.current;
       const key = event.key;
@@ -545,6 +672,145 @@ export function PdfReaderScreen() {
     setPanel(null);
   }, []);
 
+  // --- Anotaciones: resaltar, subrayar, notas y edición ---
+  const dismissSelection = useCallback(() => {
+    setSelection(null);
+    window.getSelection()?.removeAllRanges();
+  }, []);
+
+  const createSelectionAnnotation = useCallback(
+    async (type: 'highlight' | 'underline', color: AnnotationColorKey) => {
+      const current = selection;
+      if (!current || selectionBusy) return;
+      setSelectionBusy(true);
+      try {
+        await addAnnotation({
+          bookId,
+          type,
+          locator: pageLocator(current.page),
+          page: current.page,
+          rects: current.rects,
+          quote: current.text,
+          color,
+          chapter: pageChapterLabel(current.page, pageCount),
+          percentage: pagePercentage(current.page, pageCount),
+        });
+        toast(type === 'highlight' ? 'Resaltado guardado.' : 'Subrayado guardado.');
+        setSelection(null);
+        window.getSelection()?.removeAllRanges();
+      } catch {
+        toast('No se pudo guardar la anotación.', { tone: 'error' });
+      } finally {
+        setSelectionBusy(false);
+      }
+    },
+    [addAnnotation, bookId, pageCount, selection, selectionBusy, toast],
+  );
+
+  const handleStartNote = useCallback(() => {
+    if (!selection) return;
+    setNoteDraft(selection);
+    setSelection(null);
+  }, [selection]);
+
+  const handleCancelNoteDraft = useCallback(() => {
+    setNoteDraft(null);
+    window.getSelection()?.removeAllRanges();
+  }, []);
+
+  const handleSaveNoteDraft = useCallback(
+    async (values: AnnotationEditorValues) => {
+      const draft = noteDraft;
+      if (!draft || editBusy) return;
+      setEditBusy(true);
+      try {
+        await addAnnotation({
+          bookId,
+          type: 'note',
+          locator: pageLocator(draft.page),
+          page: draft.page,
+          rects: draft.rects,
+          quote: draft.text,
+          note: values.note,
+          color: values.color,
+          chapter: pageChapterLabel(draft.page, pageCount),
+          percentage: pagePercentage(draft.page, pageCount),
+        });
+        toast('Nota guardada.');
+        setNoteDraft(null);
+        window.getSelection()?.removeAllRanges();
+      } catch {
+        toast('No se pudo guardar la nota.', { tone: 'error' });
+      } finally {
+        setEditBusy(false);
+      }
+    },
+    [addAnnotation, bookId, editBusy, noteDraft, pageCount, toast],
+  );
+
+  const handleCopySelection = useCallback(async () => {
+    if (!selection) return;
+    const copied = await copyTextToClipboard(selection.text);
+    toast(copied ? 'Texto copiado.' : 'No se pudo copiar el texto.', copied ? undefined : { tone: 'error' });
+  }, [selection, toast]);
+
+  const handleAnnotationClick = useCallback((click: PdfAnnotationClick) => {
+    setSelection(null);
+    setNoteDraft(null);
+    setEditing({ id: click.id, rect: click.rect });
+  }, []);
+
+  const handleCopyAnnotation = useCallback(
+    async (annotation: Annotation) => {
+      const text = annotation.quote ?? annotation.note ?? '';
+      if (!text) return;
+      const copied = await copyTextToClipboard(text);
+      toast(copied ? 'Texto copiado.' : 'No se pudo copiar el texto.', copied ? undefined : { tone: 'error' });
+    },
+    [toast],
+  );
+
+  const handleSaveEdit = useCallback(
+    async (values: AnnotationEditorValues) => {
+      const target = editingAnnotation;
+      if (!target || editBusy) return;
+      setEditBusy(true);
+      try {
+        await updateAnnotation(target.id, { note: values.note, color: values.color });
+        toast('Anotación actualizada.');
+        setEditing(null);
+      } catch {
+        toast('No se pudo actualizar la anotación.', { tone: 'error' });
+      } finally {
+        setEditBusy(false);
+      }
+    },
+    [editBusy, editingAnnotation, toast, updateAnnotation],
+  );
+
+  const handleDeleteEditing = useCallback(async () => {
+    const target = editingAnnotation;
+    if (!target || editBusy) return;
+    setEditBusy(true);
+    try {
+      await removeAnnotation(target.id);
+      toast('Anotación eliminada.');
+      setEditing(null);
+    } catch {
+      toast('No se pudo eliminar la anotación.', { tone: 'error' });
+    } finally {
+      setEditBusy(false);
+    }
+  }, [editBusy, editingAnnotation, removeAnnotation, toast]);
+
+  const handleJumpToAnnotation = useCallback((annotation: Annotation) => {
+    const page = annotation.page ?? parsePageLocator(annotation.locator);
+    setPanel(null);
+    setSelection(null);
+    if (page) actionsRef.current.goToPage(page);
+    setActiveAnnotationId(annotation.id);
+  }, []);
+
   const handleZoomIn = useCallback(() => actionsRef.current.zoomBy(1, zoomRef.current), []);
   const handleZoomOut = useCallback(() => actionsRef.current.zoomBy(-1, zoomRef.current), []);
 
@@ -611,6 +877,9 @@ export function PdfReaderScreen() {
                   loadLinks={actions.getLinks}
                   onLinkPage={handleLinkPage}
                   onLinkUrl={handleLinkUrl}
+                  annotations={annotationsByPage.get(currentPage)}
+                  activeAnnotationId={activeAnnotationId}
+                  onAnnotationClick={handleAnnotationClick}
                 />
               </div>
             ) : (
@@ -629,6 +898,9 @@ export function PdfReaderScreen() {
                 onLinkPage={handleLinkPage}
                 onLinkUrl={handleLinkUrl}
                 onTap={handleTap}
+                annotationsByPage={annotationsByPage}
+                activeAnnotationId={activeAnnotationId}
+                onAnnotationClick={handleAnnotationClick}
               />
             )}
           </div>
@@ -786,6 +1058,15 @@ export function PdfReaderScreen() {
             onJump={handleJumpToBookmark}
           />
         )}
+        {panel === 'annotations' && (
+          <ReaderAnnotationsPanel
+            bookId={bookId}
+            format="pdf"
+            currentPage={currentPage}
+            pageCount={pageCount}
+            onJump={handleJumpToAnnotation}
+          />
+        )}
         {panel === 'settings' && (
           <PdfSettingsPanel
             view={view}
@@ -799,6 +1080,50 @@ export function PdfReaderScreen() {
           />
         )}
       </ReaderSheet>
+
+      {status === 'ready' && selection && !noteDraft && !editing && (
+        <ReaderSelectionMenu
+          rect={selection.rect}
+          canMark={selection.rects.length > 0}
+          onHighlight={(color) => void createSelectionAnnotation('highlight', color)}
+          onUnderline={(color) => void createSelectionAnnotation('underline', color)}
+          onNote={handleStartNote}
+          onCopy={() => void handleCopySelection()}
+          onClose={dismissSelection}
+          busy={selectionBusy}
+        />
+      )}
+
+      {noteDraft && (
+        <ReaderAnnotationEditor
+          key={`note-${noteDraft.page}-${noteDraft.text.slice(0, 24)}`}
+          mode="create"
+          type="note"
+          quote={noteDraft.text}
+          color="yellow"
+          rect={noteDraft.rect}
+          busy={editBusy}
+          onSave={(values) => void handleSaveNoteDraft(values)}
+          onClose={handleCancelNoteDraft}
+        />
+      )}
+
+      {editingAnnotation && (
+        <ReaderAnnotationEditor
+          key={editingAnnotation.id}
+          mode="edit"
+          type={editingAnnotation.type}
+          quote={editingAnnotation.quote}
+          note={editingAnnotation.note}
+          color={editingAnnotation.color}
+          rect={editing?.rect ?? null}
+          busy={editBusy}
+          onSave={(values) => void handleSaveEdit(values)}
+          onDelete={() => void handleDeleteEditing()}
+          onCopy={() => void handleCopyAnnotation(editingAnnotation)}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </div>
   );
 }

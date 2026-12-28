@@ -9,6 +9,7 @@ import {
 } from '@/storage/repositories';
 import {
   clearEverything,
+  createAnnotation,
   loadDemoLibrary,
   LOCAL_SOURCE_ID,
   removeBook,
@@ -16,6 +17,7 @@ import {
   saveReadingProgress,
   setReadingStatus,
   toggleFavorite,
+  updateAnnotation,
 } from './libraryService';
 
 beforeEach(async () => {
@@ -136,5 +138,94 @@ describe('servicio de biblioteca', () => {
     expect(await annotationsRepository.get('bm-test')).toBeDefined();
     await removeBook(book.id);
     expect(await annotationsRepository.get('bm-test')).toBeUndefined();
+  });
+
+  it('crea anotaciones PDF con página y rectángulos válidos', async () => {
+    const snapshot = await loadDemoLibrary();
+    const book = snapshot.books[0];
+    const created = await createAnnotation({
+      bookId: book.id,
+      type: 'highlight',
+      locator: 'page:4',
+      page: 4,
+      quote: '  La presión atmosférica desciende  ',
+      color: 'blue',
+      chapter: 'Página 4 de 40',
+      percentage: 10.04,
+      rects: [
+        { x0: 10, y0: 20, x1: 60, y1: 32 },
+        { x0: 10, y0: 20, x1: 10, y1: 32 },
+        { x0: 10, y0: 20, x1: Number.NaN, y1: 32 },
+      ],
+    });
+    expect(created.page).toBe(4);
+    expect(created.quote).toBe('La presión atmosférica desciende');
+    expect(created.percentage).toBe(10);
+    expect(created.rects).toEqual([{ x0: 10, y0: 20, x1: 60, y1: 32 }]);
+    const stored = await annotationsRepository.get(created.id);
+    expect(stored?.page).toBe(4);
+    expect(stored?.rects).toHaveLength(1);
+
+    const withoutRects = await createAnnotation({
+      bookId: book.id,
+      type: 'note',
+      locator: 'page:5',
+      page: 5.4,
+      note: '  Recordar este dato  ',
+      rects: [{ x0: 5, y0: 5, x1: 5, y1: 9 }],
+    });
+    expect(withoutRects.page).toBe(5);
+    expect(withoutRects.note).toBe('Recordar este dato');
+    expect(withoutRects.rects).toBeUndefined();
+
+    const noPage = await createAnnotation({
+      bookId: book.id,
+      type: 'note',
+      locator: 'epubcfi(/6/2!/4/2)',
+      page: -3,
+    });
+    expect(noPage.page).toBeUndefined();
+  });
+
+  it('edita el color y la nota de una anotación, y permite vaciar la nota', async () => {
+    const snapshot = await loadDemoLibrary();
+    const book = snapshot.books[0];
+    const created = await createAnnotation({
+      bookId: book.id,
+      type: 'highlight',
+      locator: 'page:2',
+      page: 2,
+      quote: 'Una cita',
+      color: 'yellow',
+    });
+    expect(created.note).toBeUndefined();
+    const withNote = await updateAnnotation(created, { note: '  Comentario nuevo  ', color: 'green' });
+    expect(withNote.note).toBe('Comentario nuevo');
+    expect(withNote.color).toBe('green');
+    expect(withNote.updatedAt >= created.updatedAt).toBe(true);
+    expect((await annotationsRepository.get(created.id))?.note).toBe('Comentario nuevo');
+
+    const cleared = await updateAnnotation(withNote, { note: '' });
+    expect(cleared.note).toBeUndefined();
+    expect(cleared.color).toBe('green');
+    expect((await annotationsRepository.get(created.id))?.note).toBeUndefined();
+
+    const untouched = await updateAnnotation(cleared, { color: 'pink' });
+    expect(untouched.note).toBeUndefined();
+    expect(untouched.color).toBe('pink');
+  });
+
+  it('retirar la demostración borra también las anotaciones de sus libros', async () => {
+    await loadDemoLibrary();
+    const demo = await createAnnotation({
+      bookId: 'demo-book-quijote',
+      type: 'highlight',
+      locator: 'epubcfi(/6/2!/4/2)',
+      quote: 'En un lugar de la Mancha',
+      color: 'yellow',
+    });
+    const snapshot = await removeDemoLibrary();
+    expect(snapshot.annotations.some((item) => item.id === demo.id)).toBe(false);
+    expect(await annotationsRepository.get(demo.id)).toBeUndefined();
   });
 });

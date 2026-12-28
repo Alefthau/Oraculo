@@ -1,6 +1,12 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
+import { StickyNote } from 'lucide-react';
 import type { PdfEngine, PdfLink } from '@/reader/pdf/PdfEngine';
-import { applyTransform, type PdfRect, type PdfSearchMatch } from '@/reader/pdf/pdfText';
+import {
+  rectToBox,
+  type PdfAnnotationClick,
+  type PdfAnnotationMark,
+} from '@/reader/pdf/pdfAnnotations';
+import type { PdfSearchMatch } from '@/reader/pdf/pdfText';
 import { scaledPageSize, type PdfRotation } from '@/reader/pdf/pdfView';
 import type { ReaderTapZone } from '@/reader/epub/readerKeys';
 import { cn } from '@/utils/cn';
@@ -37,6 +43,11 @@ export interface PdfPageViewProps {
   loadLinks?: (page: number) => Promise<PdfLink[]>;
   onLinkPage?: (page: number) => void;
   onLinkUrl?: (url: string) => void;
+  /** Anotaciones de esta página (resaltados, subrayados y notas). */
+  annotations?: PdfAnnotationMark[];
+  /** Anotación que se acaba de abrir desde el panel o la ficha. */
+  activeAnnotationId?: string | null;
+  onAnnotationClick?: (click: PdfAnnotationClick) => void;
 }
 
 function isCancelledError(error: unknown): boolean {
@@ -49,17 +60,6 @@ interface Box {
   top: number;
   width: number;
   height: number;
-}
-
-function rectToBox(rect: PdfRect, transform: number[]): Box | null {
-  const [ax, ay] = applyTransform([rect.x0, rect.y0], transform);
-  const [bx, by] = applyTransform([rect.x1, rect.y1], transform);
-  const left = Math.min(ax, bx);
-  const top = Math.min(ay, by);
-  const width = Math.abs(bx - ax);
-  const height = Math.abs(by - ay);
-  if (![left, top, width, height].every(Number.isFinite) || width <= 0 || height <= 0) return null;
-  return { left, top, width, height };
 }
 
 /**
@@ -80,6 +80,9 @@ function PdfPageViewComponent({
   loadLinks,
   onLinkPage,
   onLinkUrl,
+  annotations,
+  activeAnnotationId = null,
+  onAnnotationClick,
 }: PdfPageViewProps) {
   const metrics = engine.getPageMetrics(pageNumber);
   const totalRotation = ((metrics.rotation + rotation) % 360 + 360) % 360;
@@ -96,6 +99,15 @@ function PdfPageViewComponent({
   const [links, setLinks] = useState<PdfLink[]>([]);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+
+  // La matriz del viewport queda en el DOM para poder convertir una selección
+  // de texto en coordenadas del PDF (ver pdfSelection.ts).
+  useEffect(() => {
+    const element = pageRef.current;
+    if (!element) return;
+    if (transform) element.dataset.pdfTransform = transform.join(',');
+    else delete element.dataset.pdfTransform;
+  }, [transform]);
 
   const clearTapTimer = useCallback(() => {
     if (tapTimerRef.current) {
@@ -236,6 +248,33 @@ function PdfPageViewComponent({
     return boxes;
   }, [transform, links]);
 
+  const annotationBoxes = useMemo(() => {
+    if (!transform || !annotations || annotations.length === 0) {
+      return [] as Array<Box & { key: string; annotation: PdfAnnotationMark; active: boolean }>;
+    }
+    const boxes: Array<Box & { key: string; annotation: PdfAnnotationMark; active: boolean }> = [];
+    for (const annotation of annotations) {
+      if (!annotation.rects || annotation.rects.length === 0) continue;
+      annotation.rects.forEach((rect, rectIndex) => {
+        const box = rectToBox(rect, transform);
+        if (box) {
+          boxes.push({
+            ...box,
+            key: `${annotation.id}-${rectIndex}`,
+            annotation,
+            active: annotation.id === activeAnnotationId,
+          });
+        }
+      });
+    }
+    return boxes;
+  }, [transform, annotations, activeAnnotationId]);
+
+  const pageNotes = useMemo(
+    () => (annotations ?? []).filter((annotation) => !annotation.rects || annotation.rects.length === 0),
+    [annotations],
+  );
+
   const handleClick = (event: MouseEvent<HTMLDivElement>) => {
     if (!onTap) return;
     const target = event.target as HTMLElement;
@@ -292,6 +331,69 @@ function PdfPageViewComponent({
               style={{ left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` }}
             />
           ))}
+        </div>
+      )}
+      {render && transform && (annotationBoxes.length > 0 || pageNotes.length > 0) && (
+        <div className="pdf-annotations">
+          {annotationBoxes.map(({ key, annotation, active, ...box }) => {
+            const typeLabel =
+              annotation.type === 'note' ? 'Nota' : annotation.type === 'underline' ? 'Subrayado' : 'Resaltado';
+            const snippet = (annotation.quote || annotation.note || '').replace(/\s+/g, ' ').trim();
+            const label = `${typeLabel}${snippet ? `: ${snippet.slice(0, 60)}` : ''}`;
+            return (
+              <button
+                key={key}
+                type="button"
+                className={cn(
+                  'pdf-annotation',
+                  `pdf-annotation--${annotation.type}`,
+                  `pdf-annotation--${annotation.color}`,
+                  active && 'is-active',
+                )}
+                style={{ left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` }}
+                aria-label={label}
+                title={label}
+                data-annotation-id={annotation.id}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  const rect = event.currentTarget.getBoundingClientRect();
+                  onAnnotationClick?.({
+                    id: annotation.id,
+                    rect: { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom },
+                  });
+                }}
+              />
+            );
+          })}
+          {pageNotes.map((annotation, index) => {
+            const snippet = (annotation.note || '').replace(/\s+/g, ' ').trim();
+            const label = `Nota en la página ${pageNumber}${snippet ? `: ${snippet.slice(0, 60)}` : ''}`;
+            return (
+              <button
+                key={annotation.id}
+                type="button"
+                className={cn(
+                  'pdf-annotation-note',
+                  `pdf-annotation-note--${annotation.color}`,
+                  annotation.id === activeAnnotationId && 'is-active',
+                )}
+                style={{ top: `${10 + index * 36}px` }}
+                aria-label={label}
+                title={label}
+                data-annotation-id={annotation.id}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  const rect = event.currentTarget.getBoundingClientRect();
+                  onAnnotationClick?.({
+                    id: annotation.id,
+                    rect: { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom },
+                  });
+                }}
+              >
+                <StickyNote size={16} aria-hidden="true" />
+              </button>
+            );
+          })}
         </div>
       )}
       {linkBoxes.length > 0 && (

@@ -97,8 +97,13 @@ export const FEATURES: Record<FeatureId, FeatureCopy> = {
     title: 'Marcadores, notas y resaltados',
     phase: 6,
     summary:
-      'Los marcadores ya están disponibles en el lector. Los resaltados con color y las notas asociadas a un fragmento llegarán en la Fase 6.',
-    bullets: ['Marcadores disponibles en el lector', 'Resaltados con color', 'Notas asociadas a un fragmento'],
+      'Ya disponibles en los lectores EPUB y PDF: marcadores, resaltados y subrayados con color, notas asociadas a un fragmento o a una página y exportación a Markdown desde la ficha.',
+    bullets: [
+      'Marcadores de lectura en EPUB y PDF',
+      'Resaltados y subrayados con color',
+      'Notas de texto y panel «Notas y anotaciones»',
+      'Exportación a Markdown desde la ficha',
+    ],
   },
   drive: {
     id: 'drive',

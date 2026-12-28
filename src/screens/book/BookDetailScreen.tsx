@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
+  Bookmark,
   BookOpen,
   ChevronLeft,
   Download,
@@ -25,12 +26,17 @@ import { PendingFeatureDialog } from '@/components/feedback/PendingFeatureDialog
 import { useLibrary } from '@/library/LibraryContext';
 import { getAuthorLine, getBookProgressPercent, getTagNames } from '@/library/selectors';
 import {
+  ANNOTATION_COLORS,
+  ANNOTATION_TYPE_LABELS,
   BOOK_FORMAT_LABELS,
   READING_STATUSES,
   READING_STATUS_LABELS,
+  type Annotation,
   type ReadingStatus,
 } from '@/models';
 import { ROUTES } from '@/navigation/routes';
+import { buildAnnotationsMarkdown, annotationsFileName, downloadTextFile } from '@/services/reading/annotationExport';
+import { bookTextAnnotations, normalizeAnnotationColor, sortAnnotations } from '@/services/reading/annotationQueries';
 import type { FeatureId } from '@/translations';
 import { formatBytes, formatDate, formatLanguage, formatPublicationDate, formatRelativeDate } from '@/utils/format';
 
@@ -70,6 +76,14 @@ export function BookDetailScreen() {
 
   const book = useMemo(() => books.find((item) => item.id === bookId), [books, bookId]);
   const lookup = useMemo(() => ({ authorsById, tagsById }), [authorsById, tagsById]);
+  const bookAnnotations = useMemo(
+    () => (book ? sortAnnotations(bookTextAnnotations(library.annotations, book.id)) : []),
+    [book, library.annotations],
+  );
+  const bookmarks = useMemo(
+    () => (book ? library.annotations.filter((item) => item.bookId === book.id && item.type === 'bookmark') : []),
+    [book, library.annotations],
+  );
 
   if (status === 'loading') {
     return (
@@ -170,6 +184,26 @@ export function BookDetailScreen() {
   };
 
   const readLabel = percent >= 100 ? 'Volver a leer' : percent > 0 ? 'Seguir leyendo' : 'Leer';
+
+  const canOpenReader = !book.isDemo && (book.format === 'epub' || book.format === 'pdf') && Boolean(book.fileRef);
+
+  const handleExportAnnotations = () => {
+    try {
+      const markdown = buildAnnotationsMarkdown(book, bookAnnotations, { authorLine });
+      downloadTextFile(annotationsFileName(book), markdown);
+      toast('Notas exportadas a Markdown.');
+    } catch {
+      toast('No se pudieron exportar las notas.', { tone: 'error' });
+    }
+  };
+
+  const annotationWhere = (annotation: Annotation): string => {
+    const parts: string[] = [];
+    if (annotation.chapter?.trim()) parts.push(annotation.chapter.trim());
+    if (annotation.page != null) parts.push(`Página ${annotation.page}`);
+    if (annotation.percentage != null && Number.isFinite(annotation.percentage)) parts.push(`${Math.round(annotation.percentage)} %`);
+    return parts.join(' · ');
+  };
 
   const handleRemoveBook = async () => {
     setBusy(true);
@@ -300,6 +334,76 @@ export function BookDetailScreen() {
                     </div>
                   ))}
                 </dl>
+              </section>
+
+              <section className="detail-section detail-anns" aria-labelledby="annotations-title">
+                <div className="detail-anns__head">
+                  <h2 id="annotations-title" className="detail-section__title">
+                    Notas y anotaciones
+                    <span className="detail-anns__count">{bookAnnotations.length}</span>
+                  </h2>
+                  {bookAnnotations.length > 0 && (
+                    <Button variant="secondary" size="sm" icon={<Download size={15} />} onClick={handleExportAnnotations}>
+                      Exportar a Markdown
+                    </Button>
+                  )}
+                </div>
+                {bookAnnotations.length === 0 ? (
+                  <p className="detail__muted">
+                    Aún no hay resaltados, subrayados ni notas en este libro. Selecciona texto mientras lees para crear los primeros.
+                  </p>
+                ) : (
+                  <ol className="detail-anns__list">
+                    {bookAnnotations.map((annotation) => {
+                      const colorKey = normalizeAnnotationColor(annotation.color);
+                      const color = ANNOTATION_COLORS[colorKey];
+                      const where = annotationWhere(annotation);
+                      return (
+                        <li key={annotation.id} className="detail-ann">
+                          <div className="detail-ann__head">
+                            <span className="detail-ann__type">
+                              <span
+                                className={`detail-ann__dot detail-ann__dot--${annotation.type}`}
+                                style={{ '--ann-dot': color.hex } as CSSProperties}
+                                aria-hidden="true"
+                              />
+                              {ANNOTATION_TYPE_LABELS[annotation.type]} · {color.label}
+                            </span>
+                            <span className="detail-ann__date">{formatRelativeDate(annotation.createdAt)}</span>
+                          </div>
+                          {annotation.quote && <blockquote className="detail-ann__quote">{annotation.quote}</blockquote>}
+                          {annotation.note && <p className="detail-ann__note">{annotation.note}</p>}
+                          <div className="detail-ann__foot">
+                            <span className="detail-ann__where">{where || 'Sin ubicación registrada'}</span>
+                            {canOpenReader && (
+                              <Link
+                                className="text-link detail-ann__jump"
+                                to={`${ROUTES.reader(book.id)}?ann=${encodeURIComponent(annotation.id)}`}
+                              >
+                                <BookOpen size={14} aria-hidden="true" />
+                                Abrir en el lector
+                              </Link>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                )}
+                {bookmarks.length > 0 && (
+                  <p className="detail-anns__bookmarks">
+                    <Bookmark size={14} aria-hidden="true" />
+                    {bookmarks.length === 1 ? 'Tienes 1 marcador de lectura.' : `Tienes ${bookmarks.length} marcadores de lectura.`}
+                    {canOpenReader && (
+                      <>
+                        {' '}
+                        <Link className="text-link" to={ROUTES.reader(book.id)}>
+                          Abrir el lector
+                        </Link>
+                      </>
+                    )}
+                  </p>
+                )}
               </section>
 
               <section className="detail-section" aria-labelledby="tags-title">

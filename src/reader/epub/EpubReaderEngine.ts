@@ -14,7 +14,8 @@
 import './epubShim';
 import ePub from 'epubjs';
 import type { Contents, NavItem } from 'epubjs';
-import type { ReadingPreferences, ThemeName } from '@/models';
+import type { ReadingPreferences, TextAnnotationType, ThemeName } from '@/models';
+import { annotationMarkClass, annotationSvgStyles } from '@/reader/annotations/annotationColors';
 import { ReaderError, toReaderError } from './epubErrors';
 import { findTextMatches, normalizeQuery } from './epubSearch';
 import { buildReaderCss, readerFontBaseUrl } from './epubTheme';
@@ -116,6 +117,32 @@ export interface ReaderSearchOptions {
   signal?: AbortSignal;
 }
 
+/** Texto seleccionado dentro del capítulo, con su CFI exacto y su posición en pantalla. */
+export interface EpubSelectionInfo {
+  /** CFI de rango que EPUB.js asigna a la selección. */
+  cfi: string;
+  text: string;
+  sectionIndex: number;
+  chapterLabel: string | null;
+  percentage: number;
+  /** Rectángulo (coordenadas de la ventana del lector) donde anclar el menú flotante. */
+  rect: { left: number; top: number; right: number; bottom: number };
+}
+
+/** Anotación de texto que el motor pinta sobre el capítulo (sin tocar el EPUB). */
+export interface EpubAnnotationMark {
+  id: string;
+  cfi: string;
+  type: TextAnnotationType;
+  color?: string;
+}
+
+export interface EpubAnnotationClick {
+  id: string;
+  /** Rectángulo de la marca en coordenadas de la ventana del lector. */
+  rect: { left: number; top: number; right: number; bottom: number } | null;
+}
+
 export interface EpubReaderEngineOptions {
   /** Elemento donde EPUB.js crea su contenedor y el iframe del capítulo. */
   container: HTMLElement;
@@ -129,6 +156,10 @@ export interface EpubReaderEngineOptions {
   onError?: (error: ReaderError) => void;
   onTapZone?: (zone: ReaderTapZone) => void;
   onKey?: (action: ReaderKeyAction, event: KeyboardEvent) => void;
+  /** Selección de texto terminada (null al limpiarla). */
+  onSelection?: (selection: EpubSelectionInfo | null) => void;
+  /** Clic o toque sobre una anotación pintada. */
+  onAnnotationClick?: (click: EpubAnnotationClick) => void;
 }
 
 const CSS_KEY = 'pliego-reader';
@@ -200,6 +231,8 @@ export class EpubReaderEngine {
   private position: ReaderPosition | null = null;
   private destroyed = false;
   private searchHighlightCfi: string | null = null;
+  private annotationList: EpubAnnotationMark[] = [];
+  private readonly annotationMarks = new Map<string, { cfi: string; type: 'highlight' | 'underline' }>();
   private resizeObserver: ResizeObserver | null = null;
   private resizeTimer: number | null = null;
   private readonly cleanups: Array<() => void> = [];
@@ -211,6 +244,10 @@ export class EpubReaderEngine {
 
   private readonly onDisplayErrorEvent = (error: unknown): void => {
     this.handleDisplayError(error);
+  };
+
+  private readonly onSelectedEvent = (cfiRange: string, contents: Contents): void => {
+    this.handleSelection(cfiRange, contents);
   };
 
   private constructor(book: EpubBook, options: EpubReaderEngineOptions) {
@@ -295,6 +332,7 @@ export class EpubReaderEngine {
     });
     this.rendition.on('relocated', this.onRelocatedEvent);
     this.rendition.on('displayError', this.onDisplayErrorEvent);
+    this.rendition.on('selected', this.onSelectedEvent);
     this.container.addEventListener('click', this.handleContainerClick);
     this.cleanups.push(() => this.container.removeEventListener('click', this.handleContainerClick));
 
@@ -447,7 +485,11 @@ export class EpubReaderEngine {
   private handleContainerClick = (event: MouseEvent): void => {
     if (this.destroyed) return;
     const target = event.target as Element | null;
-    if (target && typeof target.closest === 'function' && target.closest('a,button,input,select,textarea,label,[data-no-tap]')) {
+    if (
+      target &&
+      typeof target.closest === 'function' &&
+      target.closest('a,button,input,select,textarea,label,[data-no-tap],.pliego-annotation,[ref^="pliego-ann-"]')
+    ) {
       return;
     }
     const rect = this.container.getBoundingClientRect();
@@ -473,6 +515,9 @@ export class EpubReaderEngine {
     const frame = contents.window?.frameElement as HTMLElement | null | undefined;
     if (frame && this.container.contains(frame)) {
       const frameRect = frame.getBoundingClientRect();
+      if (this.findAnnotationAtClientPoint(frameRect.left + event.clientX, frameRect.top + event.clientY)) {
+        return; // El clic abre el editor de la anotación, no pasa de página.
+      }
       const rect = this.container.getBoundingClientRect();
       this.emitTapRatio((frameRect.left + event.clientX - rect.left) / Math.max(1, rect.width));
       return;
@@ -497,6 +542,152 @@ export class EpubReaderEngine {
     if (!action) return;
     event.preventDefault();
     this.options.onKey?.(action, event);
+  }
+
+  // ------------------------------------------------------------- anotaciones
+
+  /** Marca o elemento de anotación bajo un punto de la ventana (coordenadas del padre). */
+  private findAnnotationAtClientPoint(clientX: number, clientY: number): Element | null {
+    const marks = this.container.querySelectorAll<SVGGElement>('.pliego-annotation, [ref^="pliego-ann-"]');
+    for (const mark of Array.from(marks)) {
+      const rects = mark.querySelectorAll('rect');
+      for (const rect of Array.from(rects)) {
+        const bounds = rect.getBoundingClientRect();
+        if (
+          bounds.width > 0 &&
+          bounds.height > 0 &&
+          clientX >= bounds.left &&
+          clientX <= bounds.right &&
+          clientY >= bounds.top &&
+          clientY <= bounds.bottom
+        ) {
+          return mark;
+        }
+      }
+    }
+    return null;
+  }
+
+  private handleSelection(cfiRange: string, contents: Contents): void {
+    if (this.destroyed || !cfiRange) return;
+    try {
+      const selection = contents.window?.getSelection();
+      if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return;
+      const text = selection.toString().replace(/\s+/g, ' ').trim();
+      if (!text) return;
+      const range = selection.getRangeAt(0);
+      const clientRects = Array.from(range.getClientRects()).filter((rect) => rect.width > 0.5 && rect.height > 0.5);
+      const anchor = clientRects.length > 0 ? clientRects[clientRects.length - 1] : range.getBoundingClientRect();
+      const frame = contents.window?.frameElement as HTMLElement | null | undefined;
+      const frameRect = frame?.getBoundingClientRect();
+      const offsetLeft = frameRect?.left ?? 0;
+      const offsetTop = frameRect?.top ?? 0;
+      const rect = {
+        left: anchor.left + offsetLeft,
+        top: anchor.top + offsetTop,
+        right: anchor.right + offsetLeft,
+        bottom: anchor.bottom + offsetTop,
+      };
+      const sectionIndex =
+        typeof contents.sectionIndex === 'number' ? contents.sectionIndex : (this.position?.sectionIndex ?? 0);
+      let percentage = this.position?.percentage ?? 0;
+      try {
+        if (this.book.locations.length() > 0) {
+          const fromLocations = this.book.locations.percentageFromCfi(cfiRange);
+          if (typeof fromLocations === 'number' && Number.isFinite(fromLocations)) {
+            percentage = roundPercentage(fromLocations * 100);
+          }
+        }
+      } catch {
+        // Sin localizaciones exactas se usa el porcentaje de la página actual.
+      }
+      this.options.onSelection?.({
+        cfi: cfiRange,
+        text,
+        sectionIndex,
+        chapterLabel: chapterLabelForSection(this.toc, sectionIndex),
+        percentage,
+        rect,
+      });
+    } catch {
+      // La selección ya no está disponible (el usuario hizo clic en otra parte).
+    }
+  }
+
+  private annotationEventRect(event: Event): { left: number; top: number; right: number; bottom: number } | null {
+    const target = (event.currentTarget ?? event.target) as Element | null;
+    if (!target || typeof target.getBoundingClientRect !== 'function') return null;
+    const rect = target.getBoundingClientRect();
+    if (rect.width <= 0 && rect.height <= 0) return null;
+    return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
+  }
+
+  /** Sustituye las marcas pintadas por la lista de anotaciones del libro. */
+  setAnnotations(marks: EpubAnnotationMark[]): void {
+    if (this.destroyed) return;
+    this.annotationList = marks.map((mark) => ({ ...mark }));
+    this.clearAnnotationMarks();
+    for (const mark of this.annotationList) {
+      if (!mark.cfi || !mark.id) continue;
+      const kind = mark.type === 'underline' ? 'underline' : 'highlight';
+      const key = `${kind}:${mark.cfi}`;
+      if (this.annotationMarks.has(key)) continue;
+      try {
+        const className = annotationMarkClass(mark.type, mark.color);
+        const styles = annotationSvgStyles(mark.type, mark.color, this.theme);
+        const annotationId = mark.id;
+        const callback = (event: Event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          this.options.onAnnotationClick?.({ id: annotationId, rect: this.annotationEventRect(event) });
+        };
+        const added =
+          kind === 'underline'
+            ? this.rendition.annotations.underline(
+                mark.cfi,
+                { source: 'annotation', id: annotationId },
+                callback,
+                className,
+                styles,
+              )
+            : this.rendition.annotations.highlight(
+                mark.cfi,
+                { source: 'annotation', id: annotationId },
+                callback,
+                className,
+                styles,
+              );
+        const element = (added as unknown as { mark?: { element?: Element } } | undefined)?.mark?.element;
+        if (element) element.classList.add('pliego-annotation');
+        this.annotationMarks.set(key, { cfi: mark.cfi, type: kind });
+      } catch (error) {
+        console.warn('[Pliego] No se pudo pintar una anotación', error);
+      }
+    }
+  }
+
+  private clearAnnotationMarks(): void {
+    for (const item of this.annotationMarks.values()) {
+      try {
+        this.rendition.annotations.remove(item.cfi, item.type);
+      } catch {
+        // La vista ya se había descargado.
+      }
+    }
+    this.annotationMarks.clear();
+  }
+
+  /** Quita la selección de texto activa y avisa a la interfaz. */
+  clearSelection(): void {
+    if (this.destroyed) return;
+    for (const contents of this.contentsList()) {
+      try {
+        contents.window?.getSelection()?.removeAllRanges();
+      } catch {
+        // Selección ya perdida.
+      }
+    }
+    this.options.onSelection?.(null);
   }
 
   // ------------------------------------------------------------------ lectura
@@ -635,6 +826,7 @@ export class EpubReaderEngine {
     const signature = this.cssSignatureOf(reading, theme);
     if (signature === this.cssSignature) return;
     const previous = this.reading;
+    const previousTheme = this.theme;
     this.reading = reading;
     this.theme = theme;
     this.cssSignature = signature;
@@ -670,6 +862,12 @@ export class EpubReaderEngine {
       } catch (error) {
         this.handleDisplayError(error);
       }
+    }
+
+    if (previousTheme !== theme && this.annotationList.length > 0) {
+      // El color de las marcas depende del tema (multiply sobre papel claro,
+      // screen sobre fondo oscuro): se vuelven a pintar con la nueva paleta.
+      this.setAnnotations(this.annotationList);
     }
   }
 
@@ -884,6 +1082,7 @@ export class EpubReaderEngine {
     try {
       this.rendition.off('relocated', this.onRelocatedEvent);
       this.rendition.off('displayError', this.onDisplayErrorEvent);
+      this.rendition.off('selected', this.onSelectedEvent);
     } catch {
       // Sin emisores que apagar.
     }

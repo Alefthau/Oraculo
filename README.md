@@ -2,7 +2,7 @@
 
 **Biblioteca digital personal, lector y traducción de libros.** Una PWA instalable, en español, con identidad visual propia: portadas protagonistas, tipografía editorial (Literata + Inter), tres temas de lectura y una interfaz tranquila pensada para leer.
 
-> Estado: **Fase 5 de 15** — sobre la base de la Fase 1 (arquitectura, diseño, almacenamiento, PWA) ya funcionan la **importación real de EPUB y PDF** y los **lectores EPUB (EPUB.js) y PDF (PDF.js)**: índice, búsqueda, marcadores, ajustes de lectura o de vista, temas, progreso persistente y miniaturas. Lo que aún no está implementado aparece marcado como **pendiente** y explica en qué fase llegará; ningún botón simula una función.
+> Estado: **Fase 6 de 15** — sobre la base de la Fase 1 (arquitectura, diseño, almacenamiento, PWA) ya funcionan la **importación real de EPUB y PDF**, los **lectores EPUB (EPUB.js) y PDF (PDF.js)** con índice, búsqueda, marcadores, ajustes, temas, progreso persistente y miniaturas, y las **anotaciones**: resaltados, subrayados y notas de texto en ambos lectores, panel «Notas y anotaciones» y exportación a Markdown desde la ficha. Lo que aún no está implementado aparece marcado como **pendiente** y explica en qué fase llegará; ningún botón simula una función.
 
 ---
 
@@ -17,7 +17,7 @@
 | Datos | **IndexedDB**, sin librerías | La biblioteca, el progreso, las colecciones y los ajustes se guardan en el dispositivo. Cero dependencias extra. |
 | Motor de lectura | **epub.js 0.3.93** (BSD-2-Clause) y **PDF.js (`pdfjs-dist` 6.5.438, Apache-2.0)** | EPUB.js renderiza el EPUB real (XHTML, CSS e imágenes del archivo) en un iframe aislado; PDF.js abre el binario PDF original en un lienzo con capa de texto seleccionable, índice, enlaces y búsqueda. Cada motor se carga solo al abrir su lector. |
 | Iconos | **lucide-react** | Trazo fino y coherente con la interfaz. |
-| Pruebas | **Vitest + Testing Library + fake-indexeddb**, y **E2E con Playwright (Python)** (`smoke.py`, `reader.py` y `pdf_reader.py`) | Lógica y almacenamiento probados sin navegador; recorrido real de la app compilada en Chromium, con EPUB y PDF reales. |
+| Pruebas | **Vitest + Testing Library + fake-indexeddb**, y **E2E con Playwright (Python)** (`smoke.py`, `reader.py`, `pdf_reader.py` y `annotations.py`) | Lógica y almacenamiento probados sin navegador; recorrido real de la app compilada en Chromium, con EPUB y PDF reales. |
 | Estilos | **CSS propio con variables de diseño** (`src/styles`) | Sin framework de UI: control total del detalle, temas claro/oscuro/sepia y movimiento reducido. |
 
 Dependencias de ejecución: `react`, `react-dom`, `react-router-dom`, `lucide-react`, `epubjs` y `pdfjs-dist`. Nada más. El *worker*, los mapas de caracteres, las fuentes estándar y los módulos WASM de PDF.js se copian de `node_modules` a `public/pdfjs/` con `scripts/copy-pdfjs-assets.mjs` (se ejecuta solo con `predev` y `prebuild`) y el service worker los precachea para leer sin conexión.
@@ -31,7 +31,7 @@ Dependencias de ejecución: `react`, `react-dom`, `react-router-dom`, `lucide-re
 
 ---
 
-## 2. Qué se puede hacer ya (Fases 1–5)
+## 2. Qué se puede hacer ya (Fases 1–6)
 
 ### Importar libros (Fase 2, EPUB en la Fase 4 y PDF en la Fase 5)
 
@@ -76,11 +76,21 @@ Dependencias de ejecución: `react`, `react-dom`, `react-router-dom`, `lucide-re
 - **Marcadores** persistentes en cualquier página: título opcional, lista con página, porcentaje y fecha, **ir**, renombrar y eliminar. Se guardan en IndexedDB y se borran con el libro.
 - **Teclado y táctil**: `→`, `←`, `Av Pág`, `Re Pág`, `Espacio`, `Inicio`, `Fin`, `+`/`−`, `0` (ajustar al ancho), `R` (girar) y `Esc`; rueda o pinza para el zoom (con `Ctrl` o pinza) y, en página individual, toques en los laterales para pasar de página y en el centro para ocultar las barras; en continuo cualquier toque las oculta o muestra.
 
+### Anotaciones: resaltados, subrayados y notas (Fase 6)
+
+- **En el lector EPUB**: al seleccionar texto aparece un **menú flotante** junto a la selección con cuatro colores para **resaltar** (amarillo, verde, azul, rosa), **subrayar**, **añadir una nota** de texto libre y **copiar** el texto. Los resaltados y subrayados se dibujan por encima del texto con SVG (sin modificar el EPUB) y las notas marcan la cita con un contorno punteado del color elegido. Cada anotación guarda su **CFI**, la **cita**, el **tipo**, el **color**, el **capítulo**, el **porcentaje** de lectura y las fechas; se guardan en IndexedDB y se repintan al reabrir o recargar.
+- **En el lector PDF**: la capa de texto de PDF.js permite seleccionar con el ratón o el dedo y obtener el **texto citado**, la **página** y los **rectángulos** en coordenadas del PDF (con la matriz de la vista), que es lo que se guarda para repintar el resaltado o subrayado al volver a abrir, aunque cambie el zoom o la rotación. Además se pueden crear **notas de página** desde el panel aunque no haya selección; se muestran como un distintivo numerado en la esquina de la página.
+- **Tocar una anotación** existente (marca en el texto del EPUB o del PDF) abre su editor: cambiar la **nota** y el **color**, **copiar** la cita y **eliminarla**. En el PDF, las marcas son botones reales con etiqueta accesible; en el EPUB, el clic lo capta el motor de marcas de EPUB.js.
+- **Panel «Notas y anotaciones»** en la barra superior de ambos lectores: lista agrupada por **capítulo** (EPUB) o por **página** (PDF), con búsqueda interna, **filtros por tipo** (Todas, Resaltados, Subrayados, Notas, con contadores) y **por color**, y acciones por anotación: **Ir** (cierra el panel y salta a la posición), **editar** la nota y el color en línea, **copiar** y **eliminar**. Los **marcadores** de lectura siguen en su propio panel, se guardan como `Annotation` de tipo `bookmark` y no aparecen duplicados entre las anotaciones ni se exportan con ellas.
+- **Ficha del libro**: sección «Notas y anotaciones» con el contador, la lista de anotaciones (tipo, color, cita, nota, dónde está y fecha relativa) y un enlace **Abrir en el lector** que salta a la posición de la anotación (`#/read/<id>?ann=<id>`). El botón **Exportar a Markdown** descarga un `.md` (`notas-<título>.md`) con el título del libro, la fecha de exportación, las anotaciones agrupadas por capítulo o página y, en cada una, su tipo, color, cita, nota y localización con fecha. La línea de marcadores se muestra aparte. Al **eliminar un libro** se borran también sus anotaciones.
+- **Móvil y accesibilidad**: en pantallas de hasta 640 px el menú de selección se ancla a la parte inferior (para usarlo con una sola mano) y el editor es una hoja inferior; todos los botones del menú miden al menos 44 × 44 px. Con teclado, el foco entra en el menú al abrirse, `Tab` recorre las acciones, `Intro` las activa y `Esc` cierra el menú o el editor sin ocultar las barras del lector. Los colores de resaltado y subrayado se adaptan a los temas claro, sepia y oscuro.
+- **Limitaciones reales**: si una selección de PDF cruza de una página a otra se guarda solo la parte de la página donde empieza; los **PDF escaneados** no tienen capa de texto y, por tanto, no admiten resaltados ni subrayados (sí notas de página desde el panel); en el EPUB las notas nacen siempre de una selección; el enlace `?ann=` lleva al lector a la posición de la anotación, pero no abre su editor; el Markdown exporta las anotaciones de texto (resaltados, subrayados y notas), no los marcadores.
+
 ### Biblioteca, ficha, colecciones, búsqueda, fuentes y ajustes (Fase 1)
 
 - **Biblioteca** (`#/`): estado vacío cuidado («Tu biblioteca te espera») con los tres caminos (añadir libros, cargar la demostración, explorar fuentes); con libros, estanterías «Continuar leyendo», «Añadidos recientemente», «Favoritos» y «Todos los libros» con filtros (Todos, Leyendo, Sin leer, Terminados, Favoritos), orden (recientes, título, autor, progreso), vista de cuadrícula o lista y búsqueda. Cada tarjeta muestra el progreso cuando lo hay.
 - **Biblioteca de demostración** claramente identificada: 12 obras reales de dominio público (Cervantes, Clarín, Galdós, Bécquer, Zorrilla, Unamuno, Valera, Pardo Bazán…), 12 autores, 11 etiquetas, 3 colecciones y progreso de ejemplo. Cada libro lleva la marca «Demostración» y un aviso superior permite retirarla con un clic sin tocar el resto. Los libros de demostración no tienen archivo EPUB: su botón «Leer» explica que son fichas de ejemplo.
-- **Ficha del libro** (`#/book/:id`): portada generada o real (con la nota «Portada tomada del archivo»), título, autoría, formato (EPUB o PDF), sinopsis, detalles (con el número de páginas en los PDF), etiquetas, colecciones, estado de lectura editable, favorito, progreso con anillo, **Leer** (funciona con EPUB y PDF importados), Descargar (Fase 7), Traducir (Fase 10) y Editar metadatos (Fase 3) señalados como pendientes.
+- **Ficha del libro** (`#/book/:id`): portada generada o real (con la nota «Portada tomada del archivo»), título, autoría, formato (EPUB o PDF), sinopsis, detalles (con el número de páginas en los PDF), etiquetas, colecciones, estado de lectura editable, favorito, progreso con anillo, **Leer** (funciona con EPUB y PDF importados), **Notas y anotaciones** con contador, lista, salto al lector y exportación a Markdown, Descargar (Fase 7), Traducir (Fase 10) y Editar metadatos (Fase 3) señalados como pendientes.
 - **Colecciones** (`#/collections` y `#/collections/:id`): crear, renombrar, borrar y ver los libros de cada colección; quitar libros de una colección. Los libros se añaden desde la ficha.
 - **Búsqueda** (`#/search`): título, autoría, editorial, ISBN, etiquetas y colecciones, sin distinguir mayúsculas ni tildes, con resultados ordenados por relevancia.
 - **Fuentes** (`#/sources`): biblioteca de este dispositivo (activa) y próximos conectores (Google Drive, Box, catálogos OPDS y Calibre), cada uno con su fase.
@@ -98,7 +108,7 @@ Dependencias de ejecución: `react`, `react-dom`, `react-router-dom`, `lucide-re
 | 3 | Edición de metadatos | `models/book.ts`, `libraryService.saveBook`. |
 | 4 | Lector EPUB | **Hecho**: `reader/epub/` (motor EPUB.js, índice, búsqueda, temas) y `screens/reader/` (pantalla y paneles). |
 | 5 | PDF y otros formatos | **Hecho el lector PDF**: `reader/pdf/` (motor PDF.js, índice, búsqueda, enlaces, ajustes de vista) y `screens/reader/Pdf*.tsx`; registro por formato en `reader/registry.ts`. TXT, MD, FB2, cómics y conversiones siguen pendientes. |
-| 6 | Notas y marcadores | **Marcadores hechos** en el lector (se guardan como `Annotation` de tipo `bookmark`). Resaltados y notas de texto, en la Fase 6 (`models/annotation.ts`, `annotationsRepository`). |
+| 6 | Notas y marcadores | **Hecho**: marcadores, resaltados, subrayados y notas de texto en EPUB y PDF (`models/annotation.ts`, `services/reading/annotationQueries.ts`, `annotationExport.ts`, `reader/annotations/`, `reader/pdf/pdfAnnotations.ts`, `pdfSelection.ts`, `screens/reader/ReaderAnnotationsPanel.tsx`, `ReaderSelectionMenu.tsx`, `ReaderAnnotationEditor.tsx`, `AnnotationColorPicker.tsx`), panel «Notas y anotaciones» y exportación a Markdown desde la ficha. |
 | 7 | Google Drive | `cloud/googleDriveProvider.ts` (contrato y fase). |
 | 8 | Box | `cloud/boxProvider.ts`. |
 | 9 | OPDS | `opds/opdsClient.ts`, `opds/types.ts`. |
@@ -119,17 +129,17 @@ src/
 ├─ app/            App, límite de errores
 ├─ navigation/     AppShell (barra lateral, cabecera, navegación inferior), router y rutas
 ├─ screens/        Biblioteca, Ficha, Colecciones, Fuentes, Búsqueda, Ajustes (9 secciones), 404
-│                  y reader/ (pantalla del lector y paneles: índice, búsqueda, marcadores, ajustes)
+│                  y reader/ (pantalla del lector y paneles: índice, búsqueda, marcadores, anotaciones, ajustes)
 ├─ components/     ui/ (botones, campos, diálogos, avisos, progreso…), feedback/ (diálogos, incluido el
 │                  importador «Añadir libros»), layout/ (cabecera, selector de tema), book/ (portada, tarjeta…)
 ├─ library/        LibraryContext (estado), selectors.ts (lógica pura), demo/ (biblioteca de demostración)
 ├─ models/         Book, BookFile, Author, Collection, Tag, LibrarySource, ReadingProgress, Annotation, Translation, Preferences
 ├─ settings/       PreferencesContext, preferencias por defecto y normalización
 ├─ storage/        db.ts (IndexedDB v2), repositories.ts (incluye filesRepository), settingsStorage.ts
-├─ services/       library/ (escritura y demostración), import/ (importador EPUB), reading/ (progreso y espejo local),
+├─ services/       library/ (escritura y demostración), import/ (importador EPUB), reading/ (progreso, espejo local y anotaciones),
 │                  security/, sources/, translations/
 ├─ reader/         Contrato de adaptadores (registry.ts), reader/epub/ (motor EPUB.js, índice, búsqueda, temas, errores)
-│                  y reader/pdf/ (motor PDF.js, índice, búsqueda, enlaces, ajustes de vista, errores)
+│                  y reader/pdf/ (motor PDF.js, índice, búsqueda, enlaces, ajustes de vista, anotaciones, errores)
 ├─ translations/   Textos de la interfaz y fichas de funciones pendientes
 ├─ cloud/          Contratos Google Drive y Box
 ├─ opds/           Cliente OPDS (contrato)
@@ -147,7 +157,7 @@ Regla de oro: **las pantallas no tocan IndexedDB**. Hablan con `LibraryContext` 
 - **Author**, **Tag**, **Collection** — entidades propias con identificadores estables.
 - **LibrarySource** — biblioteca local, Google Drive, Box, OPDS, Calibre (con tipo, estado y fase).
 - **ReadingProgress** — porcentaje (0–100), capítulo, posición (`locator`: CFI en EPUB, `page:N` en PDF), página y total de páginas en PDF, última apertura, dispositivo. Se guarda con escritura diferida y espejo en `localStorage`.
-- **Annotation** — tipo (marcador, resaltado, nota), posición, texto, color. Ya se usan los **marcadores** del lector; resaltados y notas de texto llegan en la Fase 6.
+- **Annotation** — tipo (`bookmark`, `highlight`, `underline` o `note`), posición (CFI en EPUB, `page:N` en PDF), cita, nota, color, capítulo o página, porcentaje, rectángulos del PDF (`rects`) y fechas. Se usa para los marcadores y para las anotaciones de texto.
 - **Translation** — idioma origen/destino, modelo, estado, contenido (Fases 10–12).
 - **Preferences** — tema, animaciones, vista y orden de la biblioteca, progreso visible, tipografía de lectura e idioma de traducción.
 
@@ -175,18 +185,20 @@ En desarrollo la ruta es `http://localhost:5173/Oraculo/` porque la base de comp
 
 ```bash
 npm run typecheck   # TypeScript estricto, sin errores
-npm test            # 84 pruebas unitarias (Vitest + jsdom + fake-indexeddb)
-npm run test:e2e    # humo de Fases 1–5 (tests/e2e/smoke.py, 33 comprobaciones)
+npm test            # 112 pruebas unitarias (Vitest + jsdom + fake-indexeddb)
+npm run test:e2e    # humo de Fases 1–6 (tests/e2e/smoke.py, 33 comprobaciones)
 FOLIO_CHROMIUM=/usr/bin/chromium python3 tests/e2e/reader.py     # lector EPUB (113 comprobaciones)
 FOLIO_CHROMIUM=/usr/bin/chromium python3 tests/e2e/pdf_reader.py # lector PDF (133 comprobaciones)
+FOLIO_CHROMIUM=/usr/bin/chromium python3 tests/e2e/annotations.py # anotaciones EPUB y PDF (98 comprobaciones)
 ```
 
 Las pruebas E2E se ejecutan contra la compilación de producción servida en `http://localhost:4173/Oraculo/` (arrancan ellas mismas `scripts/preview-server.mjs` si hace falta). Necesitan `playwright` de Python y un Chromium; en este entorno es `/usr/bin/chromium` y se puede cambiar con la variable `FOLIO_CHROMIUM`.
 
-- **Unitarias** (84): selectores de la biblioteca (filtros, orden, búsqueda, estadísticas), integridad de la biblioteca de demostración (referencias, ids únicos, fechas), preferencias (normalización y límites de los ajustes de lectura), almacenamiento IndexedDB (altas, bajas, reinicio), servicio de biblioteca (cargar/retirar demostración, favoritos, borrar libro, borrar todo, progreso PDF con página y total, borrado de marcadores con el libro), y lógica pura del lector PDF (escala y zoom, porcentaje, rotación, posiciones `page:N`, índice interno, extracción de coincidencias de búsqueda). Los motores se verifican de extremo a extremo con EPUB y PDF reales, porque su comportamiento depende del motor y del navegador.
+- **Unitarias** (112): selectores de la biblioteca (filtros, orden, búsqueda, estadísticas), integridad de la biblioteca de demostración (referencias, ids únicos, fechas), preferencias (normalización y límites de los ajustes de lectura), almacenamiento IndexedDB (altas, bajas, reinicio), servicio de biblioteca (cargar/retirar demostración, favoritos, borrar libro, borrar todo, progreso PDF con página y total, anotaciones con página y rectángulos, actualizar color y nota, borrado de anotaciones y marcadores con el libro y con la demostración), lógica pura del lector PDF (escala y zoom, porcentaje, rotación, posiciones `page:N`, índice interno, extracción de coincidencias de búsqueda, geometría de las anotaciones: inversión de la matriz de página, rectángulos normalizados y saneado), consultas de anotaciones (marcadores excluidos, filtros por tipo y color, búsqueda, orden, agrupación por capítulo o página y extracto), exportación a Markdown (título, capítulos, citas, notas, fechas y nombre `notas-<libro>.md`) y colores de anotación. Los motores se verifican de extremo a extremo con EPUB y PDF reales, porque su comportamiento depende del motor y del navegador.
 - **E2E de humo** (`tests/e2e/smoke.py`, 33 comprobaciones): recorre Biblioteca, Ficha, Colecciones, Fuentes, Búsqueda, Ajustes (9 secciones) y 404; carga la demostración; recarga y comprueba la persistencia; alterna los tres temas; abre los diálogos de funciones pendientes; verifica que no hay errores de consola; y genera las capturas 01–15 y 20–25.
 - **E2E del lector PDF** (`tests/e2e/pdf_reader.py`, 133 comprobaciones, 0 errores de consola): usa los PDF de `tests/fixtures/` (generados con `python3 tests/fixtures/make_pdfs.py`: un manual de 6 páginas con índice anidado, enlaces interno y externo y texto buscable; uno escaneado solo con imágenes; uno protegido con contraseña; y uno dañado); comprueba la importación y sus errores, la ficha con portada y páginas, la apertura en el lector, navegación por botones, campo de página, deslizador, teclado, toques laterales y rueda; zoom por botones, ajustes y rotación; página individual y continuo; enlaces internos; índice interno y miniaturas; búsqueda con resaltado y salto entre coincidencias; marcadores (crear, ir, renombrar, eliminar); progreso persistente tras recargar y su reflejo en ficha y biblioteca; aviso honesto en el PDF escaneado; diálogo de borrado; que el EPUB sigue abriéndose con su lector; la ventana móvil 390×844; y genera las capturas 40–51.
 - **E2E del lector EPUB** (`tests/e2e/reader.py`, 113 comprobaciones, 0 errores de consola): importa los EPUB reales de `tests/fixtures/` (generados con `python3 tests/fixtures/make_epubs.py`: un EPUB 3 con cuatro capítulos y subcapítulo, uno con NCX, uno sin índice, uno sin contenido y uno dañado); comprueba importación, duplicados y errores; abre el libro desde la ficha y desde la biblioteca; lee el texto real renderizado; pasa de página con botones y teclado; navega por el índice; busca y salta a coincidencias; crea, abre y borra marcadores; cambia tipografía, tamaño, interlineado, márgenes, justificado, tema, paginado/vertical; recarga y verifica que se recuperan ajustes, progreso y posición; prueba la ventana móvil 390×844 (hoja inferior, barras ocultables, zonas de toque) y los estados de error; genera las capturas 30–41 y 50–54.
+- **E2E de anotaciones** (`tests/e2e/annotations.py`, 98 comprobaciones, 0 errores de consola): sobre el EPUB y el PDF reales, en escritorio 1440×900 y móvil 390×844. Selecciona texto en el lector EPUB y comprueba el menú flotante (cuatro colores, Subrayar, Añadir nota, Copiar texto), la creación con teclado, la nota con su editor, el subrayado, la copia, que el marcador sigue aparte, el repintado tras recargar, el panel «Notas y anotaciones» (grupos, filtros por tipo y color, búsqueda, «Ir», editar, eliminar), el clic sobre una marca, la ficha con contador, lista y exportación a Markdown descargada y leída, y el enlace `?ann=`; repite selección, resaltado, nota de página, recarga, edición, borrado, clic en marca, ficha, exportación y `?ann=` en el PDF; y en móvil comprueba que el menú cabe en 390×844 con botones de al menos 44 px, el editor como hoja inferior, el panel sin desbordamiento y el lector PDF. Genera las capturas 70–80.
 
 ---
 
@@ -225,7 +237,8 @@ npm run build && npm run preview:public
 - El **service worker y la instalación PWA** requieren HTTPS o `localhost`: ambos disponibles (localhost y el reenvío HTTPS del puerto 4173). En la vista previa pública el service worker se registra correctamente.
 - El proyecto se publica en **GitHub Pages** (`Alefthau/Oraculo`) con el flujo `.github/workflows/pages.yml` en cada subida a `main`.
 - La **vista previa pública temporal** se sirve mediante el reenvío HTTPS del puerto 4173 del entorno; es directa (no requiere reclamación) y deja de existir cuando el entorno se apaga. La publicación permanente es GitHub Pages.
-- Limitaciones reales de esta fase: se pueden importar y leer **EPUB y PDF** (TXT, MD, FB2, cómics y otros formatos del selector siguen como «Próximamente»); los **PDF con contraseña** se detectan al importar y se explican, pero no se abren (hay que quitarla o guardarlos sin contraseña); los **PDF escaneados** se ven y se navegan, pero no tienen texto seleccionable y la búsqueda lo avisa sin hacer OCR; no hay traducción ni sincronización; los resaltados y notas de texto están pendientes (Fase 6), ambos lectores ya guardan marcadores; los libros de demostración no tienen archivo y abren la ficha, no el lector. La instalación PWA depende de que el navegador ofrezca el diálogo (Chromium lo permite; en iOS se usa «Añadir a pantalla de inicio» desde el menú Compartir).
+- Limitaciones reales de esta fase: se pueden importar y leer **EPUB y PDF** (TXT, MD, FB2, cómics y otros formatos del selector siguen como «Próximamente»); los **PDF con contraseña** se detectan al importar y se explican, pero no se abren (hay que quitarla o guardarlos sin contraseña); los **PDF escaneados** se ven y se navegan, pero no tienen texto seleccionable: la búsqueda lo avisa sin hacer OCR y no admiten resaltados ni subrayados (sí notas de página desde el panel); no hay traducción ni sincronización; los libros de demostración no tienen archivo y abren la ficha, no el lector. La instalación PWA depende de que el navegador ofrezca el diálogo (Chromium lo permite; en iOS se usa «Añadir a pantalla de inicio» desde el menú Compartir).
+- Limitaciones reales de las anotaciones: en el **PDF**, una selección que cruza de una página a otra se guarda solo con la parte de la página donde empieza; si el PDF no tiene capa de texto fiable no hay resaltados ni subrayados, aunque sí notas de página. En el **EPUB**, las notas nacen siempre de un texto seleccionado (no se pueden crear «al vuelo» sin selección). El enlace «Abrir en el lector» de la ficha (`?ann=<id>`) salta a la posición y marca la anotación, pero no abre su editor. La exportación a Markdown incluye resaltados, subrayados y notas, no los marcadores. Las notas de página del PDF se anclan a la página y se señalan con un distintivo en su margen, sin rectángulos de texto.
 
 ---
 
@@ -238,7 +251,7 @@ npm run build && npm run preview:public
 | 3 | Ficha y metadatos | Edición de detalles, etiquetas y colecciones. |
 | 4 | Lector EPUB | **Hecho**: lector EPUB.js real con capítulos, paginación y vertical, temas, tipografías, índice, búsqueda, marcadores, progreso persistente y ajustes. |
 | 5 | PDF y formatos | **Hecho el PDF**: lector PDF.js con zoom, rotación, continuo/página, miniaturas, índice, enlaces, búsqueda, marcadores y progreso. TXT, CBZ/CBR y conversiones, pendientes. |
-| 6 | Notas y marcadores | Selección, resaltado y anotaciones. |
+| 6 | Notas y marcadores | **Hecho**: resaltados, subrayados y notas de texto en EPUB y PDF, panel «Notas y anotaciones», anotaciones en la ficha, exportación a Markdown y borrado con el libro. |
 | 7 | Google Drive | OAuth, carpeta, listado y descarga. |
 | 8 | Box | OAuth, carpeta y sincronización. |
 | 9 | OPDS | Catálogo remoto, búsqueda y descarga. |
@@ -261,9 +274,12 @@ Pliego no tiene servidor propio ni recoge datos. La biblioteca, el progreso y lo
 
 ## 10. Capturas
 
-En `capturas/` (generadas por las pruebas E2E sobre la compilación de producción; `smoke.py` 33 comprobaciones y `reader.py` 113, 0 errores de consola):
+En `capturas/` (generadas por las pruebas E2E sobre la compilación de producción; `smoke.py` 33 comprobaciones, `reader.py` 113, `pdf_reader.py` 133 y `annotations.py` 98, 0 errores de consola):
 
 - **Escritorio 1440×900** — `01-biblioteca-vacia`, `02-biblioteca-con-libros`, `03-ficha-libro`, `04-colecciones`, `05-fuentes`, `06-busqueda`, `07-pagina-no-encontrada`, `08-ajustes-apariencia-claro`, `09-ajustes-apariencia-oscuro`, `10-ajustes-apariencia-sepia`, `11-ajustes-lectura`, `12-ajustes-traduccion-openrouter`, `13-ajustes-almacenamiento`, `14-dialogo-funcion-pendiente`, `15-ajustes-informacion`.
 - **Móvil 390×844** — `20-movil-biblioteca-vacia`, `21-movil-biblioteca`, `22-movil-ficha`, `23-movil-fuentes`, `24-movil-ajustes-claro`, `25-movil-ajustes-oscuro`.
 - **Lector EPUB, escritorio 1440×900** — `30-importar-epub`, `31-importar-duplicados-errores`, `32-lector-escritorio`, `33-lector-indice`, `34-lector-ajustes-sepia`, `35-lector-ajustes-oscuro`, `36-lector-vertical`, `37-lector-marcadores`, `38-lector-busqueda`, `39-lector-busqueda-resaltada`, `40-lector-error-libro`, `41-lector-error-archivo`.
 - **Lector EPUB, móvil 390×844** — `50-movil-importar`, `51-movil-lector`, `52-movil-lector-indice`, `53-movil-lector-ajustes`, `54-movil-lector-sin-barras`.
+- **Lector PDF** — `40-importar-pdf`, `41-ficha-pdf`, `42-lector-pdf-escritorio`, `43-indice-pdf`, `44-miniaturas-pdf`, `45-busqueda-pdf`, `46-ajustes-pdf`, `47-marcadores-pdf`, `48-escaneado-pdf`, `49-ajustes-pdf-movil`, `50-busqueda-pdf-movil`, `51-miniaturas-pdf-movil`.
+- **Anotaciones, escritorio 1440×900** — `70-lector-seleccion`, `71-lector-resaltado`, `72-lector-nota-editor`, `73-lector-panel-anotaciones`, `74-ficha-anotaciones`, `75-pdf-seleccion`, `76-pdf-panel-anotaciones`, `77-pdf-anotaciones`.
+- **Anotaciones, móvil 390×844** — `78-movil-seleccion`, `79-movil-nota-editor`, `80-movil-panel-anotaciones`.

@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { useToast } from '@/components/ui/Toast';
 import { useLibrary } from '@/library/LibraryContext';
+import type { Annotation } from '@/models';
 import { ReaderError, describeReaderError, toReaderError, type ReaderErrorInfo } from '@/reader/epub/epubErrors';
 import type {
+  EpubAnnotationClick,
+  EpubAnnotationMark,
   EpubReaderEngine,
+  EpubSelectionInfo,
   ReaderPosition,
   ReaderSearchOptions,
   ReaderSearchResult,
@@ -20,6 +24,7 @@ import {
 } from '@/services/reading/readingProgressService';
 import { filesRepository } from '@/storage/repositories';
 import { usePreferences } from '@/settings/PreferencesContext';
+import { isTextAnnotation, normalizeAnnotationColor } from '@/services/reading/annotationQueries';
 
 export type ReaderStatus = 'loading' | 'ready' | 'error';
 
@@ -36,11 +41,14 @@ export interface ReaderActions {
   search: (query: string, options?: ReaderSearchOptions) => Promise<ReaderSearchResult[]>;
   highlightSearch: (cfi: string) => void;
   clearSearchHighlight: () => void;
+  clearSelection: () => void;
 }
 
 export interface ReaderHandlers {
   onTapZone?: (zone: ReaderTapZone) => void;
   onKey?: (action: ReaderKeyAction) => void;
+  onSelection?: (selection: EpubSelectionInfo | null) => void;
+  onAnnotationClick?: (click: EpubAnnotationClick) => void;
 }
 
 export interface UseEpubReaderResult {
@@ -56,12 +64,28 @@ export interface UseEpubReaderResult {
   actions: ReaderActions;
 }
 
+/** Convierte las anotaciones de texto del libro en marcas que pinta el motor. */
+export function toEpubAnnotationMarks(annotations: Annotation[], bookId: string): EpubAnnotationMark[] {
+  const marks: EpubAnnotationMark[] = [];
+  for (const annotation of annotations) {
+    if (annotation.bookId !== bookId || !isTextAnnotation(annotation)) continue;
+    if (!annotation.locator) continue;
+    marks.push({
+      id: annotation.id,
+      cfi: annotation.locator,
+      type: annotation.type,
+      color: normalizeAnnotationColor(annotation.color),
+    });
+  }
+  return marks;
+}
+
 /**
  * Abre el EPUB real guardado en IndexedDB con el motor EPUB.js y mantiene la
  * posición, el progreso persistente y los ajustes de lectura sincronizados.
  */
 export function useEpubReader(bookId: string, handlers?: ReaderHandlers): UseEpubReaderResult {
-  const { books, recordProgress, status: libraryStatus } = useLibrary();
+  const { books, annotations, recordProgress, status: libraryStatus } = useLibrary();
   const { preferences } = usePreferences();
   const { toast } = useToast();
 
@@ -86,6 +110,8 @@ export function useEpubReader(bookId: string, handlers?: ReaderHandlers): UseEpu
   toastRef.current = toast;
   const handlersRef = useRef(handlers);
   handlersRef.current = handlers;
+  const annotationsRef = useRef(annotations);
+  annotationsRef.current = annotations;
 
   useEffect(() => {
     let cancelled = false;
@@ -155,6 +181,8 @@ export function useEpubReader(bookId: string, handlers?: ReaderHandlers): UseEpu
         },
         onTapZone: (zone) => handlersRef.current?.onTapZone?.(zone),
         onKey: (action) => handlersRef.current?.onKey?.(action),
+        onSelection: (selection) => handlersRef.current?.onSelection?.(selection),
+        onAnnotationClick: (click) => handlersRef.current?.onAnnotationClick?.(click),
       });
 
       if (cancelled) {
@@ -162,6 +190,7 @@ export function useEpubReader(bookId: string, handlers?: ReaderHandlers): UseEpu
         return;
       }
       engineRef.current = engine;
+      engine.setAnnotations(toEpubAnnotationMarks(annotationsRef.current, bookId));
       setToc(engine.getToc());
 
       const writer = createProgressWriter({
@@ -236,6 +265,13 @@ export function useEpubReader(bookId: string, handlers?: ReaderHandlers): UseEpu
     engine.applyPreferences(preferences.reading, preferences.theme);
   }, [preferences.reading, preferences.theme]);
 
+  // Anotaciones del libro: se repintan en el capítulo sin recargar el EPUB.
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine || engine.isDestroyed()) return;
+    engine.setAnnotations(toEpubAnnotationMarks(annotations, bookId));
+  }, [annotations, bookId]);
+
   const retry = useCallback(() => {
     setAttempt((value) => value + 1);
   }, []);
@@ -283,6 +319,9 @@ export function useEpubReader(bookId: string, handlers?: ReaderHandlers): UseEpu
       },
       clearSearchHighlight: () => {
         engineRef.current?.clearSearchHighlight();
+      },
+      clearSelection: () => {
+        engineRef.current?.clearSelection();
       },
     };
     actionsRef.current = actions;

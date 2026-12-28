@@ -57,7 +57,7 @@ export function InformacionSection() {
             Versión {version} · Fase {copy.meta.phase} de {copy.meta.totalPhases} · {buildLabel}
           </p>
         </div>
-        <Badge tone="accent">Fase {copy.meta.phase} · Base y diseño</Badge>
+        <Badge tone="accent">Fase {copy.meta.phase} · Lectores y anotaciones</Badge>
       </div>
 
       <SettingsBlock title="Aplicación" description="Datos de esta instalación de Pliego.">
@@ -69,7 +69,7 @@ export function InformacionSection() {
           <div className="detail-list__row">
             <dt>Fase de la hoja de ruta</dt>
             <dd>
-              {copy.meta.phase} de {copy.meta.totalPhases} · Base y diseño
+              {copy.meta.phase} de {copy.meta.totalPhases} · Lectores y anotaciones
             </dd>
           </div>
           <div className="detail-list__row">

@@ -198,11 +198,25 @@ export interface AnnotationInput {
   color?: string;
   chapter?: string;
   percentage?: number;
+  /** Página del PDF (1-based). */
+  page?: number;
+  /** Zonas de la página que ocupa la anotación (coordenadas PDF). */
+  rects?: Annotation['rects'];
 }
 
 /** Crea una anotación (marcador, nota o resaltado). */
 export async function createAnnotation(input: AnnotationInput): Promise<Annotation> {
   const now = nowIso();
+  const page = input.page != null && Number.isFinite(input.page) && input.page > 0 ? Math.round(input.page) : undefined;
+  const rects = input.rects?.length
+    ? input.rects.filter(
+        (rect) =>
+          rect &&
+          [rect.x0, rect.y0, rect.x1, rect.y1].every((value) => Number.isFinite(value)) &&
+          rect.x1 > rect.x0 &&
+          rect.y1 > rect.y0,
+      )
+    : undefined;
   const annotation: Annotation = {
     id: newId('ann'),
     bookId: input.bookId,
@@ -213,6 +227,8 @@ export async function createAnnotation(input: AnnotationInput): Promise<Annotati
     color: input.color,
     chapter: input.chapter?.trim() || undefined,
     percentage: input.percentage != null ? roundReadingPercentage(input.percentage) : undefined,
+    page,
+    rects: rects && rects.length > 0 ? rects : undefined,
     createdAt: now,
     updatedAt: now,
   };
@@ -279,10 +295,16 @@ export async function loadDemoLibrary(now: Date = new Date()): Promise<LibrarySn
 export async function removeDemoLibrary(): Promise<LibrarySnapshot> {
   const snapshot = await loadLibrarySnapshot();
   const isDemoId = (id: string) => id.startsWith(DEMO_ID_PREFIX);
+  const demoBookIds = new Set(
+    snapshot.books.filter((item) => item.isDemo || isDemoId(item.id)).map((item) => item.id),
+  );
 
   for (const book of snapshot.books.filter((item) => item.isDemo || isDemoId(item.id))) {
     await progressRepository.remove(book.id);
     await booksRepository.remove(book.id);
+  }
+  for (const annotation of snapshot.annotations.filter((item) => demoBookIds.has(item.bookId))) {
+    await annotationsRepository.remove(annotation.id);
   }
   for (const author of snapshot.authors.filter((item) => item.isDemo || isDemoId(item.id))) {
     await authorsRepository.remove(author.id);

@@ -11,8 +11,8 @@ export const es = {
     tagline: 'Biblioteca personal',
     description:
       'Tu biblioteca digital personal: ordena tus libros, sigue tu lectura y, muy pronto, traduce y escucha.',
-    version: '0.2.0',
-    phase: 4,
+    version: '0.3.0',
+    phase: 6,
     totalPhases: 15,
   },
   nav: {

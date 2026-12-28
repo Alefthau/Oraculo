@@ -1,20 +1,39 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Bookmark, CircleAlert, List, LoaderCircle, RotateCcw, Search, SlidersHorizontal } from 'lucide-react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import {
+  ArrowLeft,
+  Bookmark,
+  CircleAlert,
+  Highlighter,
+  List,
+  LoaderCircle,
+  RotateCcw,
+  Search,
+  SlidersHorizontal,
+} from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/ui/Toast';
 import { useLibrary } from '@/library/LibraryContext';
-import type { ReadingPreferences, ThemeName } from '@/models';
+import type { Annotation, AnnotationColorKey, ReadingPreferences, ThemeName } from '@/models';
 import { ROUTES } from '@/navigation/routes';
-import type { ReaderSearchResult } from '@/reader/epub/EpubReaderEngine';
+import type {
+  EpubAnnotationClick,
+  EpubSelectionInfo,
+  ReaderSearchResult,
+} from '@/reader/epub/EpubReaderEngine';
 import { mapReaderKey, type ReaderKeyAction, type ReaderTapZone } from '@/reader/epub/readerKeys';
 import { READER_THEME_COLORS } from '@/reader/epub/epubTheme';
 import type { TocEntry } from '@/reader/epub/epubToc';
+import { bookTextAnnotations, isTextAnnotation } from '@/services/reading/annotationQueries';
 import { DEFAULT_READING_PREFERENCES } from '@/settings/preferences';
 import { usePreferences } from '@/settings/PreferencesContext';
+import { copyTextToClipboard } from '@/utils/clipboard';
+import { ReaderAnnotationEditor, type AnnotationEditorValues } from './ReaderAnnotationEditor';
+import { ReaderAnnotationsPanel } from './ReaderAnnotationsPanel';
 import { ReaderBookmarksPanel } from './ReaderBookmarksPanel';
 import { ReaderBottomBar } from './ReaderBottomBar';
 import { ReaderSearchPanel } from './ReaderSearchPanel';
+import { ReaderSelectionMenu, type SelectionAnchorRect } from './ReaderSelectionMenu';
 import { ReaderSettingsPanel } from './ReaderSettingsPanel';
 import { ReaderSheet } from './ReaderSheet';
 import { ReaderTocPanel } from './ReaderTocPanel';
@@ -28,6 +47,11 @@ const PANEL_META: Record<ReaderPanelKind, { title: string; subtitle: string; ico
   toc: { title: 'Índice', subtitle: 'Capítulos y secciones del libro', icon: <List size={18} /> },
   search: { title: 'Buscar en el libro', subtitle: 'Palabras o frases en todo el texto', icon: <Search size={18} /> },
   bookmarks: { title: 'Marcadores', subtitle: 'Vuelve a los puntos que guardes', icon: <Bookmark size={18} /> },
+  annotations: {
+    title: 'Notas y anotaciones',
+    subtitle: 'Resaltados, subrayados y notas del libro',
+    icon: <Highlighter size={18} />,
+  },
   settings: { title: 'Ajustes de lectura', subtitle: 'Tipografía, tema y disposición', icon: <SlidersHorizontal size={18} /> },
 };
 
@@ -39,13 +63,19 @@ const PANEL_META: Record<ReaderPanelKind, { title: string; subtitle: string; ico
 export function EpubReaderScreen() {
   const { bookId = '' } = useParams();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { toast } = useToast();
-  const { books } = useLibrary();
+  const { books, annotations, addAnnotation, updateAnnotation, removeAnnotation } = useLibrary();
   const { preferences, updatePreferences, updateReading } = usePreferences();
   const book = useMemo(() => books.find((item) => item.id === bookId), [books, bookId]);
 
   const [panel, setPanel] = useState<ReaderPanelKind | null>(null);
   const [chromeVisible, setChromeVisible] = useState(true);
+  const [selection, setSelection] = useState<EpubSelectionInfo | null>(null);
+  const [selectionBusy, setSelectionBusy] = useState(false);
+  const [noteDraft, setNoteDraft] = useState<EpubSelectionInfo | null>(null);
+  const [editing, setEditing] = useState<{ id: string; rect: SelectionAnchorRect | null } | null>(null);
+  const [editBusy, setEditBusy] = useState(false);
   const panelRef = useRef<ReaderPanelKind | null>(null);
   panelRef.current = panel;
   const prefsRef = useRef(preferences);
@@ -53,6 +83,9 @@ export function EpubReaderScreen() {
   const actionsRef = useRef<ReaderActions | null>(null);
   const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const highlightApplyRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const jumpedAnnRef = useRef<string | null>(null);
+  const overlayOpenRef = useRef(false);
+  overlayOpenRef.current = Boolean(selection || noteDraft || editing);
 
   const clearHighlightTimers = useCallback(() => {
     if (highlightApplyRef.current) {
@@ -71,6 +104,7 @@ export function EpubReaderScreen() {
   const handleTapZone = useCallback((zone: ReaderTapZone) => {
     const actions = actionsRef.current;
     if (!actions) return;
+    setSelection(null);
     if (prefsRef.current.reading.layout === 'scrolled') {
       setChromeVisible((visible) => !visible);
       return;
@@ -96,11 +130,58 @@ export function EpubReaderScreen() {
     else if (action === 'end') actions.goToEnd();
   }, []);
 
-  const reader = useEpubReader(bookId, { onTapZone: handleTapZone, onKey: handleKeyAction });
+  const handleSelection = useCallback((next: EpubSelectionInfo | null) => {
+    setSelection(next);
+    if (next) setNoteDraft(null);
+  }, []);
+
+  const handleAnnotationClick = useCallback((click: EpubAnnotationClick) => {
+    setSelection(null);
+    setNoteDraft(null);
+    setEditing({ id: click.id, rect: click.rect });
+  }, []);
+
+  const reader = useEpubReader(bookId, {
+    onTapZone: handleTapZone,
+    onKey: handleKeyAction,
+    onSelection: handleSelection,
+    onAnnotationClick: handleAnnotationClick,
+  });
   actionsRef.current = reader.actions;
+
+  // Al cambiar de página o de capítulo se oculta el menú de selección.
+  const positionCfi = reader.position?.cfi ?? null;
+  useEffect(() => {
+    setSelection(null);
+  }, [positionCfi]);
+
+  const editingAnnotation = useMemo(() => {
+    if (!editing) return null;
+    return bookTextAnnotations(annotations, bookId).find((item) => item.id === editing.id) ?? null;
+  }, [annotations, bookId, editing]);
+
+  useEffect(() => {
+    if (editing && !editingAnnotation) setEditing(null);
+  }, [editing, editingAnnotation]);
+
+  // Salto directo desde la ficha: /read/:id?ann=<id>
+  const targetAnnotationId = searchParams.get('ann');
+  useEffect(() => {
+    if (reader.status !== 'ready' || !targetAnnotationId || jumpedAnnRef.current === targetAnnotationId) return;
+    const target = annotations.find(
+      (item) => item.id === targetAnnotationId && item.bookId === bookId && isTextAnnotation(item),
+    );
+    if (!target) return;
+    jumpedAnnRef.current = targetAnnotationId;
+    void reader.actions.goToCfi(target.locator);
+  }, [annotations, bookId, reader.actions, reader.status, targetAnnotationId]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) return;
+      if (overlayOpenRef.current) return; // El menú de selección y el editor gestionan sus propias teclas.
       const action = mapReaderKey(event);
       if (!action) return;
       if (action === 'escape' && panelRef.current) return; // Lo cierra el propio panel.
@@ -117,6 +198,7 @@ export function EpubReaderScreen() {
 
   const openPanel = useCallback((kind: ReaderPanelKind) => {
     setChromeVisible(true);
+    setSelection(null);
     setPanel(kind);
   }, []);
 
@@ -159,6 +241,133 @@ export function EpubReaderScreen() {
     if (!actions) return;
     const ok = await actions.goToCfi(locator);
     if (ok) setPanel(null);
+  }, []);
+
+  const dismissSelection = useCallback(() => {
+    setSelection(null);
+    actionsRef.current?.clearSelection();
+  }, []);
+
+  const createSelectionAnnotation = useCallback(
+    async (type: 'highlight' | 'underline', color: AnnotationColorKey) => {
+      const current = selection;
+      if (!current || selectionBusy) return;
+      setSelectionBusy(true);
+      try {
+        await addAnnotation({
+          bookId,
+          type,
+          locator: current.cfi,
+          quote: current.text,
+          color,
+          chapter: current.chapterLabel ?? undefined,
+          percentage: current.percentage,
+        });
+        toast(type === 'highlight' ? 'Resaltado guardado.' : 'Subrayado guardado.');
+        setSelection(null);
+        actionsRef.current?.clearSelection();
+      } catch {
+        toast('No se pudo guardar la anotación.', { tone: 'error' });
+      } finally {
+        setSelectionBusy(false);
+      }
+    },
+    [addAnnotation, bookId, selection, selectionBusy, toast],
+  );
+
+  const handleStartNote = useCallback(() => {
+    if (!selection) return;
+    setNoteDraft(selection);
+    setSelection(null);
+  }, [selection]);
+
+  const handleSaveNoteDraft = useCallback(
+    async (values: AnnotationEditorValues) => {
+      const draft = noteDraft;
+      if (!draft || editBusy) return;
+      setEditBusy(true);
+      try {
+        await addAnnotation({
+          bookId,
+          type: 'note',
+          locator: draft.cfi,
+          quote: draft.text,
+          note: values.note,
+          color: values.color,
+          chapter: draft.chapterLabel ?? undefined,
+          percentage: draft.percentage,
+        });
+        toast('Nota guardada.');
+        setNoteDraft(null);
+        actionsRef.current?.clearSelection();
+      } catch {
+        toast('No se pudo guardar la nota.', { tone: 'error' });
+      } finally {
+        setEditBusy(false);
+      }
+    },
+    [addAnnotation, bookId, editBusy, noteDraft, toast],
+  );
+
+  const handleCancelNoteDraft = useCallback(() => {
+    setNoteDraft(null);
+    actionsRef.current?.clearSelection();
+  }, []);
+
+  const handleCopySelection = useCallback(async () => {
+    if (!selection) return;
+    const ok = await copyTextToClipboard(selection.text);
+    toast(ok ? 'Texto copiado.' : 'No se pudo copiar al portapapeles.', { tone: ok ? 'success' : 'error' });
+    if (ok) dismissSelection();
+  }, [dismissSelection, selection, toast]);
+
+  const handleCopyAnnotation = useCallback(
+    async (annotation: Annotation) => {
+      const ok = await copyTextToClipboard(annotation.quote?.trim() || annotation.note?.trim() || '');
+      toast(ok ? 'Texto copiado.' : 'No se pudo copiar al portapapeles.', { tone: ok ? 'success' : 'error' });
+    },
+    [toast],
+  );
+
+  const handleSaveEdit = useCallback(
+    async (values: AnnotationEditorValues) => {
+      const target = editingAnnotation;
+      if (!target || editBusy) return;
+      setEditBusy(true);
+      try {
+        await updateAnnotation(target.id, { note: values.note, color: values.color });
+        toast('Anotación actualizada.');
+        setEditing(null);
+      } catch {
+        toast('No se pudo guardar la anotación.', { tone: 'error' });
+      } finally {
+        setEditBusy(false);
+      }
+    },
+    [editBusy, editingAnnotation, toast, updateAnnotation],
+  );
+
+  const handleDeleteEditing = useCallback(async () => {
+    const target = editingAnnotation;
+    if (!target || editBusy) return;
+    setEditBusy(true);
+    try {
+      await removeAnnotation(target.id);
+      toast('Anotación eliminada.');
+      setEditing(null);
+    } catch {
+      toast('No se pudo eliminar la anotación.', { tone: 'error' });
+    } finally {
+      setEditBusy(false);
+    }
+  }, [editBusy, editingAnnotation, removeAnnotation, toast]);
+
+  const handleJumpToAnnotation = useCallback(async (annotation: Annotation) => {
+    const actions = actionsRef.current;
+    if (!actions) return;
+    setPanel(null);
+    setSelection(null);
+    await actions.goToCfi(annotation.locator);
   }, []);
 
   const handleReadingChange = useCallback(
@@ -293,6 +502,13 @@ export function EpubReaderScreen() {
             onJump={(locator) => void handleJumpToBookmark(locator)}
           />
         )}
+        {panel === 'annotations' && (
+          <ReaderAnnotationsPanel
+            bookId={bookId}
+            format="epub"
+            onJump={(annotation) => void handleJumpToAnnotation(annotation)}
+          />
+        )}
         {panel === 'settings' && (
           <ReaderSettingsPanel
             reading={preferences.reading}
@@ -303,6 +519,49 @@ export function EpubReaderScreen() {
           />
         )}
       </ReaderSheet>
+
+      {reader.status === 'ready' && selection && !noteDraft && !editing && (
+        <ReaderSelectionMenu
+          rect={selection.rect}
+          onHighlight={(color) => void createSelectionAnnotation('highlight', color)}
+          onUnderline={(color) => void createSelectionAnnotation('underline', color)}
+          onNote={handleStartNote}
+          onCopy={() => void handleCopySelection()}
+          onClose={dismissSelection}
+          busy={selectionBusy}
+        />
+      )}
+
+      {noteDraft && (
+        <ReaderAnnotationEditor
+          key={`note-${noteDraft.cfi}`}
+          mode="create"
+          type="note"
+          quote={noteDraft.text}
+          color="yellow"
+          rect={noteDraft.rect}
+          busy={editBusy}
+          onSave={(values) => void handleSaveNoteDraft(values)}
+          onClose={handleCancelNoteDraft}
+        />
+      )}
+
+      {editingAnnotation && (
+        <ReaderAnnotationEditor
+          key={editingAnnotation.id}
+          mode="edit"
+          type={editingAnnotation.type}
+          quote={editingAnnotation.quote}
+          note={editingAnnotation.note}
+          color={editingAnnotation.color}
+          rect={editing?.rect ?? null}
+          busy={editBusy}
+          onSave={(values) => void handleSaveEdit(values)}
+          onDelete={() => void handleDeleteEditing()}
+          onCopy={() => void handleCopyAnnotation(editingAnnotation)}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </div>
   );
 }
