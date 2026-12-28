@@ -1,0 +1,162 @@
+import type { CSSProperties } from 'react';
+import {
+  LIBRARY_FILTERS,
+  LIBRARY_SORTS,
+  LIBRARY_VIEWS,
+  THEMES,
+  type LibraryFilter,
+  type LibrarySort,
+  type LibraryView,
+  type Preferences,
+  type ReadingMargin,
+  type ThemeName,
+} from '@/models';
+
+export const DEFAULT_READING_PREFERENCES = {
+  font: 'serif',
+  fontSize: 19,
+  lineHeight: 1.65,
+  margin: 'medium',
+  justify: false,
+} as const;
+
+export const DEFAULT_PREFERENCES: Preferences = {
+  theme: 'light',
+  reducedMotion: false,
+  libraryView: 'grid',
+  librarySort: 'recent',
+  showProgress: true,
+  reading: { ...DEFAULT_READING_PREFERENCES },
+  translationTargetLanguage: 'es',
+};
+
+/** Color de la barra del navegador en cada tema. */
+export const THEME_COLORS: Record<ThemeName, string> = {
+  light: '#F4EFE6',
+  dark: '#111413',
+  sepia: '#EFE2CB',
+};
+
+/** Clave de localStorage donde se refleja solo el tema para pintar sin parpadeo. */
+export const THEME_MIRROR_KEY = 'folio.theme';
+
+export const READING_FONT_OPTIONS = [
+  { value: 'serif', label: 'Serif', description: 'Literata, pensada para leer' },
+  { value: 'sans', label: 'Sans', description: 'Inter, limpia y neutra' },
+] as const;
+
+export const READING_MARGIN_OPTIONS: Array<{ value: ReadingMargin; label: string }> = [
+  { value: 'narrow', label: 'Estrechos' },
+  { value: 'medium', label: 'Medios' },
+  { value: 'wide', label: 'Amplios' },
+];
+
+export const TRANSLATION_LANGUAGES: Array<{ code: string; label: string }> = [
+  { code: 'es', label: 'Español' },
+  { code: 'en', label: 'Inglés' },
+  { code: 'fr', label: 'Francés' },
+  { code: 'de', label: 'Alemán' },
+  { code: 'it', label: 'Italiano' },
+  { code: 'pt', label: 'Portugués' },
+  { code: 'ca', label: 'Catalán' },
+  { code: 'gl', label: 'Gallego' },
+  { code: 'eu', label: 'Euskera' },
+];
+
+export const READING_LIMITS = {
+  fontSize: { min: 15, max: 28, step: 1 },
+  lineHeight: { min: 1.3, max: 2.1, step: 0.05 },
+} as const;
+
+function isTheme(value: unknown): value is ThemeName {
+  return typeof value === 'string' && (THEMES as readonly string[]).includes(value);
+}
+
+function isLibraryView(value: unknown): value is LibraryView {
+  return typeof value === 'string' && (LIBRARY_VIEWS as readonly string[]).includes(value);
+}
+
+function isLibrarySort(value: unknown): value is LibrarySort {
+  return typeof value === 'string' && (LIBRARY_SORTS as readonly string[]).includes(value);
+}
+
+function clampNumber(value: unknown, min: number, max: number, fallback: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, value));
+}
+
+/**
+ * Convierte cualquier valor leído del almacenamiento en unas preferencias
+ * válidas: completa lo que falte con los valores por defecto y descarta lo
+ * que no reconoce (por ejemplo, tras una actualización de la app).
+ */
+export function normalizePreferences(input: unknown): Preferences {
+  const raw = (input ?? {}) as Partial<Preferences> & { reading?: Partial<Preferences['reading']> };
+  const reading: Partial<Preferences['reading']> =
+    raw.reading && typeof raw.reading === 'object' ? raw.reading : {};
+  const margin: ReadingMargin = ['narrow', 'medium', 'wide'].includes(reading.margin as string)
+    ? (reading.margin as ReadingMargin)
+    : DEFAULT_PREFERENCES.reading.margin;
+
+  return {
+    theme: isTheme(raw.theme) ? raw.theme : DEFAULT_PREFERENCES.theme,
+    reducedMotion: typeof raw.reducedMotion === 'boolean' ? raw.reducedMotion : DEFAULT_PREFERENCES.reducedMotion,
+    libraryView: isLibraryView(raw.libraryView) ? raw.libraryView : DEFAULT_PREFERENCES.libraryView,
+    librarySort: isLibrarySort(raw.librarySort) ? raw.librarySort : DEFAULT_PREFERENCES.librarySort,
+    showProgress: typeof raw.showProgress === 'boolean' ? raw.showProgress : DEFAULT_PREFERENCES.showProgress,
+    reading: {
+      font: reading.font === 'sans' ? 'sans' : 'serif',
+      fontSize: clampNumber(reading.fontSize, READING_LIMITS.fontSize.min, READING_LIMITS.fontSize.max, DEFAULT_PREFERENCES.reading.fontSize),
+      lineHeight: Math.round(
+        clampNumber(
+          reading.lineHeight,
+          READING_LIMITS.lineHeight.min,
+          READING_LIMITS.lineHeight.max,
+          DEFAULT_PREFERENCES.reading.lineHeight,
+        ) * 100,
+      ) / 100,
+      margin,
+      justify: typeof reading.justify === 'boolean' ? reading.justify : DEFAULT_PREFERENCES.reading.justify,
+    },
+    translationTargetLanguage:
+      typeof raw.translationTargetLanguage === 'string' && raw.translationTargetLanguage.length === 2
+        ? raw.translationTargetLanguage
+        : DEFAULT_PREFERENCES.translationTargetLanguage,
+  };
+}
+
+/** Valida un filtro de biblioteca recibido por URL o estado. */
+export function isLibraryFilter(value: unknown): value is LibraryFilter {
+  return typeof value === 'string' && (LIBRARY_FILTERS as readonly string[]).includes(value);
+}
+
+/** Aplica el tema y la preferencia de movimiento al documento. */
+export function applyPreferencesToDocument(preferences: Preferences): void {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  root.dataset.theme = preferences.theme;
+  root.dataset.reduceMotion = String(preferences.reducedMotion);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', THEME_COLORS[preferences.theme]);
+  try {
+    window.localStorage.setItem(THEME_MIRROR_KEY, preferences.theme);
+  } catch {
+    // localStorage puede no estar disponible (modo privado estricto); no es crítico.
+  }
+}
+
+/** Estilos en línea del texto de lectura según las preferencias. */
+export function readingStyle(preferences: Preferences['reading']): CSSProperties {
+  const fontStack =
+    preferences.font === 'serif'
+      ? "'Literata', Georgia, 'Times New Roman', serif"
+      : "'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif";
+  const marginRem = preferences.margin === 'narrow' ? 0.75 : preferences.margin === 'wide' ? 2.5 : 1.5;
+  return {
+    fontFamily: fontStack,
+    fontSize: `${preferences.fontSize}px`,
+    lineHeight: preferences.lineHeight,
+    paddingInline: `${marginRem}rem`,
+    textAlign: preferences.justify ? 'justify' : 'left',
+  };
+}

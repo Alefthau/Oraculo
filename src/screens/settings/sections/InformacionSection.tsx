@@ -1,0 +1,155 @@
+import { useState } from 'react';
+import { Download, Feather, Info, Library, Smartphone } from 'lucide-react';
+import { Badge, StatusPill } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { LogoMark } from '@/components/ui/Logo';
+import { useToast } from '@/components/ui/Toast';
+import { promptInstall } from '@/pwa/installPrompt';
+import { useInstallPrompt } from '@/pwa/useInstallPrompt';
+import { copy } from '@/translations';
+import { isStandalone, supportsIndexedDb, supportsServiceWorker } from '@/utils/env';
+import { SettingsBlock } from '../usePreferenceActions';
+
+const CREDITS = [
+  { title: 'Tecnología', text: 'React 19, TypeScript, Vite 8, IndexedDB y Workbox (PWA). Sin dependencias de interfaz ajenas.' },
+  { title: 'Tipografías', text: 'Literata e Inter, autoalojadas, bajo SIL Open Font License 1.1.' },
+  { title: 'Iconos', text: 'Lucide, bajo licencia ISC.' },
+  {
+    title: 'Datos de demostración',
+    text: 'Obras de dominio público de Cervantes, Clarín, Galdós, Bécquer, Zorrilla, Calderón de la Barca, Unamuno, Valera, Washington Irving, Lazarillo de Tormes y Emilia Pardo Bazán.',
+  },
+];
+
+export function InformacionSection() {
+  const { toast } = useToast();
+  const installPrompt = useInstallPrompt();
+  const [installing, setInstalling] = useState(false);
+
+  const standalone = isStandalone();
+  const swSupported = supportsServiceWorker();
+  const swActive = swSupported && typeof navigator !== 'undefined' ? Boolean(navigator.serviceWorker?.controller) : false;
+  const idbSupported = supportsIndexedDb();
+  const version = copy.meta.version;
+  const buildLabel = typeof __APP_BUILD__ === 'string' ? __APP_BUILD__ : 'desarrollo';
+
+  const handleInstall = async () => {
+    setInstalling(true);
+    try {
+      const outcome = await promptInstall();
+      if (outcome === 'accepted') toast('Instalando Folio en tu dispositivo…', { tone: 'success' });
+      else if (outcome === 'dismissed') toast('Instalación cancelada.');
+      else toast('El navegador no ha ofrecido la instalación. Usa su menú para añadir Folio a la pantalla de inicio.', { tone: 'info' });
+    } finally {
+      setInstalling(false);
+    }
+  };
+
+  return (
+    <>
+      <div className="about-card">
+        <span className="about-card__mark" aria-hidden="true">
+          <LogoMark size={54} />
+        </span>
+        <div className="about-card__text">
+          <h3 className="about-card__name">{copy.meta.name}</h3>
+          <p className="about-card__tagline">{copy.meta.tagline} · {copy.meta.description}</p>
+          <p className="about-card__meta">
+            Versión {version} · Fase {copy.meta.phase} de {copy.meta.totalPhases} · {buildLabel}
+          </p>
+        </div>
+        <Badge tone="accent">Fase {copy.meta.phase} · Base y diseño</Badge>
+      </div>
+
+      <SettingsBlock title="Aplicación" description="Datos de esta instalación de Folio.">
+        <dl className="detail-list detail-list--compact">
+          <div className="detail-list__row">
+            <dt>Versión</dt>
+            <dd>{version}</dd>
+          </div>
+          <div className="detail-list__row">
+            <dt>Fase de la hoja de ruta</dt>
+            <dd>
+              {copy.meta.phase} de {copy.meta.totalPhases} · Base y diseño
+            </dd>
+          </div>
+          <div className="detail-list__row">
+            <dt>Idioma</dt>
+            <dd>Español (es-ES)</dd>
+          </div>
+          <div className="detail-list__row">
+            <dt>Publicación</dt>
+            <dd>GitHub Pages · subruta /Oraculo/</dd>
+          </div>
+          <div className="detail-list__row">
+            <dt>Almacenamiento local</dt>
+            <dd>
+              <StatusPill tone={idbSupported ? 'success' : 'danger'}>
+                {idbSupported ? 'IndexedDB disponible' : 'IndexedDB no disponible'}
+              </StatusPill>
+            </dd>
+          </div>
+          <div className="detail-list__row">
+            <dt>Modo sin conexión</dt>
+            <dd>
+              <StatusPill tone={swActive ? 'success' : swSupported ? 'neutral' : 'danger'}>
+                {swActive ? 'Activo en este dispositivo' : swSupported ? 'Se activa tras la primera visita' : 'No disponible en este navegador'}
+              </StatusPill>
+            </dd>
+          </div>
+        </dl>
+      </SettingsBlock>
+
+      <SettingsBlock
+        title="Instalación"
+        description="Folio es una PWA: se puede instalar como aplicación y abrirse a pantalla completa, sin barra del navegador."
+      >
+        {standalone ? (
+          <div className="install-state">
+            <StatusPill tone="success">Instalada</StatusPill>
+            <span className="install-state__text">Estás usando Folio como aplicación instalada.</span>
+          </div>
+        ) : installPrompt ? (
+          <div className="install-state">
+            <Button variant="primary" icon={<Download size={17} />} loading={installing} onClick={() => void handleInstall()}>
+              Instalar Folio
+            </Button>
+            <span className="install-state__text">El navegador ha confirmado que la app se puede instalar en este dispositivo.</span>
+          </div>
+        ) : (
+          <div className="install-guide">
+            <span className="install-guide__icon" aria-hidden="true">
+              <Smartphone size={20} strokeWidth={1.7} />
+            </span>
+            <div>
+              <p className="install-guide__title">Instálala desde el menú del navegador</p>
+              <p className="install-guide__text">
+                En Chrome o Edge de escritorio busca «Instalar aplicación» en el menú ⋮. En Android, «Añadir a pantalla de inicio». En
+                iPhone o iPad, Compartir › «Añadir a pantalla de inicio».
+              </p>
+            </div>
+          </div>
+        )}
+      </SettingsBlock>
+
+      <SettingsBlock title="Créditos y licencias">
+        <ul className="fact-list">
+          {CREDITS.map((credit) => (
+            <li key={credit.title} className="fact">
+              <span className="fact__icon" aria-hidden="true">
+                {credit.title === 'Tipografías' ? <Feather size={18} /> : credit.title === 'Datos de demostración' ? <Library size={18} /> : <Info size={18} />}
+              </span>
+              <div>
+                <p className="fact__title">{credit.title}</p>
+                <p className="fact__text">{credit.text}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <p className="settings-hint">
+          Folio es un proyecto personal. «Estante» y «Readest» se citan solo como inspiración funcional y visual; la identidad, el
+          código y las portadas generadas son propios.
+        </p>
+      </SettingsBlock>
+    </>
+  );
+}

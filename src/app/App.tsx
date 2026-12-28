@@ -1,0 +1,34 @@
+import { HashRouter } from 'react-router-dom';
+import { ToastProvider } from '@/components/ui/Toast';
+import { LibraryProvider } from '@/library/LibraryContext';
+import { AppShell } from '@/navigation/AppShell';
+import { AppRoutes } from '@/navigation/AppRouter';
+import { PreferencesProvider } from '@/settings/PreferencesContext';
+import { PwaUpdater } from '@/pwa/PwaUpdater';
+import { AppErrorBoundary } from './AppErrorBoundary';
+
+/**
+ * Árbol de la aplicación:
+ * preferencias → avisos → biblioteca (IndexedDB) → enrutado por hash → interfaz.
+ *
+ * HashRouter permite publicar la app en GitHub Pages bajo /Oraculo/ sin
+ * configurar reescrituras en el servidor.
+ */
+export function App() {
+  return (
+    <AppErrorBoundary>
+      <PreferencesProvider>
+        <ToastProvider>
+          <LibraryProvider>
+            <HashRouter>
+              <AppShell>
+                <AppRoutes />
+              </AppShell>
+              <PwaUpdater />
+            </HashRouter>
+          </LibraryProvider>
+        </ToastProvider>
+      </PreferencesProvider>
+    </AppErrorBoundary>
+  );
+}

@@ -1,0 +1,303 @@
+import { useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { BookPlus, Cloud, LayoutGrid, List, Plus, Search, Sparkles, X } from 'lucide-react';
+import { Badge, Chip } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Select, SegmentedControl } from '@/components/ui/Controls';
+import { EmptyState, ErrorState, Skeleton } from '@/components/ui/States';
+import { useToast } from '@/components/ui/Toast';
+import { BookCard, BookGrid, BookRow, ContinueCard } from '@/components/book/BookCard';
+import { EmptyShelf } from '@/components/book/EmptyShelf';
+import { AddBooksDialog } from '@/components/feedback/AddBooksDialog';
+import { PageHeader, SectionHeader } from '@/components/layout/PageHeader';
+import { useLibrary } from '@/library/LibraryContext';
+import {
+  filterBooks,
+  getContinueReading,
+  getFavorites,
+  getLibraryStats,
+  getRecentlyAdded,
+  sortBooks,
+} from '@/library/selectors';
+import {
+  LIBRARY_FILTERS,
+  LIBRARY_FILTER_LABELS,
+  LIBRARY_SORT_LABELS,
+  LIBRARY_SORTS,
+  type LibraryFilter,
+  type LibrarySort,
+  type LibraryView,
+} from '@/models';
+import { ROUTES } from '@/navigation/routes';
+import { usePreferences } from '@/settings/PreferencesContext';
+import { copy } from '@/translations';
+
+function plural(count: number, singular: string, pluralForm: string): string {
+  return `${count} ${count === 1 ? singular : pluralForm}`;
+}
+
+function LibrarySkeleton() {
+  return (
+    <div className="library-skeleton" aria-busy="true" aria-label="Cargando biblioteca">
+      <div className="library-skeleton__head">
+        <Skeleton width={220} height={44} radius={12} />
+        <Skeleton width={320} height={18} radius={8} />
+      </div>
+      <div className="library-skeleton__row">
+        {Array.from({ length: 4 }).map((_, index) => (
+          <Skeleton key={index} width={318} height={148} radius={20} className="library-skeleton__continue" />
+        ))}
+      </div>
+      <div className="library-skeleton__grid">
+        {Array.from({ length: 6 }).map((_, index) => (
+          <div key={index} className="library-skeleton__card">
+            <Skeleton height={0} radius={10} className="library-skeleton__cover" />
+            <Skeleton width="85%" height={15} radius={6} />
+            <Skeleton width="55%" height={13} radius={6} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function LibraryScreen() {
+  const library = useLibrary();
+  const { status, error, books, collections, authorsById, tagsById, progressByBookId, reload, loadDemo, removeDemo } = library;
+  const { preferences, updatePreferences } = usePreferences();
+  const { toast } = useToast();
+  const navigate = useNavigate();
+  const [filter, setFilter] = useState<LibraryFilter>('all');
+  const [addOpen, setAddOpen] = useState(false);
+  const [busyDemo, setBusyDemo] = useState(false);
+
+  const lookup = useMemo(() => ({ authorsById, tagsById }), [authorsById, tagsById]);
+  const stats = useMemo(() => getLibraryStats(books, progressByBookId, collections), [books, progressByBookId, collections]);
+  const continueReading = useMemo(() => getContinueReading(books, progressByBookId), [books, progressByBookId]);
+  const recentlyAdded = useMemo(() => getRecentlyAdded(books, 8), [books]);
+  const favorites = useMemo(() => getFavorites(books), [books]);
+  const sorted = useMemo(
+    () => sortBooks(books, preferences.librarySort, lookup, progressByBookId),
+    [books, preferences.librarySort, lookup, progressByBookId],
+  );
+  const filterCounts = useMemo(() => {
+    const counts: Record<LibraryFilter, number> = { all: 0, reading: 0, unread: 0, finished: 0, favorites: 0 };
+    for (const key of LIBRARY_FILTERS) counts[key] = filterBooks(books, key, progressByBookId).length;
+    return counts;
+  }, [books, progressByBookId]);
+  const visibleBooks = useMemo(() => filterBooks(sorted, filter, progressByBookId), [sorted, filter, progressByBookId]);
+
+  const handleLoadDemo = async () => {
+    setBusyDemo(true);
+    try {
+      await loadDemo();
+      toast('Biblioteca de demostración cargada.', { tone: 'success' });
+    } catch {
+      toast('No se pudieron cargar los datos de demostración.', { tone: 'error' });
+    } finally {
+      setBusyDemo(false);
+    }
+  };
+
+  const handleRemoveDemo = async () => {
+    try {
+      await removeDemo();
+      toast('Datos de demostración retirados.', { tone: 'success' });
+    } catch {
+      toast('No se pudieron retirar los datos de demostración.', { tone: 'error' });
+    }
+  };
+
+  if (status === 'loading') return <LibrarySkeleton />;
+
+  if (status === 'error') {
+    return (
+      <ErrorState
+        title="No se pudo abrir tu biblioteca"
+        text={error ?? undefined}
+        onRetry={() => void reload()}
+      />
+    );
+  }
+
+  // ---------- Biblioteca vacía ----------
+  if (books.length === 0) {
+    return (
+      <>
+        <PageHeader eyebrow={copy.meta.tagline} title={copy.library.title} subtitle="Todavía no hay libros en este dispositivo." />
+        <section className="library-empty" aria-labelledby="empty-title">
+          <EmptyShelf className="library-empty__art" />
+          <div className="library-empty__copy">
+            <h2 id="empty-title" className="library-empty__title">
+              {copy.library.emptyTitle}
+            </h2>
+            <p className="library-empty__text">{copy.library.emptyText}</p>
+            <div className="library-empty__actions">
+              <Button variant="primary" size="lg" icon={<Plus size={18} />} onClick={() => setAddOpen(true)}>
+                Añadir libros
+              </Button>
+              <Button variant="secondary" size="lg" icon={<Sparkles size={17} />} onClick={() => void handleLoadDemo()} loading={busyDemo}>
+                Cargar datos de demostración
+              </Button>
+              <Link to={ROUTES.sources} className="btn btn--ghost btn--lg">
+                <Cloud size={18} aria-hidden="true" />
+                <span className="btn__label">Explorar fuentes</span>
+              </Link>
+            </div>
+            <p className="library-empty__hint">
+              Los datos de demostración son obras de dominio público, se marcan como «Demo» y puedes retirarlos cuando quieras.
+            </p>
+          </div>
+        </section>
+        <AddBooksDialog open={addOpen} onClose={() => setAddOpen(false)} />
+      </>
+    );
+  }
+
+  // ---------- Biblioteca con libros ----------
+  const subtitleParts = [
+    plural(stats.total, 'libro', 'libros'),
+    stats.reading > 0 ? `${stats.reading} en curso` : null,
+    stats.finished > 0 ? `${stats.finished} ${stats.finished === 1 ? 'terminado' : 'terminados'}` : null,
+  ].filter(Boolean);
+
+  const viewOptions = [
+    { value: 'grid' as LibraryView, label: 'Cuadrícula', icon: <LayoutGrid size={16} aria-hidden="true" />, iconOnly: true },
+    { value: 'list' as LibraryView, label: 'Lista', icon: <List size={16} aria-hidden="true" />, iconOnly: true },
+  ];
+
+  return (
+    <div className="library">
+      <PageHeader
+        eyebrow={copy.meta.tagline}
+        title={copy.library.title}
+        subtitle={subtitleParts.join(' · ')}
+        actions={
+          <Button variant="secondary" icon={<Search size={17} />} onClick={() => navigate(ROUTES.search)}>
+            Buscar
+          </Button>
+        }
+      />
+
+      {stats.demo > 0 && (
+        <div className="demo-banner" role="status">
+          <span className="demo-banner__icon" aria-hidden="true">
+            <Sparkles size={17} />
+          </span>
+          <p className="demo-banner__text">
+            <strong>Datos de demostración.</strong> {plural(stats.demo, 'libro', 'libros')} de dominio público para probar la
+            interfaz. No son tus libros.
+          </p>
+          <Button variant="ghost" size="sm" icon={<X size={15} />} onClick={() => void handleRemoveDemo()}>
+            Quitar
+          </Button>
+        </div>
+      )}
+
+      {continueReading.length > 0 && (
+        <section className="shelf-section" aria-labelledby="continue-title">
+          <SectionHeader title={copy.library.continueReading} count={continueReading.length} id="continue-title" />
+          <div className="shelf-row" role="list">
+            {continueReading.map(({ book, percent, progress }) => (
+              <div role="listitem" key={book.id}>
+                <ContinueCard book={book} percent={percent} chapter={progress?.chapter} />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section className="shelf-section" aria-labelledby="recent-title">
+        <SectionHeader title={copy.library.recentlyAdded} count={recentlyAdded.length} id="recent-title" />
+        <div className="shelf-row shelf-row--covers" role="list">
+          {recentlyAdded.map((book) => (
+            <div role="listitem" key={book.id} className="shelf-row__item">
+              <BookCard book={book} showProgress={preferences.showProgress} />
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {favorites.length > 0 && (
+        <section className="shelf-section" aria-labelledby="favorites-title">
+          <SectionHeader title={copy.library.favorites} count={favorites.length} id="favorites-title" />
+          <div className="shelf-row shelf-row--covers" role="list">
+            {favorites.map((book) => (
+              <div role="listitem" key={book.id} className="shelf-row__item">
+                <BookCard book={book} showProgress={preferences.showProgress} />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section className="shelf-section shelf-section--all" aria-labelledby="all-title">
+        <SectionHeader
+          title={copy.library.allBooks}
+          count={stats.total}
+          id="all-title"
+          action={
+            <Link to={ROUTES.collections} className="text-link">
+              Ver colecciones
+            </Link>
+          }
+        />
+
+        <div className="library-toolbar">
+          <div className="filter-row" role="group" aria-label="Filtrar la biblioteca">
+            {LIBRARY_FILTERS.map((key) => (
+              <Chip key={key} active={filter === key} count={filterCounts[key]} onClick={() => setFilter(key)}>
+                {LIBRARY_FILTER_LABELS[key]}
+              </Chip>
+            ))}
+          </div>
+          <div className="library-toolbar__controls">
+            <Select
+              ariaLabel="Ordenar la biblioteca"
+              size="sm"
+              value={preferences.librarySort}
+              options={LIBRARY_SORTS.map((value) => ({ value, label: LIBRARY_SORT_LABELS[value] }))}
+              onChange={(value) => void updatePreferences({ librarySort: value as LibrarySort }).catch(() => toast('No se pudo guardar el orden.', { tone: 'error' }))}
+            />
+            <SegmentedControl<LibraryView>
+              ariaLabel="Vista de la biblioteca"
+              size="sm"
+              options={viewOptions}
+              value={preferences.libraryView}
+              onChange={(value) => void updatePreferences({ libraryView: value }).catch(() => toast('No se pudo guardar la vista.', { tone: 'error' }))}
+            />
+          </div>
+        </div>
+
+        {visibleBooks.length === 0 ? (
+          <EmptyState
+            icon={<BookPlus size={24} />}
+            title="Ningún libro con este filtro"
+            text="Prueba con otro filtro o vuelve a mostrar toda la biblioteca."
+            actions={
+              <Button variant="secondary" onClick={() => setFilter('all')}>
+                Ver todos
+              </Button>
+            }
+            className="empty--inline"
+          />
+        ) : preferences.libraryView === 'grid' ? (
+          <BookGrid books={visibleBooks} showProgress={preferences.showProgress} />
+        ) : (
+          <div className="book-list">
+            {visibleBooks.map((book) => (
+              <BookRow key={book.id} book={book} showProgress={preferences.showProgress} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      <div className="library-foot">
+        <Badge tone="outline">Fase 1 · Base y diseño</Badge>
+        <span>Importación local, lector y traducción llegarán en las siguientes fases.</span>
+      </div>
+
+      <AddBooksDialog open={addOpen} onClose={() => setAddOpen(false)} />
+    </div>
+  );
+}

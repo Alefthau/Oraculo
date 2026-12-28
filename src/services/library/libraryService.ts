@@ -1,0 +1,200 @@
+/**
+ * Servicio de biblioteca: operaciones de escritura sobre los repositorios.
+ * Las pantallas no llaman a IndexedDB directamente; pasan por aquí (o por el
+ * LibraryContext, que envuelve estas funciones).
+ */
+import {
+  clampPercentage,
+  type Book,
+  type Collection,
+  type LibrarySource,
+  type ReadingProgress,
+  type ReadingStatus,
+} from '@/models';
+import {
+  annotationsRepository,
+  authorsRepository,
+  booksRepository,
+  collectionsRepository,
+  loadLibrarySnapshot,
+  progressRepository,
+  sourcesRepository,
+  tagsRepository,
+  type LibrarySnapshot,
+} from '@/storage/repositories';
+import { clearLibraryData } from '@/storage/repositories';
+import { buildDemoLibrary, DEMO_ID_PREFIX } from '@/library/demo/demoLibrary';
+import { newId } from '@/utils/id';
+
+/** Identificador fijo de la biblioteca del propio dispositivo. */
+export const LOCAL_SOURCE_ID = 'local';
+
+function nowIso(): string {
+  return new Date().toISOString();
+}
+
+async function ensureLocalSource(): Promise<LibrarySource> {
+  const existing = await sourcesRepository.get(LOCAL_SOURCE_ID);
+  if (existing) return existing;
+  const now = nowIso();
+  const source: LibrarySource = {
+    id: LOCAL_SOURCE_ID,
+    provider: 'local',
+    displayName: 'Biblioteca local',
+    status: 'connected',
+    syncEnabled: false,
+    createdAt: now,
+    updatedAt: now,
+  };
+  await sourcesRepository.save(source);
+  return source;
+}
+
+/** Carga la biblioteca completa (crea la fuente local si aún no existe). */
+export async function fetchLibrary(): Promise<LibrarySnapshot> {
+  await ensureLocalSource();
+  return loadLibrarySnapshot();
+}
+
+export async function saveBook(book: Book): Promise<Book> {
+  const updated: Book = { ...book, updatedAt: nowIso() };
+  await booksRepository.save(updated);
+  return updated;
+}
+
+export async function toggleFavorite(book: Book): Promise<Book> {
+  return saveBook({ ...book, favorite: !book.favorite });
+}
+
+/**
+ * Cambia el estado de lectura. Mantiene coherente el porcentaje:
+ * «Terminado» → 100 %, «Sin leer» → 0 % y borra el punto de lectura.
+ */
+export async function setReadingStatus(
+  book: Book,
+  progress: ReadingProgress | undefined,
+  status: ReadingStatus,
+): Promise<{ book: Book; progress: ReadingProgress }> {
+  const now = nowIso();
+  const updatedBook: Book = { ...book, readingStatus: status, updatedAt: now };
+  const base: ReadingProgress = progress ?? { bookId: book.id, percentage: 0, lastOpenedAt: now };
+  const nextProgress: ReadingProgress = {
+    ...base,
+    percentage: status === 'finished' ? 100 : status === 'unread' ? 0 : clampPercentage(base.percentage),
+    lastOpenedAt: now,
+  };
+  if (status === 'unread') {
+    delete nextProgress.chapter;
+    delete nextProgress.locator;
+  }
+  await booksRepository.save(updatedBook);
+  await progressRepository.save(nextProgress);
+  return { book: updatedBook, progress: nextProgress };
+}
+
+export async function addBookToCollection(collection: Collection, bookId: string): Promise<Collection> {
+  if (collection.bookIds.includes(bookId)) return collection;
+  const updated: Collection = { ...collection, bookIds: [...collection.bookIds, bookId], updatedAt: nowIso() };
+  await collectionsRepository.save(updated);
+  return updated;
+}
+
+export async function removeBookFromCollection(collection: Collection, bookId: string): Promise<Collection> {
+  if (!collection.bookIds.includes(bookId)) return collection;
+  const updated: Collection = {
+    ...collection,
+    bookIds: collection.bookIds.filter((id) => id !== bookId),
+    updatedAt: nowIso(),
+  };
+  await collectionsRepository.save(updated);
+  return updated;
+}
+
+export async function createCollection(input: { name: string; description?: string }): Promise<Collection> {
+  const name = input.name.trim();
+  if (!name) throw new Error('La colección necesita un nombre.');
+  const now = nowIso();
+  const collection: Collection = {
+    id: newId('col'),
+    name,
+    description: input.description?.trim() || undefined,
+    bookIds: [],
+    createdAt: now,
+    updatedAt: now,
+  };
+  await collectionsRepository.save(collection);
+  return collection;
+}
+
+export async function renameCollection(collection: Collection, name: string): Promise<Collection> {
+  const clean = name.trim();
+  if (!clean) throw new Error('La colección necesita un nombre.');
+  const updated: Collection = { ...collection, name: clean, updatedAt: nowIso() };
+  await collectionsRepository.save(updated);
+  return updated;
+}
+
+export async function deleteCollection(collectionId: string): Promise<void> {
+  await collectionsRepository.remove(collectionId);
+}
+
+/** Quita un libro de la biblioteca junto con su progreso y sus anotaciones. */
+export async function removeBook(bookId: string): Promise<void> {
+  const [collections, annotations] = await Promise.all([
+    collectionsRepository.getAll(),
+    annotationsRepository.getAll(),
+  ]);
+  const touched = collections.filter((collection) => collection.bookIds.includes(bookId));
+  for (const collection of touched) {
+    await collectionsRepository.save({
+      ...collection,
+      bookIds: collection.bookIds.filter((id) => id !== bookId),
+      updatedAt: nowIso(),
+    });
+  }
+  for (const annotation of annotations.filter((item) => item.bookId === bookId)) {
+    await annotationsRepository.remove(annotation.id);
+  }
+  await progressRepository.remove(bookId);
+  await booksRepository.remove(bookId);
+}
+
+/** Añade la biblioteca de demostración (marcada como `isDemo`). */
+export async function loadDemoLibrary(now: Date = new Date()): Promise<LibrarySnapshot> {
+  const demo = buildDemoLibrary(now);
+  await ensureLocalSource();
+  await authorsRepository.saveMany(demo.authors);
+  await tagsRepository.saveMany(demo.tags);
+  await booksRepository.saveMany(demo.books);
+  await collectionsRepository.saveMany(demo.collections);
+  await progressRepository.saveMany(demo.progress);
+  return loadLibrarySnapshot();
+}
+
+/** Retira solo los registros de demostración; conserva el resto de la biblioteca. */
+export async function removeDemoLibrary(): Promise<LibrarySnapshot> {
+  const snapshot = await loadLibrarySnapshot();
+  const isDemoId = (id: string) => id.startsWith(DEMO_ID_PREFIX);
+
+  for (const book of snapshot.books.filter((item) => item.isDemo || isDemoId(item.id))) {
+    await progressRepository.remove(book.id);
+    await booksRepository.remove(book.id);
+  }
+  for (const author of snapshot.authors.filter((item) => item.isDemo || isDemoId(item.id))) {
+    await authorsRepository.remove(author.id);
+  }
+  for (const tag of snapshot.tags.filter((item) => item.isDemo || isDemoId(item.id))) {
+    await tagsRepository.remove(tag.id);
+  }
+  for (const collection of snapshot.collections.filter((item) => item.isDemo || isDemoId(item.id))) {
+    await collectionsRepository.remove(collection.id);
+  }
+  return loadLibrarySnapshot();
+}
+
+/** Borra todos los datos locales (biblioteca, progreso, ajustes) y recrea la fuente local. */
+export async function clearEverything(): Promise<LibrarySnapshot> {
+  await clearLibraryData();
+  await ensureLocalSource();
+  return loadLibrarySnapshot();
+}

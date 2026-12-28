@@ -1,0 +1,46 @@
+import type { ID, ISODateString } from './common';
+
+/** Tipos de fuente que Folio puede gestionar. */
+export const SOURCE_PROVIDERS = ['local', 'googleDrive', 'box', 'opds', 'calibre'] as const;
+export type SourceProvider = (typeof SOURCE_PROVIDERS)[number];
+
+export const SOURCE_PROVIDER_LABELS: Record<SourceProvider, string> = {
+  local: 'Biblioteca local',
+  googleDrive: 'Google Drive',
+  box: 'Box',
+  opds: 'Catálogo OPDS',
+  calibre: 'Calibre / servidor compatible',
+};
+
+export const SOURCE_STATUSES = ['connected', 'disconnected', 'syncing', 'error'] as const;
+export type SourceStatus = (typeof SOURCE_STATUSES)[number];
+
+export const SOURCE_STATUS_LABELS: Record<SourceStatus, string> = {
+  connected: 'Conectada',
+  disconnected: 'No conectada',
+  syncing: 'Sincronizando',
+  error: 'Con error',
+};
+
+/**
+ * Fuente de libros: la biblioteca local del dispositivo o un conector externo
+ * (Google Drive, Box, OPDS, Calibre). Los secretos (tokens OAuth) nunca se
+ * guardan en este registro: solo una referencia (`authRef`) al almacén seguro.
+ */
+export interface LibrarySource {
+  id: ID;
+  provider: SourceProvider;
+  displayName: string;
+  status: SourceStatus;
+  /** Carpeta raíz o URL del catálogo, según el proveedor. */
+  rootUrl?: string;
+  folderId?: string;
+  /** Cuenta asociada (correo o usuario), solo para mostrar en la interfaz. */
+  accountLabel?: string;
+  authRef?: string;
+  syncEnabled: boolean;
+  lastSyncAt?: ISODateString;
+  errorMessage?: string;
+  createdAt: ISODateString;
+  updatedAt: ISODateString;
+}

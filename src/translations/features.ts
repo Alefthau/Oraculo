@@ -1,0 +1,173 @@
+/**
+ * Fichas de las funciones que aún no están implementadas.
+ *
+ * Cada botón que todavía no puede cumplir su promesa abre una ficha como esta
+ * (nunca simula el resultado): explica qué hará la función, en qué fase de la
+ * hoja de ruta llega y qué podrá hacer el usuario entonces.
+ */
+export type FeatureId =
+  | 'import'
+  | 'reader'
+  | 'metadata'
+  | 'download'
+  | 'translate'
+  | 'annotations'
+  | 'drive'
+  | 'box'
+  | 'opds'
+  | 'calibre'
+  | 'openrouter'
+  | 'sync'
+  | 'backup';
+
+export interface FeatureCopy {
+  id: FeatureId;
+  title: string;
+  phase: number;
+  summary: string;
+  bullets: string[];
+}
+
+export const FEATURES: Record<FeatureId, FeatureCopy> = {
+  import: {
+    id: 'import',
+    title: 'Importar libros',
+    phase: 2,
+    summary:
+      'La importación de archivos desde tu dispositivo llegará en la Fase 2. Folio leerá el archivo, extraerá la portada y los metadatos y lo añadirá a tu biblioteca.',
+    bullets: [
+      'Elegir archivos o una carpeta del dispositivo',
+      'Formatos EPUB, PDF, TXT, Markdown y FB2',
+      'Detección de duplicados y de archivos dañados',
+      'Errores recuperables sin bloquear el resto de la importación',
+    ],
+  },
+  reader: {
+    id: 'reader',
+    title: 'Lector integrado',
+    phase: 4,
+    summary:
+      'El lector EPUB —con paginación, capítulos, temas y progreso— se activará en la Fase 4. Hasta entonces la ficha guarda tu progreso y tu estado de lectura.',
+    bullets: [
+      'Paginación o desplazamiento continuo',
+      'Capítulos y tabla de contenidos',
+      'Tipografía, márgenes e interlineado que ya puedes ajustar en Ajustes',
+      'Guardado automático de la posición de lectura',
+    ],
+  },
+  metadata: {
+    id: 'metadata',
+    title: 'Editar metadatos',
+    phase: 3,
+    summary:
+      'La edición de la ficha desde la propia aplicación llegará en la Fase 3. Podrás corregir cualquier dato y organizar autores, géneros y etiquetas.',
+    bullets: [
+      'Corregir título, autor, editorial, idioma, ISBN y sinopsis',
+      'Gestionar autores, géneros y etiquetas',
+      'Reasignar colecciones',
+    ],
+  },
+  download: {
+    id: 'download',
+    title: 'Descargar',
+    phase: 7,
+    summary:
+      'La descarga bajo demanda se activará al conectar fuentes en la nube (Fases 7 y 8). Los libros de la biblioteca local ya están en este dispositivo.',
+    bullets: [
+      'Descargar solo los libros que abras',
+      'Guardar una copia local para leer sin conexión',
+      'Gestionar la caché desde Almacenamiento',
+    ],
+  },
+  translate: {
+    id: 'translate',
+    title: 'Traducir',
+    phase: 10,
+    summary:
+      'La traducción con OpenRouter llegará en las Fases 10 a 12: primero la conexión y la clave segura, después la traducción de fragmentos y por último el libro completo.',
+    bullets: [
+      'Clave propia de OpenRouter guardada cifrada en el dispositivo',
+      'Elegir modelo e idioma de destino',
+      'Traducir selección, párrafo, capítulo o libro completo',
+      'Exportar el libro traducido como EPUB',
+    ],
+  },
+  annotations: {
+    id: 'annotations',
+    title: 'Marcadores, notas y resaltados',
+    phase: 6,
+    summary:
+      'La selección de texto y las anotaciones llegarán con el lector, en la Fase 6. El modelo de datos ya reserva su sitio.',
+    bullets: ['Resaltados con color', 'Notas asociadas a un fragmento', 'Marcadores de página o capítulo'],
+  },
+  drive: {
+    id: 'drive',
+    title: 'Conectar Google Drive',
+    phase: 7,
+    summary:
+      'Google Drive se conectará en la Fase 7 con el inicio de sesión oficial de Google y permisos mínimos. Folio nunca te pedirá tu contraseña de Google.',
+    bullets: [
+      'OAuth oficial y permisos mínimos',
+      'Elegir una carpeta de libros',
+      'Listar archivos y descargar bajo demanda',
+      'Revocar el acceso al desconectar',
+    ],
+  },
+  box: {
+    id: 'box',
+    title: 'Conectar Box',
+    phase: 8,
+    summary:
+      'Box se conectará en la Fase 8 mediante OAuth oficial. El conector es independiente del de Drive, así que cada uno puede activarse por separado.',
+    bullets: ['OAuth oficial', 'Elegir carpeta', 'Listar, consultar y descargar archivos', 'Sincronizar cambios'],
+  },
+  opds: {
+    id: 'opds',
+    title: 'Catálogos OPDS',
+    phase: 9,
+    summary:
+      'La navegación por catálogos OPDS 1.2 y 2.0 llegará en la Fase 9. Podrás añadir la URL de una biblioteca o tienda sin DRM y descargar sus publicaciones.',
+    bullets: ['Validar la URL del catálogo', 'Navegar por secciones y buscar', 'Descargar publicaciones autorizadas'],
+  },
+  calibre: {
+    id: 'calibre',
+    title: 'Calibre / servidor compatible',
+    phase: 9,
+    summary:
+      'Calibre-Web y otros servidores compatibles publican catálogos OPDS; se añadirán como fuente opcional en la Fase 9.',
+    bullets: ['Añadir la URL del servidor', 'Explorar y buscar su catálogo', 'Descargar libros'],
+  },
+  openrouter: {
+    id: 'openrouter',
+    title: 'OpenRouter',
+    phase: 10,
+    summary:
+      'La conexión con OpenRouter se configurará en la Fase 10. Usarás tu propia clave (BYOK), guardada cifrada en este dispositivo y nunca incluida en el código.',
+    bullets: [
+      'Guardar la clave cifrada y mostrarla solo como «Clave guardada»',
+      'Consultar el catálogo de modelos y elegir uno',
+      'Probar la conexión con una petición pequeña',
+      'Aviso claro antes de enviar texto del libro a un servicio externo',
+    ],
+  },
+  sync: {
+    id: 'sync',
+    title: 'Sincronización entre dispositivos',
+    phase: 13,
+    summary:
+      'La sincronización de progreso y anotaciones llegará en la Fase 13, con un backend opcional. Tu biblioteca seguirá funcionando en local sin cuenta.',
+    bullets: ['Progreso y anotaciones versionados', 'Resolver conflictos sin perder notas', 'Copias de seguridad exportables'],
+  },
+  backup: {
+    id: 'backup',
+    title: 'Copias de seguridad',
+    phase: 13,
+    summary:
+      'La exportación e importación de copias de seguridad llegará en la Fase 13. Incluirá biblioteca, progreso, colecciones y ajustes.',
+    bullets: ['Exportar una copia completa', 'Restaurar en otro dispositivo', 'Elegir qué incluir'],
+  },
+};
+
+export function getFeature(id: FeatureId): FeatureCopy {
+  return FEATURES[id];
+}

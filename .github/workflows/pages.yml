@@ -1,0 +1,76 @@
+# Publica Folio en GitHub Pages desde el repositorio público Alefthau/Oraculo.
+#
+# Cómo activarlo (una sola vez, desde GitHub):
+#   1. Subir el proyecto a la rama `main` de Alefthau/Oraculo.
+#   2. Settings › Pages › Build and deployment › Source: «GitHub Actions».
+#      (El propio flujo intenta habilitarlo con `enablement: true` si hay permiso;
+#       si no, basta con seleccionar «GitHub Actions» a mano.)
+#   3. Cada push a `main` (o «Run workflow») compila y publica `dist/` en
+#      https://alefthau.github.io/Oraculo/
+#
+# La app se compila con `base: '/Oraculo/'` (ver vite.config.ts) y enrutado por
+# hash (HashRouter), así que funciona bajo el subpath sin reescrituras del servidor.
+name: Publicar en GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Permisos mínimos que exige la publicación oficial de Pages.
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Un solo despliegue a la vez; no se cancela uno en curso.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Compilar
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Comprobar tipos y pruebas unitarias
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: Compilar para producción
+        run: npm run build
+
+      - name: Configurar Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Subir el artefacto del sitio
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    name: Desplegar
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publicar en GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

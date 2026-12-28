@@ -1,0 +1,27 @@
+import { Route, Routes } from 'react-router-dom';
+import { LibraryScreen } from '@/screens/library/LibraryScreen';
+import { SearchScreen } from '@/screens/search/SearchScreen';
+import { BookDetailScreen } from '@/screens/book/BookDetailScreen';
+import { CollectionsScreen } from '@/screens/collections/CollectionsScreen';
+import { CollectionDetailScreen } from '@/screens/collections/CollectionDetailScreen';
+import { SourcesScreen } from '@/screens/sources/SourcesScreen';
+import { SettingsScreen } from '@/screens/settings/SettingsScreen';
+import { NotFoundScreen } from '@/screens/not-found/NotFoundScreen';
+import { ROUTE_PATTERNS, ROUTES } from './routes';
+
+/** Tabla de rutas. Con HashRouter todas las direcciones viven tras «#». */
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route path={ROUTES.library} element={<LibraryScreen />} />
+      <Route path={ROUTES.search} element={<SearchScreen />} />
+      <Route path={ROUTE_PATTERNS.book} element={<BookDetailScreen />} />
+      <Route path={ROUTES.collections} element={<CollectionsScreen />} />
+      <Route path={ROUTE_PATTERNS.collection} element={<CollectionDetailScreen />} />
+      <Route path={ROUTES.sources} element={<SourcesScreen />} />
+      <Route path={ROUTES.settings} element={<SettingsScreen />} />
+      <Route path={ROUTE_PATTERNS.settingsSection} element={<SettingsScreen />} />
+      <Route path="*" element={<NotFoundScreen />} />
+    </Routes>
+  );
+}

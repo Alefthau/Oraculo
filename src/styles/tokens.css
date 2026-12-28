@@ -1,0 +1,214 @@
+/* ==========================================================================
+   Folio · Sistema de diseño
+   Tokens: tipografía, espaciado, radios, sombras y los tres temas (claro,
+   oscuro y sepia). Todos los componentes consumen estas variables.
+   ========================================================================== */
+
+:root {
+  /* Tipografía */
+  --font-ui: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-display: 'Literata', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  --font-reading: 'Literata', Georgia, 'Times New Roman', serif;
+
+  --text-2xs: 0.6875rem; /* 11 */
+  --text-xs: 0.75rem; /* 12 */
+  --text-sm: 0.8125rem; /* 13 */
+  --text-base: 0.9375rem; /* 15 */
+  --text-md: 1.0625rem; /* 17 */
+  --text-lg: 1.25rem; /* 20 */
+  --text-xl: 1.5rem; /* 24 */
+  --text-2xl: 2rem; /* 32 */
+  --text-3xl: 2.5rem; /* 40 */
+
+  /* Espaciado */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* Radios */
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 26px;
+  --radius-full: 999px;
+
+  /* Estructura */
+  --sidebar-w: 244px;
+  --header-h: 68px;
+  --content-max: 1220px;
+  --bottom-nav-h: 64px;
+
+  /* Movimiento */
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 140ms;
+  --dur: 220ms;
+  --dur-slow: 420ms;
+}
+
+/* ---------- Tema claro (papel) ---------- */
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  --bg: #f3eee4;
+  --bg-soft: #ece5d7;
+  --surface: #fbf8f2;
+  --surface-2: #f0e9dc;
+  --surface-hover: #f6f1e7;
+  --ink: #1e2320;
+  --ink-2: #4b524d;
+  --ink-3: #7b827c;
+
+  --line: rgba(30, 35, 32, 0.1);
+  --line-strong: rgba(30, 35, 32, 0.19);
+
+  --accent: #1e5b54;
+  --accent-hover: #174740;
+  --accent-ink: #fdfbf6;
+  --accent-soft: #dce9e5;
+  --accent-soft-ink: #17473f;
+
+  --brass: #a8773b;
+  --brass-soft: #f1e3cd;
+  --brass-soft-ink: #7a5322;
+
+  --danger: #a4452f;
+  --danger-soft: #f5e0d9;
+  --success: #2d7355;
+  --success-soft: #dcebe2;
+  --warning: #8f621e;
+  --warning-soft: #f4e6cb;
+
+  --scrim: rgba(18, 22, 19, 0.46);
+  --header-bg: rgba(243, 238, 228, 0.84);
+  --nav-bg: rgba(251, 248, 242, 0.9);
+
+  --shadow-sm: 0 1px 2px rgba(34, 28, 18, 0.06), 0 1px 1px rgba(34, 28, 18, 0.04);
+  --shadow-md: 0 8px 20px -8px rgba(34, 28, 18, 0.18), 0 2px 4px rgba(34, 28, 18, 0.05);
+  --shadow-lg: 0 28px 56px -24px rgba(30, 24, 14, 0.38), 0 8px 18px -8px rgba(30, 24, 14, 0.14);
+  --cover-shadow: 0 1px 1px rgba(30, 24, 14, 0.2), 0 6px 10px -4px rgba(30, 24, 14, 0.2),
+    0 18px 28px -14px rgba(30, 24, 14, 0.3);
+
+  --skeleton: #e7dfd0;
+  --skeleton-shine: #f3ede2;
+
+  --logo-tile: #1e5b54;
+  --logo-sheet: #fbf8f1;
+  --logo-lines: #1e5b54;
+  --logo-fold: #d9d1bf;
+  --logo-back: #d9b373;
+}
+
+/* ---------- Tema oscuro (noche) ---------- */
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #101413;
+  --bg-soft: #0b0e0d;
+  --surface: #181d1b;
+  --surface-2: #202623;
+  --surface-hover: #1d2321;
+  --ink: #ece9e0;
+  --ink-2: #b0b6af;
+  --ink-3: #7d857f;
+
+  --line: rgba(236, 233, 224, 0.09);
+  --line-strong: rgba(236, 233, 224, 0.17);
+
+  --accent: #7cc6b9;
+  --accent-hover: #9ad7cc;
+  --accent-ink: #0a211d;
+  --accent-soft: rgba(124, 198, 185, 0.14);
+  --accent-soft-ink: #a8ddd3;
+
+  --brass: #d2a56c;
+  --brass-soft: rgba(210, 165, 108, 0.15);
+  --brass-soft-ink: #e4c191;
+
+  --danger: #e2826c;
+  --danger-soft: rgba(226, 130, 108, 0.15);
+  --success: #7cc49c;
+  --success-soft: rgba(124, 196, 156, 0.15);
+  --warning: #d9b26a;
+  --warning-soft: rgba(217, 178, 106, 0.15);
+
+  --scrim: rgba(0, 0, 0, 0.62);
+  --header-bg: rgba(16, 20, 19, 0.82);
+  --nav-bg: rgba(24, 29, 27, 0.92);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 10px 24px -10px rgba(0, 0, 0, 0.65), 0 2px 4px rgba(0, 0, 0, 0.3);
+  --shadow-lg: 0 30px 60px -24px rgba(0, 0, 0, 0.8), 0 10px 20px -10px rgba(0, 0, 0, 0.5);
+  --cover-shadow: 0 1px 1px rgba(0, 0, 0, 0.5), 0 8px 14px -6px rgba(0, 0, 0, 0.55), 0 22px 32px -16px rgba(0, 0, 0, 0.65);
+
+  --skeleton: #1f2523;
+  --skeleton-shine: #29312d;
+
+  --logo-tile: #2b746b;
+  --logo-sheet: #f4f0e6;
+  --logo-lines: #1b4c46;
+  --logo-fold: #d2c9b4;
+  --logo-back: #c99c5c;
+}
+
+/* ---------- Tema sepia (papel antiguo) ---------- */
+[data-theme='sepia'] {
+  color-scheme: light;
+
+  --bg: #efe2cb;
+  --bg-soft: #e7d6b9;
+  --surface: #f8efdd;
+  --surface-2: #ebdcc3;
+  --surface-hover: #f3e7d1;
+  --ink: #3a2c1d;
+  --ink-2: #5f4c37;
+  --ink-3: #8a755b;
+
+  --line: rgba(58, 44, 29, 0.13);
+  --line-strong: rgba(58, 44, 29, 0.22);
+
+  --accent: #7c4a23;
+  --accent-hover: #633a1a;
+  --accent-ink: #fff6e8;
+  --accent-soft: #ead6ba;
+  --accent-soft-ink: #6b3f1d;
+
+  --brass: #9c6a2e;
+  --brass-soft: #ecd7b6;
+  --brass-soft-ink: #6f4a1c;
+
+  --danger: #9b3f2a;
+  --danger-soft: #f0d6c8;
+  --success: #4c6e45;
+  --success-soft: #dce5cf;
+  --warning: #8f621e;
+  --warning-soft: #f2e0be;
+
+  --scrim: rgba(40, 28, 14, 0.45);
+  --header-bg: rgba(239, 226, 203, 0.86);
+  --nav-bg: rgba(248, 239, 221, 0.92);
+
+  --shadow-sm: 0 1px 2px rgba(60, 40, 15, 0.08);
+  --shadow-md: 0 8px 20px -8px rgba(60, 40, 15, 0.22), 0 2px 4px rgba(60, 40, 15, 0.06);
+  --shadow-lg: 0 28px 56px -24px rgba(50, 32, 10, 0.4), 0 8px 18px -8px rgba(50, 32, 10, 0.16);
+  --cover-shadow: 0 1px 1px rgba(50, 32, 10, 0.22), 0 6px 10px -4px rgba(50, 32, 10, 0.22),
+    0 18px 28px -14px rgba(50, 32, 10, 0.3);
+
+  --skeleton: #e2d1b5;
+  --skeleton-shine: #eee2cb;
+
+  --logo-tile: #7c4a23;
+  --logo-sheet: #fbf3e2;
+  --logo-lines: #7c4a23;
+  --logo-fold: #d8c4a3;
+  --logo-back: #c79b5d;
+}
