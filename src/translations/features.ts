@@ -82,13 +82,12 @@ export const FEATURES: Record<FeatureId, FeatureCopy> = {
   translate: {
     id: 'translate',
     title: 'Traducir',
-    phase: 10,
+    phase: 11,
     summary:
-      'La traducción con OpenRouter llegará en las Fases 10 a 12: primero la conexión y la clave segura, después la traducción de fragmentos y por último el libro completo.',
+      'La conexión con OpenRouter ya se configura en Ajustes › Traducción (Fase 10): clave cifrada, modelo y prueba real. La traducción de fragmentos llegará en la Fase 11 y la del libro completo en la Fase 12, siempre con tu confirmación antes de enviar texto.',
     bullets: [
-      'Clave propia de OpenRouter guardada cifrada en el dispositivo',
-      'Elegir modelo e idioma de destino',
       'Traducir selección, párrafo, capítulo o libro completo',
+      'Consentimiento claro antes de enviar texto a OpenRouter',
       'Exportar el libro traducido como EPUB',
     ],
   },
@@ -147,11 +146,11 @@ export const FEATURES: Record<FeatureId, FeatureCopy> = {
     title: 'OpenRouter',
     phase: 10,
     summary:
-      'La conexión con OpenRouter se configurará en la Fase 10. Usarás tu propia clave (BYOK), guardada cifrada en este dispositivo y nunca incluida en el código.',
+      'OpenRouter ya está disponible en Ajustes › Traducción. Usas tu propia clave (BYOK), guardada cifrada con AES-GCM en este dispositivo y nunca incluida en el código ni en logs.',
     bullets: [
       'Guardar la clave cifrada y mostrarla solo como «Clave guardada»',
-      'Consultar el catálogo de modelos y elegir uno',
-      'Probar la conexión con una petición pequeña',
+      'Consultar el catálogo real de modelos y elegir uno o el router gratuito',
+      'Probar la conexión con una petición pequeña y errores tipados',
       'Aviso claro antes de enviar texto del libro a un servicio externo',
     ],
   },

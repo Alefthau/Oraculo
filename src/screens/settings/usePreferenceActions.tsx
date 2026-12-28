@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { useId } from 'react';
 import { useToast } from '@/components/ui/Toast';
 import { usePreferences } from '@/settings/PreferencesContext';
-import type { Preferences, ReadingPreferences } from '@/models';
+import type { Preferences, ReadingPreferences, TranslationPreferences } from '@/models';
 
 interface SettingsBlockProps {
   title: string;
@@ -29,7 +29,7 @@ export function SettingsBlock({ title, description, children, tone = 'default' }
 
 /** Guarda preferencias mostrando un aviso si IndexedDB falla. */
 export function usePreferenceActions() {
-  const { updatePreferences, updateReading, resetPreferences } = usePreferences();
+  const { updatePreferences, updateReading, updateTranslation, resetPreferences } = usePreferences();
   const { toast } = useToast();
   const fail = () => toast('No se pudo guardar el ajuste. Inténtalo de nuevo.', { tone: 'error' });
 
@@ -44,6 +44,13 @@ export function usePreferenceActions() {
     setReading: async (patch: Partial<ReadingPreferences>) => {
       try {
         await updateReading(patch);
+      } catch {
+        fail();
+      }
+    },
+    setTranslation: async (patch: Partial<TranslationPreferences>) => {
+      try {
+        await updateTranslation(patch);
       } catch {
         fail();
       }

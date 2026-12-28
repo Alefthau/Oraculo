@@ -53,6 +53,33 @@ export interface ReadingPreferences {
   layout: ReadingLayout;
 }
 
+export const TRANSLATION_STYLES = ['faithful', 'natural', 'literary', 'simple'] as const;
+export type TranslationStyle = (typeof TRANSLATION_STYLES)[number];
+
+/**
+ * Parámetros de traducción con OpenRouter (Fase 10). Se guardan desde ya y los
+ * usarán las Fases 11 y 12; todavía no se ha traducido ningún texto.
+ */
+export interface TranslationPreferences {
+  /** Código ISO de dos letras del idioma al que se traduce. */
+  targetLanguage: string;
+  /** ID del modelo elegido (vacío si aún no hay ninguno). */
+  model: string;
+  style: TranslationStyle;
+  /** Tamaño aproximado de cada bloque enviado, en caracteres. */
+  blockSize: number;
+  /** Incluir el bloque anterior como contexto. */
+  contextBefore: boolean;
+  /** Incluir el bloque siguiente como contexto. */
+  contextAfter: boolean;
+  /** Glosario en texto: una línea por término, «original = traducción». */
+  glossary: string;
+  /** Conservar cursivas, negritas, enlaces y notas del EPUB. */
+  preserveTags: boolean;
+  /** Reintentos ante errores transitorios (0–5). */
+  retries: number;
+}
+
 export interface Preferences {
   theme: ThemeName;
   reducedMotion: boolean;
@@ -60,6 +87,6 @@ export interface Preferences {
   librarySort: LibrarySort;
   showProgress: boolean;
   reading: ReadingPreferences;
-  /** Idioma al que se traducirán los libros por defecto (Fases 10–12). */
-  translationTargetLanguage: string;
+  /** Idioma de destino, modelo y parámetros de la traducción con OpenRouter. */
+  translation: TranslationPreferences;
 }

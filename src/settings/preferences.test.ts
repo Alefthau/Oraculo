@@ -16,7 +16,17 @@ describe('normalizePreferences', () => {
       libraryView: 'list',
       librarySort: 'author',
       showProgress: false,
-      translationTargetLanguage: 'en',
+      translation: {
+        targetLanguage: 'en',
+        model: 'openrouter/free',
+        style: 'literary',
+        blockSize: 2500,
+        contextBefore: false,
+        contextAfter: true,
+        glossary: 'faros = farolas del puerto',
+        preserveTags: false,
+        retries: 3,
+      },
       reading: {
         font: 'sans',
         fontSize: 20,
@@ -32,7 +42,17 @@ describe('normalizePreferences', () => {
     expect(prefs.libraryView).toBe('list');
     expect(prefs.librarySort).toBe('author');
     expect(prefs.showProgress).toBe(false);
-    expect(prefs.translationTargetLanguage).toBe('en');
+    expect(prefs.translation).toEqual({
+      targetLanguage: 'en',
+      model: 'openrouter/free',
+      style: 'literary',
+      blockSize: 2500,
+      contextBefore: false,
+      contextAfter: true,
+      glossary: 'faros = farolas del puerto',
+      preserveTags: false,
+      retries: 3,
+    });
     expect(prefs.reading).toEqual({
       font: 'sans',
       fontSize: 20,
@@ -49,18 +69,37 @@ describe('normalizePreferences', () => {
       theme: 'neón',
       libraryView: 'carrusel',
       librarySort: 'aleatorio',
-      translationTargetLanguage: 'inglés',
+      translation: {
+        targetLanguage: 'inglés',
+        style: 'barroco',
+        blockSize: 1,
+        retries: 99,
+        model: 42,
+        glossary: ['no', 'es', 'texto'],
+      },
       reducedMotion: 'sí',
       reading: { font: 'comic', margin: 'enorme', fontSize: 'grande' },
     });
     expect(prefs.theme).toBe(DEFAULT_PREFERENCES.theme);
     expect(prefs.libraryView).toBe(DEFAULT_PREFERENCES.libraryView);
     expect(prefs.librarySort).toBe(DEFAULT_PREFERENCES.librarySort);
-    expect(prefs.translationTargetLanguage).toBe(DEFAULT_PREFERENCES.translationTargetLanguage);
+    expect(prefs.translation.targetLanguage).toBe(DEFAULT_PREFERENCES.translation.targetLanguage);
+    expect(prefs.translation.style).toBe(DEFAULT_PREFERENCES.translation.style);
+    expect(prefs.translation.model).toBe(DEFAULT_PREFERENCES.translation.model);
+    expect(prefs.translation.glossary).toBe(DEFAULT_PREFERENCES.translation.glossary);
+    expect(prefs.translation.blockSize).toBe(400);
+    expect(prefs.translation.retries).toBe(5);
     expect(prefs.reducedMotion).toBe(DEFAULT_PREFERENCES.reducedMotion);
     expect(prefs.reading.font).toBe(DEFAULT_PREFERENCES.reading.font);
     expect(prefs.reading.margin).toBe(DEFAULT_PREFERENCES.reading.margin);
     expect(prefs.reading.fontSize).toBe(DEFAULT_PREFERENCES.reading.fontSize);
+  });
+
+  it('migra el idioma de destino del formato anterior (raíz) al bloque de traducción', () => {
+    const prefs = normalizePreferences({ translationTargetLanguage: 'fr' });
+    expect(prefs.translation.targetLanguage).toBe('fr');
+    expect(prefs.translation.style).toBe(DEFAULT_PREFERENCES.translation.style);
+    expect(prefs.translation.model).toBe('');
   });
 
   it('limita el tamaño y el interlineado al rango permitido', () => {
@@ -102,7 +141,9 @@ describe('normalizePreferences', () => {
   it('no comparte objetos con los valores por defecto', () => {
     const a = normalizePreferences({});
     a.reading.fontSize = 25;
+    a.translation.model = 'otro/modelo';
     expect(DEFAULT_PREFERENCES.reading.fontSize).not.toBe(25);
+    expect(DEFAULT_PREFERENCES.translation.model).not.toBe('otro/modelo');
     expect(normalizePreferences({}).reading.fontSize).toBe(DEFAULT_PREFERENCES.reading.fontSize);
   });
 });

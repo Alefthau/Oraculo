@@ -231,7 +231,10 @@ def test_desktop(browser) -> None:
     body = page.locator("main").inner_text()
     check("OpenRouter" in body, "Traducción incluye el apartado OpenRouter")
     check("No configurada" in body, "OpenRouter figura como no configurado (sin claves en el código)")
-    check(page.locator(".openrouter__actions button", has_text="Configurar OpenRouter").count() >= 1, "OpenRouter tiene su acción preparada para la Fase 10")
+    check(
+        page.locator("#openrouter-api-key").count() == 1 and page.get_by_role("button", name="Probar conexión").is_disabled(),
+        "OpenRouter ofrece el campo de clave y la prueba sigue deshabilitada sin clave",
+    )
     shot(page, "12-ajustes-traduccion-openrouter.png")
 
     go(page, "#/settings/almacenamiento", ".settings-page, .settings-layout")

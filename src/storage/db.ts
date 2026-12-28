@@ -8,7 +8,7 @@
  */
 
 export const DB_NAME = 'folio';
-export const DB_VERSION = 2;
+export const DB_VERSION = 3;
 
 export const STORES = {
   books: 'books',
@@ -21,6 +21,12 @@ export const STORES = {
   annotations: 'annotations',
   translations: 'translations',
   settings: 'settings',
+  /**
+   * Bóveda de secretos (Fase 10): solo guarda texto cifrado con AES-GCM y los
+   * metadatos de la clave derivada (sal, iteraciones e IV). La clave en claro
+   * nunca se escribe aquí ni en localStorage.
+   */
+  secrets: 'secrets',
 } as const;
 
 export type StoreName = (typeof STORES)[keyof typeof STORES];
@@ -76,6 +82,9 @@ function upgradeDatabase(db: IDBDatabase): void {
   }
   if (!db.objectStoreNames.contains(STORES.settings)) {
     db.createObjectStore(STORES.settings, { keyPath: 'key' });
+  }
+  if (!db.objectStoreNames.contains(STORES.secrets)) {
+    db.createObjectStore(STORES.secrets, { keyPath: 'id' });
   }
 }
 

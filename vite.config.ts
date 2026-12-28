@@ -1,5 +1,5 @@
 import { fileURLToPath, URL } from 'node:url';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
@@ -15,6 +15,21 @@ const base = process.env.VITE_BASE ?? '/Oraculo/';
 /** Fecha de compilación visible en Ajustes › Información. */
 const buildDate = new Date().toISOString().slice(0, 10);
 
+/**
+ * En desarrollo (vite dev) el HMR y el preámbulo de React usan scripts en línea
+ * y un WebSocket, así que la CSP estricta de producción rompería la app. En la
+ * compilación la política se conserva tal cual está en index.html.
+ */
+function stripCspInDev(): Plugin {
+  return {
+    name: 'pliego-strip-csp-dev',
+    apply: 'serve',
+    transformIndexHtml(html) {
+      return html.replace(/<meta\s+http-equiv="Content-Security-Policy"[\s\S]*?\/>\s*/i, '');
+    },
+  };
+}
+
 export default defineConfig({
   base,
   define: {
@@ -22,6 +37,7 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    stripCspInDev(),
     VitePWA({
       registerType: 'prompt',
       injectRegister: null,

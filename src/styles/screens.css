@@ -1939,6 +1939,430 @@ a.collection-card--compact:hover .cover-stack__item--2 {
   line-height: 1.58;
   opacity: 0.94;
 }
+.privacy-note__text .code-inline {
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  border-color: transparent;
+  color: inherit;
+}
+
+/* OpenRouter (Fase 10): clave, modelo y prueba de conexión */
+.openrouter .settings-hint,
+.openrouter-model-panel .settings-hint,
+.openrouter-test .settings-hint,
+.translation-params .settings-hint:not(:has(svg)) {
+  display: block;
+}
+.openrouter-key {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.openrouter-key__status {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.openrouter-key__text {
+  max-width: 78ch;
+  font-size: 0.85rem;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+.openrouter-key__facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.openrouter-key__fact {
+  font-size: 0.78rem;
+  color: var(--ink-3);
+}
+.openrouter-key__form,
+.openrouter-key__unlock {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.openrouter-key__unlock {
+  gap: 10px;
+}
+.openrouter-key__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+.openrouter-key__input {
+  position: relative;
+  display: flex;
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.openrouter-key__row > .input,
+.openrouter-key__input .input {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.openrouter-key__input .input {
+  width: 100%;
+  padding-right: 46px;
+}
+.openrouter-key__reveal {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  color: var(--ink-3);
+  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.openrouter-key__reveal:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.openrouter-key__options {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.openrouter-key__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.openrouter-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+.openrouter-notice svg {
+  flex: none;
+  margin-top: 2px;
+}
+.openrouter-notice--success {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.openrouter-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+.openrouter-alert svg {
+  flex: none;
+  margin-top: 2px;
+}
+.openrouter-alert--error {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.openrouter-alert--warning {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+.openrouter-alert__title {
+  font-weight: 700;
+}
+.openrouter-alert__text {
+  margin-top: 2px;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.openrouter-model-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.openrouter-model__current {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.openrouter-model__current-label {
+  margin-bottom: 4px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.openrouter-model__current-id {
+  font-size: 0.82rem;
+}
+.openrouter-model__current-none {
+  font-size: 0.85rem;
+  color: var(--ink-3);
+}
+.openrouter-model__manual {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 10px;
+}
+.openrouter-model__manual-field {
+  flex: 1 1 260px;
+  width: 100%;
+  min-width: 0;
+}
+.openrouter-model__manual .input {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.84rem;
+}
+.openrouter-model__browser {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.openrouter-model__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.openrouter-model__count {
+  font-size: 0.78rem;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.openrouter-model__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.openrouter-model__search {
+  position: relative;
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.openrouter-model__search svg {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  transform: translateY(-50%);
+  color: var(--ink-3);
+  pointer-events: none;
+}
+.openrouter-model__search .input {
+  padding-left: 36px;
+}
+.openrouter-model__router {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  color: var(--accent-soft-ink);
+}
+.openrouter-model__router-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+.openrouter-model__router-head svg {
+  flex: none;
+  margin-top: 2px;
+}
+.openrouter-model__router .code-inline {
+  background: color-mix(in srgb, var(--surface) 75%, transparent);
+  border-color: transparent;
+  color: inherit;
+}
+.openrouter-model__list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.openrouter-model {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  text-align: left;
+  transition: border-color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
+}
+.openrouter-model:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-hover);
+}
+.openrouter-model.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.openrouter-model--router {
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
+}
+.openrouter-model__main {
+  display: flex;
+  flex: 1 1 220px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.openrouter-model__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.87rem;
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.openrouter-model__id {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.72rem;
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+.openrouter-model__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.openrouter-model__detail {
+  font-size: 0.72rem;
+  color: var(--ink-3);
+}
+
+.openrouter-test {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.openrouter-test__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+.openrouter-test__target {
+  flex: 1 1 240px;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+.openrouter-result {
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid transparent;
+}
+.openrouter-result__icon {
+  flex: none;
+  margin-top: 1px;
+}
+.openrouter-result--success {
+  background: var(--success-soft);
+  border-color: color-mix(in srgb, var(--success) 28%, transparent);
+}
+.openrouter-result--success .openrouter-result__icon {
+  color: var(--success);
+}
+.openrouter-result--error {
+  background: var(--danger-soft);
+  border-color: color-mix(in srgb, var(--danger) 30%, transparent);
+}
+.openrouter-result--error .openrouter-result__icon {
+  color: var(--danger);
+}
+.openrouter-result__body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.openrouter-result__title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+.openrouter-result--error .openrouter-result__title {
+  color: var(--danger);
+}
+.openrouter-result__text {
+  font-size: 0.84rem;
+  line-height: 1.55;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.openrouter-result__meta {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.72rem;
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+.openrouter-result__privacy {
+  margin-top: 2px;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
+.translation-params {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.translation-params__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 18px;
+}
+.translation-params__grid .field .select {
+  width: 100%;
+}
+.translation-params__grid .field .select select {
+  width: 100%;
+}
+.translation-params__switches {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
 
 /* Tarjetas de funciones pendientes */
 .pending-cards {
@@ -2682,6 +3106,44 @@ a.collection-card--compact:hover .cover-stack__item--2 {
   }
   .openrouter__status {
     align-items: flex-start;
+  }
+  .openrouter-key__form,
+  .openrouter-key__unlock {
+    padding: 14px;
+  }
+  .openrouter-key__input,
+  .openrouter-key__row > .input {
+    flex-basis: 100%;
+  }
+  .openrouter-key__row .btn,
+  .openrouter-model__manual .btn {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+  .openrouter-key__reveal {
+    width: 38px;
+    height: 38px;
+  }
+  .openrouter-model__manual-field {
+    flex-basis: 100%;
+  }
+  .openrouter-model__filters {
+    align-items: stretch;
+  }
+  .openrouter-model__search {
+    flex-basis: 100%;
+  }
+  .openrouter-model__meta {
+    flex: 1 1 100%;
+  }
+  .openrouter-result {
+    padding: 12px;
+  }
+  .translation-params__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .translation-params__switches {
+    padding: 12px;
   }
 
   .pending-card {

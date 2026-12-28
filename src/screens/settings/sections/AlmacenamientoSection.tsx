@@ -6,6 +6,7 @@ import { useToast } from '@/components/ui/Toast';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { useLibrary } from '@/library/LibraryContext';
 import { usePreferences } from '@/settings/PreferencesContext';
+import { secretVault } from '@/services/security/secretVault';
 import { formatBytes } from '@/utils/format';
 import { SettingsBlock } from '../usePreferenceActions';
 
@@ -86,6 +87,7 @@ export function AlmacenamientoSection() {
   const handleClear = async () => {
     setBusy('clear');
     try {
+      await secretVault.clear();
       await clearAll();
       await resetPreferences();
       toast('Se borraron todos los datos locales de Pliego.');
@@ -190,7 +192,7 @@ export function AlmacenamientoSection() {
 
       <SettingsBlock
         title="Borrar todos los datos locales"
-        description="Elimina de este navegador la biblioteca, las colecciones, el progreso, las anotaciones, las traducciones y los ajustes. No se puede deshacer."
+        description="Elimina de este navegador la biblioteca, las colecciones, el progreso, las anotaciones, las traducciones, la clave de OpenRouter cifrada y los ajustes. No se puede deshacer."
         tone="danger"
       >
         <div className="settings-actions">
@@ -222,7 +224,7 @@ export function AlmacenamientoSection() {
           <>
             <p>
               Se borrarán <strong>{books.length} libros</strong>, {collections.length} colecciones, el progreso de lectura, las
-              anotaciones, las traducciones y los ajustes guardados en este navegador.
+              anotaciones, las traducciones, la clave de OpenRouter cifrada y los ajustes guardados en este navegador.
             </p>
             <p>Esta acción no se puede deshacer.</p>
           </>

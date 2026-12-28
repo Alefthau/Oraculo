@@ -12,6 +12,8 @@ import {
   type ReadingLayout,
   type ReadingMargin,
   type ThemeName,
+  type TranslationPreferences,
+  type TranslationStyle,
 } from '@/models';
 
 export const DEFAULT_READING_PREFERENCES = {
@@ -24,6 +26,18 @@ export const DEFAULT_READING_PREFERENCES = {
   layout: 'paginated',
 } as const satisfies Preferences['reading'];
 
+export const DEFAULT_TRANSLATION_PREFERENCES: TranslationPreferences = {
+  targetLanguage: 'es',
+  model: '',
+  style: 'natural',
+  blockSize: 1500,
+  contextBefore: true,
+  contextAfter: false,
+  glossary: '',
+  preserveTags: true,
+  retries: 2,
+};
+
 export const DEFAULT_PREFERENCES: Preferences = {
   theme: 'light',
   reducedMotion: false,
@@ -31,7 +45,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   librarySort: 'recent',
   showProgress: true,
   reading: { ...DEFAULT_READING_PREFERENCES },
-  translationTargetLanguage: 'es',
+  translation: { ...DEFAULT_TRANSLATION_PREFERENCES },
 };
 
 /** Color de la barra del navegador en cada tema. */
@@ -100,6 +114,29 @@ export const TRANSLATION_LANGUAGES: Array<{ code: string; label: string }> = [
   { code: 'eu', label: 'Euskera' },
 ];
 
+export const TRANSLATION_STYLE_OPTIONS: Array<{ value: TranslationStyle; label: string; description: string }> = [
+  { value: 'faithful', label: 'Fiel al original', description: 'Respeta el ritmo y las palabras del autor, aunque suene algo extranjero.' },
+  { value: 'natural', label: 'Natural y fluida', description: 'Suena como si se hubiera escrito en tu idioma, sin traicionar el sentido.' },
+  { value: 'literary', label: 'Literaria', description: 'Cuida el estilo, las imágenes y el tono propio de una obra literaria.' },
+  { value: 'simple', label: 'Sencilla y clara', description: 'Frases directas y vocabulario asequible, útil para textos difíciles.' },
+];
+
+export const TRANSLATION_BLOCK_SIZE_OPTIONS: Array<{ value: number; label: string }> = [
+  { value: 800, label: 'Pequeño · ~800 caracteres' },
+  { value: 1500, label: 'Medio · ~1.500 caracteres' },
+  { value: 2500, label: 'Grande · ~2.500 caracteres' },
+  { value: 4000, label: 'Muy grande · ~4.000 caracteres' },
+];
+
+export const TRANSLATION_RETRY_OPTIONS: number[] = [0, 1, 2, 3, 4, 5];
+
+export const TRANSLATION_LIMITS = {
+  blockSize: { min: 400, max: 6000 },
+  retries: { min: 0, max: 5 },
+  glossaryLength: 4000,
+  modelLength: 200,
+} as const;
+
 export const READING_LIMITS = {
   fontSize: { min: 15, max: 28, step: 1 },
   lineHeight: { min: 1.3, max: 2.1, step: 0.05 },
@@ -131,13 +168,64 @@ function clampNumber(value: unknown, min: number, max: number, fallback: number)
   return Math.min(max, Math.max(min, value));
 }
 
+function isTranslationStyle(value: unknown): value is TranslationStyle {
+  return typeof value === 'string' && TRANSLATION_STYLE_OPTIONS.some((option) => option.value === value);
+}
+
+function normalizeTranslation(input: unknown, legacyTargetLanguage: unknown): TranslationPreferences {
+  const raw = (input && typeof input === 'object' ? input : {}) as Partial<TranslationPreferences>;
+  const targetSource = raw.targetLanguage ?? legacyTargetLanguage;
+  const targetLanguage =
+    typeof targetSource === 'string' && /^[a-z]{2}$/i.test(targetSource.trim())
+      ? targetSource.trim().toLowerCase()
+      : DEFAULT_TRANSLATION_PREFERENCES.targetLanguage;
+  return {
+    targetLanguage,
+    model:
+      typeof raw.model === 'string'
+        ? raw.model.trim().slice(0, TRANSLATION_LIMITS.modelLength)
+        : DEFAULT_TRANSLATION_PREFERENCES.model,
+    style: isTranslationStyle(raw.style) ? raw.style : DEFAULT_TRANSLATION_PREFERENCES.style,
+    blockSize: Math.round(
+      clampNumber(
+        raw.blockSize,
+        TRANSLATION_LIMITS.blockSize.min,
+        TRANSLATION_LIMITS.blockSize.max,
+        DEFAULT_TRANSLATION_PREFERENCES.blockSize,
+      ),
+    ),
+    contextBefore:
+      typeof raw.contextBefore === 'boolean' ? raw.contextBefore : DEFAULT_TRANSLATION_PREFERENCES.contextBefore,
+    contextAfter:
+      typeof raw.contextAfter === 'boolean' ? raw.contextAfter : DEFAULT_TRANSLATION_PREFERENCES.contextAfter,
+    glossary:
+      typeof raw.glossary === 'string'
+        ? raw.glossary.slice(0, TRANSLATION_LIMITS.glossaryLength)
+        : DEFAULT_TRANSLATION_PREFERENCES.glossary,
+    preserveTags:
+      typeof raw.preserveTags === 'boolean' ? raw.preserveTags : DEFAULT_TRANSLATION_PREFERENCES.preserveTags,
+    retries: Math.round(
+      clampNumber(
+        raw.retries,
+        TRANSLATION_LIMITS.retries.min,
+        TRANSLATION_LIMITS.retries.max,
+        DEFAULT_TRANSLATION_PREFERENCES.retries,
+      ),
+    ),
+  };
+}
+
 /**
  * Convierte cualquier valor leído del almacenamiento en unas preferencias
  * válidas: completa lo que falte con los valores por defecto y descarta lo
  * que no reconoce (por ejemplo, tras una actualización de la app).
  */
 export function normalizePreferences(input: unknown): Preferences {
-  const raw = (input ?? {}) as Partial<Preferences> & { reading?: Partial<Preferences['reading']> };
+  const raw = (input ?? {}) as Partial<Preferences> & {
+    reading?: Partial<Preferences['reading']>;
+    /** Formato anterior a la Fase 10: idioma de destino en la raíz. */
+    translationTargetLanguage?: unknown;
+  };
   const reading: Partial<Preferences['reading']> =
     raw.reading && typeof raw.reading === 'object' ? raw.reading : {};
   const margin: ReadingMargin = ['narrow', 'medium', 'wide'].includes(reading.margin as string)
@@ -174,10 +262,7 @@ export function normalizePreferences(input: unknown): Preferences {
         ) / 10,
       layout: isReadingLayout(reading.layout) ? reading.layout : DEFAULT_PREFERENCES.reading.layout,
     },
-    translationTargetLanguage:
-      typeof raw.translationTargetLanguage === 'string' && raw.translationTargetLanguage.length === 2
-        ? raw.translationTargetLanguage
-        : DEFAULT_PREFERENCES.translationTargetLanguage,
+    translation: normalizeTranslation(raw.translation, raw.translationTargetLanguage),
   };
 }
 

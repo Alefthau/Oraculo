@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Preferences, ReadingPreferences } from '@/models';
+import type { Preferences, ReadingPreferences, TranslationPreferences } from '@/models';
 import { getSetting, setSetting, SETTING_KEYS } from '@/storage/settingsStorage';
 import { DEFAULT_PREFERENCES, applyPreferencesToDocument, normalizePreferences } from './preferences';
 
@@ -9,6 +9,7 @@ interface PreferencesContextValue {
   isLoaded: boolean;
   updatePreferences: (patch: Partial<Preferences>) => Promise<void>;
   updateReading: (patch: Partial<ReadingPreferences>) => Promise<void>;
+  updateTranslation: (patch: Partial<TranslationPreferences>) => Promise<void>;
   resetPreferences: () => Promise<void>;
 }
 
@@ -70,13 +71,29 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     [commit],
   );
 
+  const updateTranslation = useCallback(
+    async (patch: Partial<TranslationPreferences>) => {
+      await commit(
+        normalizePreferences({
+          ...currentRef.current,
+          translation: { ...currentRef.current.translation, ...patch },
+        }),
+      );
+    },
+    [commit],
+  );
+
   const resetPreferences = useCallback(async () => {
-    await commit({ ...DEFAULT_PREFERENCES, reading: { ...DEFAULT_PREFERENCES.reading } });
+    await commit({
+      ...DEFAULT_PREFERENCES,
+      reading: { ...DEFAULT_PREFERENCES.reading },
+      translation: { ...DEFAULT_PREFERENCES.translation },
+    });
   }, [commit]);
 
   const value = useMemo<PreferencesContextValue>(
-    () => ({ preferences, isLoaded, updatePreferences, updateReading, resetPreferences }),
-    [preferences, isLoaded, updatePreferences, updateReading, resetPreferences],
+    () => ({ preferences, isLoaded, updatePreferences, updateReading, updateTranslation, resetPreferences }),
+    [preferences, isLoaded, updatePreferences, updateReading, updateTranslation, resetPreferences],
   );
 
   return <PreferencesContext.Provider value={value}>{children}</PreferencesContext.Provider>;
