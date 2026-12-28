@@ -7,7 +7,7 @@ import { hashPick } from '@/utils/hash';
  * Portada de un libro.
  *
  * - Si el libro tiene una portada real (`coverRef`), se muestra la imagen.
- * - Si no, Folio compone una portada tipográfica propia, estable para cada
+ * - Si no, Pliego compone una portada tipográfica propia, estable para cada
  *   libro (paleta y motivo derivados de su id), con el título y el autor.
  *   Así la estantería se ve completa incluso con libros sin ilustración.
  */

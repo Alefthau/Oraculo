@@ -24,7 +24,7 @@ export function registerFolioServiceWorker(notify: Notify): void {
     const updateSW = registerSW({
       immediate: true,
       onNeedRefresh() {
-        notify('Nueva versión de Folio disponible.', {
+        notify('Nueva versión de Pliego disponible.', {
           tone: 'info',
           duration: 15000,
           action: {
@@ -36,13 +36,13 @@ export function registerFolioServiceWorker(notify: Notify): void {
         });
       },
       onOfflineReady() {
-        notify('Folio ya está listo para funcionar sin conexión.', { tone: 'success' });
+        notify('Pliego ya está listo para funcionar sin conexión.', { tone: 'success' });
       },
       onRegisterError(error: unknown) {
-        console.warn('[Folio] No se pudo registrar el service worker.', error);
+        console.warn('[Pliego] No se pudo registrar el service worker.', error);
       },
     });
   } catch (error) {
-    console.warn('[Folio] El registro del service worker no está disponible.', error);
+    console.warn('[Pliego] El registro del service worker no está disponible.', error);
   }
 }

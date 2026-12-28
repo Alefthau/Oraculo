@@ -6,10 +6,13 @@ import {
   DEFAULT_READING_PREFERENCES,
   READING_FONT_OPTIONS,
   READING_LIMITS,
+  READING_LAYOUT_OPTIONS,
+  READING_LINE_HEIGHT_OPTIONS,
   READING_MARGIN_OPTIONS,
+  READING_PARAGRAPH_OPTIONS,
   readingStyle,
 } from '@/settings/preferences';
-import type { ReadingFont, ReadingMargin } from '@/models';
+import type { ReadingFont, ReadingLayout, ReadingMargin } from '@/models';
 import { SettingsBlock, usePreferenceActions } from '../usePreferenceActions';
 
 export function LecturaSection() {
@@ -32,7 +35,7 @@ export function LecturaSection() {
           onChange={(value) => void setReading({ font: value })}
           options={READING_FONT_OPTIONS.map((option) => ({ value: option.value, label: option.label }))}
         />
-        <p className="settings-hint">{activeFont.description}. Ambas fuentes se descargan con la app y funcionan sin conexión.</p>
+        <p className="settings-hint">{activeFont.description}. Todas las fuentes se descargan con la app y funcionan sin conexión.</p>
       </SettingsBlock>
 
       <SettingsBlock title="Tamaño e interlineado" description="Ajustes finos para que leer sea cómodo en cualquier pantalla.">
@@ -119,6 +122,24 @@ export function LecturaSection() {
             options={READING_MARGIN_OPTIONS.map((option) => ({ value: option.value, label: option.label }))}
           />
         </div>
+        <div className="settings-field">
+          <span className="field__label">Espaciado entre párrafos</span>
+          <SegmentedControl<string>
+            ariaLabel="Espaciado entre párrafos"
+            value={String(reading.paragraphSpacing)}
+            onChange={(value) => void setReading({ paragraphSpacing: Number(value) })}
+            options={READING_PARAGRAPH_OPTIONS.map((option) => ({ value: String(option.value), label: option.label }))}
+          />
+        </div>
+        <div className="settings-field">
+          <span className="field__label">Interlineado</span>
+          <SegmentedControl<string>
+            ariaLabel="Niveles de interlineado"
+            value={String(reading.lineHeight)}
+            onChange={(value) => void setReading({ lineHeight: Number(value) })}
+            options={READING_LINE_HEIGHT_OPTIONS.map((option) => ({ value: String(option.value), label: option.label }))}
+          />
+        </div>
         <Switch
           label="Texto justificado"
           description="Alinea ambos lados del párrafo. Si prefieres un texto más suelto, déjalo desactivado."
@@ -127,9 +148,24 @@ export function LecturaSection() {
         />
       </SettingsBlock>
 
+      <SettingsBlock title="Disposición" description="Cómo se presenta el texto en el lector.">
+        <div className="settings-field">
+          <span className="field__label">Disposición del texto</span>
+          <SegmentedControl<ReadingLayout>
+            ariaLabel="Disposición del texto"
+            value={reading.layout}
+            onChange={(value) => void setReading({ layout: value })}
+            options={READING_LAYOUT_OPTIONS.map((option) => ({ value: option.value, label: option.label }))}
+          />
+          <p className="settings-hint">
+            {READING_LAYOUT_OPTIONS.find((option) => option.value === reading.layout)?.description}.
+          </p>
+        </div>
+      </SettingsBlock>
+
       <SettingsBlock
         title="Vista previa"
-        description="Fragmento del Quijote con tus ajustes. El lector EPUB aplicará esta misma tipografía a partir de la Fase 4."
+        description="Fragmento del Quijote con tus ajustes. El lector aplica esta misma tipografía a tus EPUB."
       >
         <div className="reading-preview" aria-label="Vista previa de lectura">
           <div className="reading-preview__paper" style={readingStyle(reading)}>

@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 /**
- * Folio se publica como sitio estático en GitHub Pages:
+ * Pliego se publica como sitio estático en GitHub Pages:
  * https://alefthau.github.io/Oraculo/
  *
  * - `base` toma el subpath del repositorio (se puede cambiar con VITE_BASE).
@@ -28,8 +28,8 @@ export default defineConfig({
       includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
       manifest: {
         id: base,
-        name: 'Folio — Biblioteca personal',
-        short_name: 'Folio',
+        name: 'Pliego — Biblioteca personal',
+        short_name: 'Pliego',
         description:
           'Tu biblioteca digital personal: organiza tus libros, sigue tu lectura y, muy pronto, traduce y escucha.',
         lang: 'es',

@@ -20,7 +20,7 @@ export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorB
   }
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
-    console.error('[Folio] Error inesperado de la interfaz.', error, info);
+    console.error('[Pliego] Error inesperado de la interfaz.', error, info);
   }
 
   render() {
@@ -32,7 +32,7 @@ export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorB
         </p>
         <h1 className="crash__title">Algo se ha torcido</h1>
         <p className="crash__text">
-          Folio ha encontrado un error inesperado al dibujar esta pantalla. Tus libros y ajustes siguen guardados en este dispositivo.
+          Pliego ha encontrado un error inesperado al dibujar esta pantalla. Tus libros y ajustes siguen guardados en este dispositivo.
         </p>
         <div className="crash__actions">
           <button type="button" className="btn btn--primary btn--md" onClick={() => this.setState({ hasError: false })}>

@@ -36,9 +36,9 @@ export function InformacionSection() {
     setInstalling(true);
     try {
       const outcome = await promptInstall();
-      if (outcome === 'accepted') toast('Instalando Folio en tu dispositivo…', { tone: 'success' });
+      if (outcome === 'accepted') toast('Instalando Pliego en tu dispositivo…', { tone: 'success' });
       else if (outcome === 'dismissed') toast('Instalación cancelada.');
-      else toast('El navegador no ha ofrecido la instalación. Usa su menú para añadir Folio a la pantalla de inicio.', { tone: 'info' });
+      else toast('El navegador no ha ofrecido la instalación. Usa su menú para añadir Pliego a la pantalla de inicio.', { tone: 'info' });
     } finally {
       setInstalling(false);
     }
@@ -60,7 +60,7 @@ export function InformacionSection() {
         <Badge tone="accent">Fase {copy.meta.phase} · Base y diseño</Badge>
       </div>
 
-      <SettingsBlock title="Aplicación" description="Datos de esta instalación de Folio.">
+      <SettingsBlock title="Aplicación" description="Datos de esta instalación de Pliego.">
         <dl className="detail-list detail-list--compact">
           <div className="detail-list__row">
             <dt>Versión</dt>
@@ -101,17 +101,17 @@ export function InformacionSection() {
 
       <SettingsBlock
         title="Instalación"
-        description="Folio es una PWA: se puede instalar como aplicación y abrirse a pantalla completa, sin barra del navegador."
+        description="Pliego es una PWA: se puede instalar como aplicación y abrirse a pantalla completa, sin barra del navegador."
       >
         {standalone ? (
           <div className="install-state">
             <StatusPill tone="success">Instalada</StatusPill>
-            <span className="install-state__text">Estás usando Folio como aplicación instalada.</span>
+            <span className="install-state__text">Estás usando Pliego como aplicación instalada.</span>
           </div>
         ) : installPrompt ? (
           <div className="install-state">
             <Button variant="primary" icon={<Download size={17} />} loading={installing} onClick={() => void handleInstall()}>
-              Instalar Folio
+              Instalar Pliego
             </Button>
             <span className="install-state__text">El navegador ha confirmado que la app se puede instalar en este dispositivo.</span>
           </div>
@@ -146,7 +146,7 @@ export function InformacionSection() {
           ))}
         </ul>
         <p className="settings-hint">
-          Folio es un proyecto personal. «Estante» y «Readest» se citan solo como inspiración funcional y visual; la identidad, el
+          Pliego es un proyecto personal. «Estante» y «Readest» se citan solo como inspiración funcional y visual; la identidad, el
           código y las portadas generadas son propios.
         </p>
       </SettingsBlock>

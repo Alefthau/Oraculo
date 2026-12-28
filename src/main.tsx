@@ -5,10 +5,13 @@ import './styles/tokens.css';
 import './styles/base.css';
 import './styles/components.css';
 import './styles/screens.css';
+import './styles/reader.css';
 import { App } from './app/App';
 import { initInstallPrompt } from './pwa/installPrompt';
+import { registerEpubReader } from './reader/epub/register';
 
 initInstallPrompt();
+registerEpubReader();
 
 const container = document.getElementById('root');
 if (!container) {

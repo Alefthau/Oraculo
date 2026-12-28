@@ -35,7 +35,7 @@ export const SOURCE_PROVIDERS_INFO: Record<SourceProvider, SourceProviderInfo> =
     name: 'Google Drive',
     tagline: 'Carpeta en la nube',
     description:
-      'Conecta una carpeta de Google Drive con el inicio de sesión oficial de Google y permisos mínimos. Folio listará los libros y los descargará cuando los abras.',
+      'Conecta una carpeta de Google Drive con el inicio de sesión oficial de Google y permisos mínimos. Pliego listará los libros y los descargará cuando los abras.',
     phase: 7,
     available: false,
     capabilities: ['Elegir carpeta', 'Listar archivos y subcarpetas', 'Descarga bajo demanda', 'Sincronizar cambios'],

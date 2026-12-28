@@ -11,6 +11,8 @@ export interface ReadingProgress {
   locator?: string;
   chapter?: string;
   lastOpenedAt: ISODateString;
+  /** Fecha y hora del último guardado de posición (puede faltar en datos antiguos). */
+  updatedAt?: ISODateString;
   deviceId?: ID;
 }
 

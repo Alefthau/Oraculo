@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Servidor de vista previa para la compilación de producción de Folio.
+ * Servidor de vista previa para la compilación de producción de Pliego.
  *
  * Reproduce el comportamiento de GitHub Pages en el subpath `/Oraculo/`:
  *   - sirve `dist/` bajo `/Oraculo/` (el mismo `base` que usa Vite);
@@ -76,7 +76,7 @@ const server = createServer((req, res) => {
     return res.end();
   }
   if (!pathname.startsWith(BASE)) {
-    return send(res, 404, `Folio se sirve en ${BASE} (no en ${pathname}).`);
+    return send(res, 404, `Pliego se sirve en ${BASE} (no en ${pathname}).`);
   }
 
   let filePath = resolveFile(pathname.slice(BASE.length));
@@ -115,6 +115,6 @@ const server = createServer((req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`Folio (vista previa) en http://localhost:${PORT}${BASE}`);
+  console.log(`Pliego (vista previa) en http://localhost:${PORT}${BASE}`);
   console.log(`Sirviendo ${DIST} en ${HOST}:${PORT} bajo ${BASE}`);
 });

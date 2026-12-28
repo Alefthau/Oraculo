@@ -1,0 +1,314 @@
+PROMPT 2 — IMPLEMENTACIÓN DEL LECTOR EPUB REAL Y SISTEMA DE LECTURA
+
+CONTEXTO Y ROL
+
+Actúa como un desarrollador senior especializado en lectores EPUB, aplicaciones de lectura digital, React, TypeScript y motores de renderizado de libros electrónicos.
+
+Estamos desarrollando Pliego, una aplicación de biblioteca y lectura digital en Google AI Studio.
+
+El proyecto ya existe y está implementado con:
+
+- React.
+- TypeScript.
+- Vite.
+- Tailwind CSS.
+- IndexedDB.
+- Arquitectura modular.
+- PWA instalable.
+
+Ya existen la biblioteca, la ficha del libro, las colecciones, la importación de archivos, los ajustes, los temas visuales y los contratos iniciales del lector.
+
+Debes trabajar sobre el proyecto existente.
+
+NO reconstruyas la aplicación desde cero.
+NO sustituyas su diseño visual.
+NO elimines ninguna función implementada.
+NO generes un lector ficticio ni una pantalla que simule la lectura.
+
+OBJETIVO
+
+Implementar un lector EPUB funcional, moderno, cómodo y profesional, integrado en Pliego.
+
+Debe poder abrir los archivos EPUB importados en la biblioteca, leerlos correctamente, guardar el progreso y permitir personalizar completamente la experiencia de lectura.
+
+1. MOTOR EPUB
+
+Evalúa e integra un motor EPUB real y compatible con React y TypeScript.
+
+Puedes estudiar EPUB.js, Readium u otra alternativa técnicamente adecuada.
+
+Antes de elegir:
+
+- Comprueba compatibilidad con Vite.
+- Comprueba compatibilidad con EPUB 2 y EPUB 3.
+- Comprueba la licencia.
+- Comprueba soporte para navegación por capítulos.
+- Comprueba soporte para contenido XHTML.
+- Comprueba soporte para CSS interno del libro.
+- Comprueba compatibilidad con selección de texto.
+- Comprueba cómo gestionar el cambio de tamaño de fuente.
+- Comprueba cómo guardar la posición de lectura.
+
+Elige una solución estable y explica brevemente la decisión.
+
+No implementes manualmente un motor EPUB completo si existe una librería madura que resuelva esta función.
+
+2. APERTURA DE LIBROS
+
+El lector debe abrir libros EPUB importados en IndexedDB.
+
+Utiliza el archivo binario real almacenado en la base de datos.
+
+El flujo debe ser:
+
+1. El usuario abre la ficha de un libro EPUB.
+2. Pulsa Leer.
+3. La aplicación recupera el archivo de IndexedDB.
+4. El lector carga el EPUB.
+5. Se extrae y muestra el contenido.
+6. Se recupera el progreso anterior, si existe.
+7. El usuario comienza a leer.
+
+Si el libro no existe, el archivo está dañado o no puede abrirse, mostrar un error claro y permitir volver a la biblioteca.
+
+No utilizar archivos de prueba como si fueran el libro del usuario.
+
+3. DISEÑO DEL LECTOR
+
+Diseña una interfaz de lectura minimalista y elegante.
+
+El texto debe ser el protagonista.
+
+La interfaz debe respetar la identidad visual de Pliego y mantener los temas claro, oscuro y sepia.
+
+Barra superior
+
+Incluir:
+
+- Botón volver a biblioteca.
+- Título del libro.
+- Acceso a índice.
+- Búsqueda en el libro.
+- Marcadores.
+- Opciones de lectura.
+
+La barra superior debe poder ocultarse durante la lectura.
+
+Área de lectura
+
+Debe mostrar el contenido del EPUB correctamente.
+
+Incluir:
+
+- Texto justificado o alineado a la izquierda.
+- Márgenes configurables.
+- Interlineado configurable.
+- Tamaño de letra configurable.
+- Tipografía configurable.
+- Espaciado entre párrafos.
+- Respeto a cursivas, negritas, títulos, enlaces y estructura original.
+- Adaptación automática a móvil, tablet y escritorio.
+
+No recortar texto ni alterar el orden de los capítulos.
+
+Barra inferior
+
+Incluir:
+
+- Progreso de lectura.
+- Número de página o posición equivalente.
+- Porcentaje leído.
+- Acceso rápido a capítulos.
+- Control para avanzar o retroceder.
+
+La barra inferior debe ser discreta y poder ocultarse.
+
+4. NAVEGACIÓN
+
+Implementa navegación por capítulos mediante el índice real del EPUB.
+
+Permitir:
+
+- Abrir índice.
+- Seleccionar capítulo.
+- Ir al capítulo anterior.
+- Ir al siguiente capítulo.
+- Continuar leyendo desde el último punto.
+- Ir a una posición concreta cuando el motor lo permita.
+
+En móvil, la navegación debe ser cómoda con una sola mano.
+
+En escritorio, permitir navegación con teclado.
+
+5. PERSONALIZACIÓN
+
+Implementa los siguientes ajustes:
+
+Tipografía
+
+- Serif.
+- Sans serif.
+- Monoespaciada.
+- Tipografías adicionales si se pueden integrar legalmente.
+
+Tamaño de letra
+
+Permitir modificarlo mediante:
+
+- Botones A- y A+.
+- Control deslizante.
+- Valores razonables para lectura cómoda.
+
+Interlineado
+
+Permitir al menos tres niveles.
+
+Márgenes
+
+Permitir estrechos, normales y amplios.
+
+Temas
+
+- Claro.
+- Sepia.
+- Oscuro.
+
+Los temas deben afectar al área de lectura, no solo a la interfaz general.
+
+Disposición
+
+Permitir:
+
+- Paginación horizontal.
+- Desplazamiento vertical, si el motor lo soporta correctamente.
+
+La elección debe guardarse en los ajustes de lectura.
+
+6. PROGRESO DE LECTURA
+
+Implementa persistencia real del progreso.
+
+Guardar:
+
+- Identificador del libro.
+- Posición exacta de lectura o locator.
+- Capítulo.
+- Porcentaje leído.
+- Fecha y hora de actualización.
+
+El progreso debe guardarse automáticamente.
+
+No guardar solamente el porcentaje: guardar una posición recuperable dentro del libro.
+
+Al cerrar el lector y volver a abrirlo, recuperar la posición anterior.
+
+Actualizar también el indicador de progreso de la biblioteca y de la ficha del libro.
+
+Evitar escrituras excesivas en IndexedDB.
+
+7. MARCADORES
+
+Implementar marcadores reales.
+
+El usuario debe poder:
+
+- Añadir marcador en la posición actual.
+- Ver los marcadores.
+- Añadir un título o descripción.
+- Ir a un marcador.
+- Eliminarlo.
+
+Los marcadores deben persistir tras cerrar la aplicación.
+
+8. BÚSQUEDA
+
+Implementar búsqueda dentro del libro.
+
+Permitir:
+
+- Buscar una palabra.
+- Buscar una frase.
+- Mostrar resultados.
+- Mostrar contexto del resultado.
+- Saltar a la coincidencia.
+- Resaltar temporalmente el texto encontrado.
+
+Si la búsqueda del motor no permite alguna función, utilizar una solución compatible sin alterar el contenido original.
+
+9. INTEGRACIÓN CON LA ARQUITECTURA
+
+Revisa los archivos existentes:
+
+- src/reader/readerContracts.ts
+- src/models/index.ts
+- src/storage/db.ts
+- src/storage/idbRepository.ts
+- src/screens/BookDetailScreen.tsx
+- src/screens/LibraryScreen.tsx
+- src/navigation/useAppNavigation.ts
+
+Amplía la arquitectura actual.
+
+Crea los componentes y servicios necesarios, por ejemplo:
+
+- EPUBReaderScreen.
+- EPUBReaderEngine.
+- EPUBReaderToolbar.
+- EPUBReaderSettings.
+- EPUBTableOfContents.
+- EPUBBookmarks.
+- ReadingProgressService.
+
+No tienes que utilizar exactamente estos nombres si la arquitectura actual aconseja otros.
+
+10. GESTIÓN DE ERRORES
+
+Implementa:
+
+- EPUB corrupto.
+- Archivo no encontrado.
+- EPUB sin índice.
+- Contenido XHTML incompatible.
+- Error de carga.
+- Error de persistencia.
+- Cambio de tamaño de ventana.
+- Cierre inesperado del lector.
+
+El lector debe recuperarse cuando sea posible.
+
+11. CRITERIOS DE ACEPTACIÓN
+
+La fase solo se considera terminada si:
+
+1. Se puede importar un EPUB real.
+2. Se puede abrir desde la ficha del libro.
+3. Se muestra su contenido real.
+4. Se puede navegar por capítulos.
+5. Se puede modificar el tamaño de letra.
+6. Se puede cambiar el tema de lectura.
+7. Se puede modificar el interlineado.
+8. Se puede guardar un marcador.
+9. Se puede buscar texto.
+10. El progreso se guarda y recupera correctamente.
+11. Se puede cerrar el lector y volver a la biblioteca.
+12. La aplicación sigue funcionando tras recargar.
+13. No se pierde ninguna función anterior.
+14. La compilación de producción termina sin errores.
+
+12. VERIFICACIÓN FINAL
+
+Al terminar:
+
+- Ejecuta las comprobaciones de TypeScript.
+- Ejecuta la compilación de producción.
+- Corrige los errores que aparezcan.
+- Prueba la apertura de EPUB reales.
+- Comprueba persistencia de progreso y marcadores.
+- Comprueba diseño móvil y escritorio.
+- Enumera los archivos modificados.
+- Explica qué funciones están terminadas.
+- Indica qué limitaciones reales quedan.
+
+No avances todavía a PDF ni a traducción.
+
+Esta fase debe dejar un lector EPUB estable, completo y funcional, preparado para las siguientes ampliaciones de Pliego.

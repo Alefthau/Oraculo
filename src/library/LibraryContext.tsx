@@ -22,6 +22,8 @@ import type {
 import { StorageError } from '@/storage/db';
 import * as libraryService from '@/services/library/libraryService';
 
+export type AnnotationPatch = Partial<Pick<Annotation, 'note' | 'chapter' | 'percentage' | 'color'>>;
+
 export interface LibraryContextValue {
   status: LoadStatus;
   error: string | null;
@@ -45,6 +47,13 @@ export interface LibraryContextValue {
   renameCollection: (collectionId: string, name: string) => Promise<void>;
   deleteCollection: (collectionId: string) => Promise<void>;
   removeBook: (bookId: string) => Promise<void>;
+  /** Guarda la posición de lectura (locator, capítulo, porcentaje) y la refleja en el estado. */
+  recordProgress: (bookId: string, position: libraryService.ReadingPositionInput) => Promise<ReadingProgress>;
+  /** Añade una anotación (marcador, nota o resaltado) al libro. */
+  addAnnotation: (input: libraryService.AnnotationInput) => Promise<Annotation>;
+  /** Cambia el título/nota de una anotación existente. */
+  updateAnnotation: (annotationId: string, patch: AnnotationPatch) => Promise<Annotation>;
+  removeAnnotation: (annotationId: string) => Promise<void>;
   loadDemo: () => Promise<void>;
   removeDemo: () => Promise<void>;
   clearAll: () => Promise<void>;
@@ -192,6 +201,43 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
+  const recordProgress = useCallback(
+    async (bookId: string, position: libraryService.ReadingPositionInput) => {
+      const book = requireBook(bookId);
+      const { book: updatedBook, progress: updatedProgress } = await libraryService.saveReadingProgress(
+        book,
+        progressByBookId[bookId],
+        position,
+      );
+      setBooks((prev) => prev.map((item) => (item.id === updatedBook.id ? updatedBook : item)));
+      setProgress((prev) => [...prev.filter((item) => item.bookId !== updatedProgress.bookId), updatedProgress]);
+      return updatedProgress;
+    },
+    [requireBook, progressByBookId],
+  );
+
+  const addAnnotation = useCallback(async (input: libraryService.AnnotationInput) => {
+    const annotation = await libraryService.createAnnotation(input);
+    setAnnotations((prev) => [...prev, annotation]);
+    return annotation;
+  }, []);
+
+  const updateAnnotation = useCallback(
+    async (annotationId: string, patch: AnnotationPatch) => {
+      const annotation = annotations.find((item) => item.id === annotationId);
+      if (!annotation) throw new Error('La anotación ya no existe.');
+      const updated = await libraryService.updateAnnotation(annotation, patch);
+      setAnnotations((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+      return updated;
+    },
+    [annotations],
+  );
+
+  const removeAnnotation = useCallback(async (annotationId: string) => {
+    await libraryService.deleteAnnotation(annotationId);
+    setAnnotations((prev) => prev.filter((item) => item.id !== annotationId));
+  }, []);
+
   const loadDemo = useCallback(async () => {
     const snapshot = await libraryService.loadDemoLibrary();
     applySnapshot(snapshot);
@@ -231,6 +277,10 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       renameCollection,
       deleteCollection,
       removeBook,
+      recordProgress,
+      addAnnotation,
+      updateAnnotation,
+      removeAnnotation,
       loadDemo,
       removeDemo,
       clearAll,
@@ -258,6 +308,10 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       renameCollection,
       deleteCollection,
       removeBook,
+      recordProgress,
+      addAnnotation,
+      updateAnnotation,
+      removeAnnotation,
       loadDemo,
       removeDemo,
       clearAll,

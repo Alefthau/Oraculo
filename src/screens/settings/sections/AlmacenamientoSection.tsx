@@ -88,7 +88,7 @@ export function AlmacenamientoSection() {
     try {
       await clearAll();
       await resetPreferences();
-      toast('Se borraron todos los datos locales de Folio.');
+      toast('Se borraron todos los datos locales de Pliego.');
       setConfirmClear(false);
     } catch {
       toast('No se pudieron borrar los datos.', { tone: 'error' });
@@ -111,7 +111,7 @@ export function AlmacenamientoSection() {
     <>
       <SettingsBlock
         title="Uso en este dispositivo"
-        description="Espacio que ocupa Folio en el almacenamiento del navegador (IndexedDB y caché de la app)."
+        description="Espacio que ocupa Pliego en el almacenamiento del navegador (IndexedDB y caché de la app)."
       >
         {estimateState === 'unsupported' ? (
           <p className="settings-inline-status">

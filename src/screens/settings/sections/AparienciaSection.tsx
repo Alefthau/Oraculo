@@ -45,7 +45,7 @@ export function AparienciaSection() {
 
   return (
     <>
-      <SettingsBlock title="Tema" description="Se aplica a toda la interfaz. El lector usará el mismo tema en la Fase 4.">
+      <SettingsBlock title="Tema" description="Se aplica a toda la interfaz. El lector usa el mismo tema.">
         <div className="theme-cards" role="group" aria-label="Elegir tema">
           {THEMES.map((theme) => {
             const active = preferences.theme === theme;
@@ -84,7 +84,7 @@ export function AparienciaSection() {
           onChange={(next) => void setPreference({ reducedMotion: next })}
         />
         <p className="settings-hint">
-          Folio respeta además la preferencia «reducir movimiento» de tu sistema operativo.
+          Pliego respeta además la preferencia «reducir movimiento» de tu sistema operativo.
         </p>
       </SettingsBlock>
     </>

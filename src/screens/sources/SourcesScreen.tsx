@@ -169,7 +169,7 @@ export function SourcesScreen() {
           id="upcoming-sources-title"
         />
         <p className="section-lead">
-          Cada conector es independiente y se activa en su fase. Ninguno está conectado todavía y Folio no simula conexiones.
+          Cada conector es independiente y se activa en su fase. Ninguno está conectado todavía y Pliego no simula conexiones.
         </p>
         <div className="source-grid">
           {upcoming.map((info) => (

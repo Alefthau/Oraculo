@@ -4,6 +4,7 @@
  * LibraryContext, que envuelve estas funciones).
  */
 import {
+  type Annotation,
   clampPercentage,
   type Book,
   type Collection,
@@ -16,6 +17,7 @@ import {
   authorsRepository,
   booksRepository,
   collectionsRepository,
+  filesRepository,
   loadLibrarySnapshot,
   progressRepository,
   sourcesRepository,
@@ -31,6 +33,12 @@ export const LOCAL_SOURCE_ID = 'local';
 
 function nowIso(): string {
   return new Date().toISOString();
+}
+
+/** Redondea un porcentaje de lectura a un decimal, dentro de 0–100. */
+export function roundReadingPercentage(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.min(100, Math.max(0, Math.round(value * 10) / 10));
 }
 
 async function ensureLocalSource(): Promise<LibrarySource> {
@@ -138,11 +146,96 @@ export async function deleteCollection(collectionId: string): Promise<void> {
   await collectionsRepository.remove(collectionId);
 }
 
-/** Quita un libro de la biblioteca junto con su progreso y sus anotaciones. */
+/** Punto de lectura que guarda el lector EPUB. */
+export interface ReadingPositionInput {
+  locator: string;
+  chapter?: string;
+  percentage: number;
+}
+
+/**
+ * Guarda la posición de lectura (CFI, capítulo y porcentaje) y pasa el libro a
+ * «Leyendo» si aún estaba «Sin leer». Devuelve la ficha y el progreso guardados.
+ */
+export async function saveReadingProgress(
+  book: Book,
+  previous: ReadingProgress | undefined,
+  input: ReadingPositionInput,
+): Promise<{ book: Book; progress: ReadingProgress }> {
+  const now = nowIso();
+  const percentage = roundReadingPercentage(input.percentage);
+  const progress: ReadingProgress = {
+    bookId: book.id,
+    percentage,
+    locator: input.locator,
+    chapter: input.chapter,
+    lastOpenedAt: now,
+    updatedAt: now,
+    deviceId: previous?.deviceId,
+  };
+  const nextStatus: ReadingStatus = book.readingStatus === 'unread' ? 'reading' : book.readingStatus;
+  const updatedBook: Book =
+    nextStatus !== book.readingStatus ? { ...book, readingStatus: nextStatus, updatedAt: now } : book;
+  await progressRepository.save(progress);
+  if (updatedBook !== book) await booksRepository.save(updatedBook);
+  return { book: updatedBook, progress };
+}
+
+export interface AnnotationInput {
+  bookId: string;
+  type: Annotation['type'];
+  locator: string;
+  quote?: string;
+  note?: string;
+  color?: string;
+  chapter?: string;
+  percentage?: number;
+}
+
+/** Crea una anotación (marcador, nota o resaltado). */
+export async function createAnnotation(input: AnnotationInput): Promise<Annotation> {
+  const now = nowIso();
+  const annotation: Annotation = {
+    id: newId('ann'),
+    bookId: input.bookId,
+    type: input.type,
+    locator: input.locator,
+    quote: input.quote?.trim() || undefined,
+    note: input.note?.trim() || undefined,
+    color: input.color,
+    chapter: input.chapter?.trim() || undefined,
+    percentage: input.percentage != null ? roundReadingPercentage(input.percentage) : undefined,
+    createdAt: now,
+    updatedAt: now,
+  };
+  await annotationsRepository.save(annotation);
+  return annotation;
+}
+
+export async function updateAnnotation(
+  annotation: Annotation,
+  patch: Partial<Pick<Annotation, 'note' | 'chapter' | 'percentage' | 'color'>>,
+): Promise<Annotation> {
+  const updated: Annotation = {
+    ...annotation,
+    ...patch,
+    note: patch.note !== undefined ? patch.note.trim() || undefined : annotation.note,
+    updatedAt: nowIso(),
+  };
+  await annotationsRepository.save(updated);
+  return updated;
+}
+
+export async function deleteAnnotation(annotationId: string): Promise<void> {
+  await annotationsRepository.remove(annotationId);
+}
+
+/** Quita un libro de la biblioteca junto con su archivo, su progreso y sus anotaciones. */
 export async function removeBook(bookId: string): Promise<void> {
-  const [collections, annotations] = await Promise.all([
+  const [collections, annotations, book] = await Promise.all([
     collectionsRepository.getAll(),
     annotationsRepository.getAll(),
+    booksRepository.get(bookId),
   ]);
   const touched = collections.filter((collection) => collection.bookIds.includes(bookId));
   for (const collection of touched) {
@@ -154,6 +247,9 @@ export async function removeBook(bookId: string): Promise<void> {
   }
   for (const annotation of annotations.filter((item) => item.bookId === bookId)) {
     await annotationsRepository.remove(annotation.id);
+  }
+  if (book?.fileRef) {
+    await filesRepository.remove(book.fileRef);
   }
   await progressRepository.remove(bookId);
   await booksRepository.remove(bookId);

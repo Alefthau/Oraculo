@@ -8,7 +8,7 @@ const FACTS = [
   {
     icon: Database,
     title: 'Tus datos viven en este dispositivo',
-    text: 'La biblioteca, las colecciones, el progreso y los ajustes se guardan en IndexedDB, dentro de este navegador. No hay servidor de Folio ni cuenta obligatoria.',
+    text: 'La biblioteca, las colecciones, el progreso y los ajustes se guardan en IndexedDB, dentro de este navegador. No hay servidor de Pliego ni cuenta obligatoria.',
   },
   {
     icon: WifiOff,
@@ -18,7 +18,7 @@ const FACTS = [
   {
     icon: EyeOff,
     title: 'Nunca te pedirá tu contraseña',
-    text: 'Cuando se conecten Google Drive (Fase 7) y Box (Fase 8) se usará el inicio de sesión oficial (OAuth). Folio no verá ni guardará tu contraseña de esos servicios.',
+    text: 'Cuando se conecten Google Drive (Fase 7) y Box (Fase 8) se usará el inicio de sesión oficial (OAuth). Pliego no verá ni guardará tu contraseña de esos servicios.',
   },
   {
     icon: KeyRound,
@@ -28,7 +28,7 @@ const FACTS = [
   {
     icon: Lock,
     title: 'Sin conexiones salientes',
-    text: 'Folio se publica por HTTPS y el service worker solo guarda los archivos de la app para que funcione sin conexión. La app no envía datos a ningún servidor.',
+    text: 'Pliego se publica por HTTPS y el service worker solo guarda los archivos de la app para que funcione sin conexión. La app no envía datos a ningún servidor.',
   },
 ] as const;
 
@@ -39,7 +39,7 @@ export function SeguridadSection() {
     <>
       <SettingsBlock
         title="Privacidad por diseño"
-        description="Esto es lo que Folio hace hoy con tus datos, sin letra pequeña."
+        description="Esto es lo que Pliego hace hoy con tus datos, sin letra pequeña."
       >
         <ul className="fact-list">
           {FACTS.map((fact) => {

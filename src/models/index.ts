@@ -1,5 +1,6 @@
 export * from './common';
 export * from './book';
+export * from './file';
 export * from './author';
 export * from './collection';
 export * from './tag';

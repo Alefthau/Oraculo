@@ -5,7 +5,7 @@ interface LogoMarkProps {
   className?: string;
 }
 
-/** Marca de Folio: una hoja con la esquina doblada sobre una segunda hoja. */
+/** Marca de Pliego: una hoja con la esquina doblada sobre una segunda hoja. */
 export function LogoMark({ size = 34, className }: LogoMarkProps) {
   return (
     <svg
@@ -51,7 +51,7 @@ export function Logo({ compact = false, size = 34, className }: LogoProps) {
       <LogoMark size={size} />
       {!compact && (
         <span className="logo__text">
-          <span className="logo__name">Folio</span>
+          <span className="logo__name">Pliego</span>
           <span className="logo__tag">Biblioteca personal</span>
         </span>
       )}

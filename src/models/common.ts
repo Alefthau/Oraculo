@@ -1,4 +1,4 @@
-/** Tipos compartidos por todos los modelos de Folio. */
+/** Tipos compartidos por todos los modelos de Pliego. */
 
 /** Identificador único local (UUID v4). */
 export type ID = string;

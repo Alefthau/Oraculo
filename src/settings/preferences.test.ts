@@ -17,7 +17,15 @@ describe('normalizePreferences', () => {
       librarySort: 'author',
       showProgress: false,
       translationTargetLanguage: 'en',
-      reading: { font: 'sans', fontSize: 20, lineHeight: 1.8, margin: 'wide', justify: true },
+      reading: {
+        font: 'sans',
+        fontSize: 20,
+        lineHeight: 1.8,
+        margin: 'wide',
+        justify: true,
+        paragraphSpacing: 1.2,
+        layout: 'scrolled',
+      },
     });
     expect(prefs.theme).toBe('sepia');
     expect(prefs.reducedMotion).toBe(true);
@@ -25,7 +33,15 @@ describe('normalizePreferences', () => {
     expect(prefs.librarySort).toBe('author');
     expect(prefs.showProgress).toBe(false);
     expect(prefs.translationTargetLanguage).toBe('en');
-    expect(prefs.reading).toEqual({ font: 'sans', fontSize: 20, lineHeight: 1.8, margin: 'wide', justify: true });
+    expect(prefs.reading).toEqual({
+      font: 'sans',
+      fontSize: 20,
+      lineHeight: 1.8,
+      margin: 'wide',
+      justify: true,
+      paragraphSpacing: 1.2,
+      layout: 'scrolled',
+    });
   });
 
   it('descarta valores desconocidos sin romper el resto', () => {
@@ -55,6 +71,28 @@ describe('normalizePreferences', () => {
     const huge = normalizePreferences({ reading: { fontSize: 99, lineHeight: 9 } });
     expect(huge.reading.fontSize).toBe(READING_LIMITS.fontSize.max);
     expect(huge.reading.lineHeight).toBe(READING_LIMITS.lineHeight.max);
+  });
+
+  it('acepta las tipografías adicionales y descarta las desconocidas', () => {
+    expect(normalizePreferences({ reading: { font: 'mono' } }).reading.font).toBe('mono');
+    expect(normalizePreferences({ reading: { font: 'hyperlegible' } }).reading.font).toBe('hyperlegible');
+    expect(normalizePreferences({ reading: { font: 'papyrus' } }).reading.font).toBe(DEFAULT_PREFERENCES.reading.font);
+  });
+
+  it('normaliza la disposición y el espaciado entre párrafos', () => {
+    expect(normalizePreferences({}).reading.layout).toBe('paginated');
+    expect(normalizePreferences({}).reading.paragraphSpacing).toBe(DEFAULT_PREFERENCES.reading.paragraphSpacing);
+    expect(normalizePreferences({ reading: { layout: 'scrolled', paragraphSpacing: 1.2 } }).reading).toMatchObject({
+      layout: 'scrolled',
+      paragraphSpacing: 1.2,
+    });
+    expect(normalizePreferences({ reading: { layout: 'diagonal', paragraphSpacing: 99 } }).reading).toMatchObject({
+      layout: 'paginated',
+      paragraphSpacing: READING_LIMITS.paragraphSpacing.max,
+    });
+    expect(normalizePreferences({ reading: { paragraphSpacing: -3 } }).reading.paragraphSpacing).toBe(
+      READING_LIMITS.paragraphSpacing.min,
+    );
   });
 
   it('redondea el interlineado a dos decimales', () => {

@@ -19,6 +19,10 @@ export interface Annotation {
   quote?: string;
   note?: string;
   color?: string;
+  /** Capítulo en el que está la anotación (para mostrarlo en la lista). */
+  chapter?: string;
+  /** Porcentaje leído en el momento de crearla (0–100). */
+  percentage?: number;
   createdAt: ISODateString;
   updatedAt: ISODateString;
 }

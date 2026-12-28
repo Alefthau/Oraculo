@@ -1,6 +1,6 @@
 import type { ID, ISODateString } from './common';
 
-/** Tipos de fuente que Folio puede gestionar. */
+/** Tipos de fuente que Pliego puede gestionar. */
 export const SOURCE_PROVIDERS = ['local', 'googleDrive', 'box', 'opds', 'calibre'] as const;
 export type SourceProvider = (typeof SOURCE_PROVIDERS)[number];
 

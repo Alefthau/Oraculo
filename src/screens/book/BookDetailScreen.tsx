@@ -36,6 +36,8 @@ import { formatBytes, formatDate, formatLanguage, formatPublicationDate, formatR
 
 interface PendingState {
   feature: FeatureId;
+  title?: string;
+  phase?: number;
   summary?: string;
   bullets?: string[];
 }
@@ -139,6 +141,35 @@ export function BookDetailScreen() {
     }
   };
 
+  const handleRead = () => {
+    if (book.isDemo) {
+      setPending({
+        feature: 'reader',
+        summary: `«${book.title}» es una ficha de demostración: no incluye ningún archivo EPUB, así que no se puede abrir en el lector. Importa un EPUB propio desde «Añadir libros» para leerlo aquí.`,
+      });
+      return;
+    }
+    if (book.format === 'epub' && book.fileRef) {
+      navigate(ROUTES.reader(book.id));
+      return;
+    }
+    if (book.format === 'epub') {
+      setPending({
+        feature: 'reader',
+        summary: `No encontramos el archivo EPUB de «${book.title}» en este dispositivo. Vuelve a importarlo desde «Añadir libros».`,
+      });
+      return;
+    }
+    setPending({
+      feature: 'reader',
+      title: `Leer ${BOOK_FORMAT_LABELS[book.format]}`,
+      phase: 5,
+      summary: `El lector integrado ya abre archivos EPUB. La lectura de ${BOOK_FORMAT_LABELS[book.format]} llegará en la Fase 5; hasta entonces este libro se conserva en tu biblioteca sin abrirse.`,
+    });
+  };
+
+  const readLabel = percent >= 100 ? 'Volver a leer' : percent > 0 ? 'Seguir leyendo' : 'Leer';
+
   const handleRemoveBook = async () => {
     setBusy(true);
     try {
@@ -181,7 +212,13 @@ export function BookDetailScreen() {
           <div className="detail__cover">
             <BookCover book={book} authorLine={authorLine} />
           </div>
-          <p className="detail__cover-caption">{book.isDemo ? 'Portada generada · Datos de demostración' : 'Portada generada por Folio'}</p>
+          <p className="detail__cover-caption">
+            {book.coverRef
+              ? 'Portada tomada del archivo'
+              : book.isDemo
+                ? 'Portada generada · Datos de demostración'
+                : 'Portada generada por Pliego'}
+          </p>
         </aside>
 
         <div className="detail__info">
@@ -202,8 +239,8 @@ export function BookDetailScreen() {
           </div>
 
           <div className="detail__actions detail__actions--primary">
-            <Button variant="primary" size="lg" icon={<BookOpen size={18} />} phase={4} onClick={() => setPending({ feature: 'reader' })}>
-              Leer
+            <Button variant="primary" size="lg" icon={<BookOpen size={18} />} onClick={handleRead}>
+              {readLabel}
             </Button>
             <Button
               variant="secondary"
@@ -318,7 +355,11 @@ export function BookDetailScreen() {
                 {progress?.lastOpenedAt && (
                   <p className="progress-card__opened">Última actividad: {formatRelativeDate(progress.lastOpenedAt)}</p>
                 )}
-                <p className="progress-card__note">El lector (Fase 4) actualizará este progreso automáticamente.</p>
+                <p className="progress-card__note">
+                  {book.format === 'epub' && !book.isDemo && book.fileRef
+                    ? 'El lector guarda tu posición automáticamente mientras lees.'
+                    : 'Abre un EPUB importado para que el lector registre tu posición automáticamente.'}
+                </p>
               </section>
 
               <section className="panel" aria-labelledby="collections-title">
@@ -357,6 +398,8 @@ export function BookDetailScreen() {
 
       <PendingFeatureDialog
         feature={pending?.feature ?? null}
+        title={pending?.title}
+        phase={pending?.phase}
         summary={pending?.summary}
         bullets={pending?.bullets}
         onClose={() => setPending(null)}
@@ -368,7 +411,8 @@ export function BookDetailScreen() {
         description={
           <>
             <p>
-              <strong>«{book.title}»</strong> dejará de aparecer en tu biblioteca junto con su progreso y sus anotaciones.
+              <strong>«{book.title}»</strong> dejará de aparecer en tu biblioteca junto con su progreso, sus anotaciones y el archivo
+              EPUB guardado en este dispositivo.
             </p>
             <p>El archivo original, si lo tienes, no se modifica.</p>
           </>

@@ -33,10 +33,12 @@ export const LIBRARY_FILTER_LABELS: Record<LibraryFilter, string> = {
   favorites: 'Favoritos',
 };
 
-export type ReadingFont = 'serif' | 'sans';
+export type ReadingFont = 'serif' | 'sans' | 'mono' | 'hyperlegible';
 export type ReadingMargin = 'narrow' | 'medium' | 'wide';
+/** Paginación horizontal o desplazamiento vertical continuo. */
+export type ReadingLayout = 'paginated' | 'scrolled';
 
-/** Ajustes que el lector (Fase 4) aplicará al texto. */
+/** Ajustes que aplica el lector al texto del EPUB. */
 export interface ReadingPreferences {
   font: ReadingFont;
   /** Tamaño en píxeles (16–28). */
@@ -45,6 +47,10 @@ export interface ReadingPreferences {
   lineHeight: number;
   margin: ReadingMargin;
   justify: boolean;
+  /** Espaciado entre párrafos, en em (0–2). */
+  paragraphSpacing: number;
+  /** Disposición del texto: paginación horizontal o desplazamiento vertical. */
+  layout: ReadingLayout;
 }
 
 export interface Preferences {

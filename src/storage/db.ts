@@ -1,17 +1,18 @@
 /**
  * Capa de almacenamiento local (IndexedDB).
  *
- * Toda la persistencia de Folio pasa por aquí. La interfaz de la aplicación
+ * Toda la persistencia de Pliego pasa por aquí. La interfaz de la aplicación
  * nunca toca IndexedDB directamente: usa los repositorios tipados de
  * `repositories.ts`. Así se podrá sustituir o añadir un backend (FastAPI) sin
  * tocar las pantallas.
  */
 
 export const DB_NAME = 'folio';
-export const DB_VERSION = 1;
+export const DB_VERSION = 2;
 
 export const STORES = {
   books: 'books',
+  files: 'files',
   authors: 'authors',
   collections: 'collections',
   tags: 'tags',
@@ -44,6 +45,11 @@ function upgradeDatabase(db: IDBDatabase): void {
     books.createIndex('addedAt', 'addedAt');
     books.createIndex('readingStatus', 'readingStatus');
     books.createIndex('favorite', 'favorite');
+  }
+  if (!db.objectStoreNames.contains(STORES.files)) {
+    // Archivos binarios originales (EPUB…): uno por libro, referenciado por Book.fileRef.
+    const files = db.createObjectStore(STORES.files, { keyPath: 'id' });
+    files.createIndex('bookId', 'bookId');
   }
   if (!db.objectStoreNames.contains(STORES.authors)) {
     db.createObjectStore(STORES.authors, { keyPath: 'id' });
@@ -109,7 +115,7 @@ export function openDatabase(): Promise<IDBDatabase> {
     };
     request.onblocked = () => {
       reject(
-        new StorageError('blocked', 'Otra pestaña de Folio está usando una versión anterior de los datos. Ciérrala y vuelve a intentarlo.'),
+        new StorageError('blocked', 'Otra pestaña de Pliego está usando una versión anterior de los datos. Ciérrala y vuelve a intentarlo.'),
       );
     };
   }).catch((error: unknown) => {

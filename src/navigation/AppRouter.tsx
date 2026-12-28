@@ -7,21 +7,27 @@ import { CollectionDetailScreen } from '@/screens/collections/CollectionDetailSc
 import { SourcesScreen } from '@/screens/sources/SourcesScreen';
 import { SettingsScreen } from '@/screens/settings/SettingsScreen';
 import { NotFoundScreen } from '@/screens/not-found/NotFoundScreen';
+import { EpubReaderScreen } from '@/screens/reader/EpubReaderScreen';
+import { AppShell } from './AppShell';
 import { ROUTE_PATTERNS, ROUTES } from './routes';
 
 /** Tabla de rutas. Con HashRouter todas las direcciones viven tras «#». */
 export function AppRoutes() {
   return (
     <Routes>
-      <Route path={ROUTES.library} element={<LibraryScreen />} />
-      <Route path={ROUTES.search} element={<SearchScreen />} />
-      <Route path={ROUTE_PATTERNS.book} element={<BookDetailScreen />} />
-      <Route path={ROUTES.collections} element={<CollectionsScreen />} />
-      <Route path={ROUTE_PATTERNS.collection} element={<CollectionDetailScreen />} />
-      <Route path={ROUTES.sources} element={<SourcesScreen />} />
-      <Route path={ROUTES.settings} element={<SettingsScreen />} />
-      <Route path={ROUTE_PATTERNS.settingsSection} element={<SettingsScreen />} />
-      <Route path="*" element={<NotFoundScreen />} />
+      {/* El lector ocupa toda la ventana: vive fuera de la estructura común. */}
+      <Route path={ROUTE_PATTERNS.reader} element={<EpubReaderScreen />} />
+      <Route element={<AppShell />}>
+        <Route path={ROUTES.library} element={<LibraryScreen />} />
+        <Route path={ROUTES.search} element={<SearchScreen />} />
+        <Route path={ROUTE_PATTERNS.book} element={<BookDetailScreen />} />
+        <Route path={ROUTES.collections} element={<CollectionsScreen />} />
+        <Route path={ROUTE_PATTERNS.collection} element={<CollectionDetailScreen />} />
+        <Route path={ROUTES.sources} element={<SourcesScreen />} />
+        <Route path={ROUTES.settings} element={<SettingsScreen />} />
+        <Route path={ROUTE_PATTERNS.settingsSection} element={<SettingsScreen />} />
+        <Route path="*" element={<NotFoundScreen />} />
+      </Route>
     </Routes>
   );
 }

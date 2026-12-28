@@ -2,6 +2,7 @@ import type {
   Annotation,
   Author,
   Book,
+  BookFile,
   Collection,
   LibrarySource,
   ReadingProgress,
@@ -24,6 +25,7 @@ function createRepository<T extends { id: string }>(storeName: StoreName) {
 }
 
 export const booksRepository = createRepository<Book>(STORES.books);
+export const filesRepository = createRepository<BookFile>(STORES.files);
 export const authorsRepository = createRepository<Author>(STORES.authors);
 export const collectionsRepository = createRepository<Collection>(STORES.collections);
 export const tagsRepository = createRepository<Tag>(STORES.tags);

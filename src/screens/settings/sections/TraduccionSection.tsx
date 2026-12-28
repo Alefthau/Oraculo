@@ -83,7 +83,7 @@ export function TraduccionSection() {
             </Button>
           </div>
           <p className="settings-hint">
-            «Probar conexión» se habilita cuando exista una clave guardada. Folio no simula respuestas ni traducciones.
+            «Probar conexión» se habilita cuando exista una clave guardada. Pliego no simula respuestas ni traducciones.
           </p>
         </div>
 
@@ -95,7 +95,7 @@ export function TraduccionSection() {
             <p className="privacy-note__title">Cómo se protegerá tu clave</p>
             <p className="privacy-note__text">
               Se guardará cifrada con Web Crypto en este dispositivo y nunca se incluirá en el código ni se enviará a ningún servidor
-              de Folio. Antes de traducir, la app te avisará de que el texto del libro se envía a OpenRouter.
+              de Pliego. Antes de traducir, la app te avisará de que el texto del libro se envía a OpenRouter.
             </p>
           </div>
         </div>

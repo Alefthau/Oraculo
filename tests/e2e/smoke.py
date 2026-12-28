@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Prueba de humo E2E de Folio (Fase 1).
+Prueba de humo E2E de Pliego (Fases 1 y 4).
 
 Recorre la compilación de producción servida bajo /Oraculo/ con Chromium
 (Playwright para Python) y comprueba:
@@ -168,7 +168,7 @@ def test_desktop(browser) -> None:
     page.locator(".detail__actions--primary button").first.click()
     page.wait_for_selector('[role="dialog"]', timeout=5000)
     dialog_text = page.locator('[role="dialog"]').inner_text()
-    check("Fase 4" in dialog_text, "El botón Leer explica que llegará en la Fase 4")
+    check("ficha de demostración" in dialog_text, "El botón Leer explica que la ficha de demostración no tiene EPUB que abrir")
     check(page.get_by_role("button", name="Entendido").is_visible(), "El diálogo de función pendiente se puede cerrar")
     shot(page, "14-dialogo-funcion-pendiente.png")
     page.get_by_role("button", name="Entendido").click()

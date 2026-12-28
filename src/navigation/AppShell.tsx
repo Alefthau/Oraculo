@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Plus, Search, Settings } from 'lucide-react';
 import { Button, IconButton } from '@/components/ui/Button';
 import { Logo } from '@/components/ui/Logo';
@@ -14,7 +14,7 @@ import { cn } from '@/utils/cn';
  * Estructura común de la aplicación: barra lateral en escritorio, cabecera
  * con búsqueda y acciones, y navegación inferior en móvil.
  */
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell() {
   const location = useLocation();
   const navigate = useNavigate();
   const [addOpen, setAddOpen] = useState(false);
@@ -49,7 +49,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </a>
 
       <aside className="sidebar">
-        <Link to={ROUTES.library} className="sidebar__brand" aria-label="Folio · ir a la biblioteca">
+        <Link to={ROUTES.library} className="sidebar__brand" aria-label="Pliego · ir a la biblioteca">
           <Logo />
         </Link>
 
@@ -84,14 +84,14 @@ export function AppShell({ children }: { children: ReactNode }) {
             </NavLink>
           </nav>
           <p className="sidebar__version">
-            Folio {copy.meta.version} · Fase {copy.meta.phase} de {copy.meta.totalPhases}
+            Pliego {copy.meta.version} · Fase {copy.meta.phase} de {copy.meta.totalPhases}
           </p>
         </div>
       </aside>
 
       <div className="main">
         <header className="app-header">
-          <Link to={ROUTES.library} className="app-header__brand" aria-label="Folio · ir a la biblioteca">
+          <Link to={ROUTES.library} className="app-header__brand" aria-label="Pliego · ir a la biblioteca">
             <Logo size={30} />
           </Link>
 
@@ -149,7 +149,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <main id="main-content" className="page" tabIndex={-1}>
           <div className="route" key={location.pathname}>
-            {children}
+            <Outlet />
           </div>
         </main>
       </div>

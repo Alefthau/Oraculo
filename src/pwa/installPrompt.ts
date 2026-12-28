@@ -3,7 +3,7 @@
  *
  * Chrome, Edge y algunos navegadores móviles emiten `beforeinstallprompt`
  * cuando la app cumple los requisitos de instalación. Guardamos el evento
- * para ofrecer un botón «Instalar Folio» en Ajustes › Información; en el
+ * para ofrecer un botón «Instalar Pliego» en Ajustes › Información; en el
  * resto de navegadores se explica cómo instalarla desde su menú.
  */
 export interface BeforeInstallPromptEvent extends Event {

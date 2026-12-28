@@ -29,7 +29,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
         currentRef.current = next;
         setPreferences(next);
       } catch (error) {
-        console.warn('[Folio] No se pudieron leer las preferencias; se usarán las de por defecto.', error);
+        console.warn('[Pliego] No se pudieron leer las preferencias; se usarán las de por defecto.', error);
       } finally {
         if (!cancelled) setIsLoaded(true);
       }

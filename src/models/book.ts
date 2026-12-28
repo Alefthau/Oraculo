@@ -1,6 +1,6 @@
 import type { ID, ISODateString, LanguageCode } from './common';
 
-/** Formatos que Folio reconocerá a lo largo de la hoja de ruta. */
+/** Formatos que Pliego reconocerá a lo largo de la hoja de ruta. */
 export const BOOK_FORMATS = [
   'epub',
   'pdf',

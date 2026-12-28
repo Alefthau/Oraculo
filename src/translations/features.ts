@@ -32,12 +32,12 @@ export const FEATURES: Record<FeatureId, FeatureCopy> = {
   import: {
     id: 'import',
     title: 'Importar libros',
-    phase: 2,
+    phase: 5,
     summary:
-      'La importación de archivos desde tu dispositivo llegará en la Fase 2. Folio leerá el archivo, extraerá la portada y los metadatos y lo añadirá a tu biblioteca.',
+      'La importación de EPUB ya está disponible en «Añadir libros»: Pliego lee el archivo, extrae la portada y los metadatos y lo guarda en tu biblioteca. PDF, TXT, Markdown y FB2 llegarán en la Fase 5.',
     bullets: [
-      'Elegir archivos o una carpeta del dispositivo',
-      'Formatos EPUB, PDF, TXT, Markdown y FB2',
+      'EPUB disponible ahora, con portada y metadatos',
+      'PDF, TXT, Markdown y FB2 en la Fase 5',
       'Detección de duplicados y de archivos dañados',
       'Errores recuperables sin bloquear el resto de la importación',
     ],
@@ -47,12 +47,12 @@ export const FEATURES: Record<FeatureId, FeatureCopy> = {
     title: 'Lector integrado',
     phase: 4,
     summary:
-      'El lector EPUB —con paginación, capítulos, temas y progreso— se activará en la Fase 4. Hasta entonces la ficha guarda tu progreso y tu estado de lectura.',
+      'El lector integrado ya abre cualquier EPUB importado, con paginación o desplazamiento vertical, índice, búsqueda, marcadores y guardado automático de la posición. PDF y otros formatos llegarán en la Fase 5.',
     bullets: [
-      'Paginación o desplazamiento continuo',
-      'Capítulos y tabla de contenidos',
-      'Tipografía, márgenes e interlineado que ya puedes ajustar en Ajustes',
-      'Guardado automático de la posición de lectura',
+      'Paginación o desplazamiento vertical',
+      'Índice, capítulos anterior y siguiente',
+      'Tipografía, tamaño, interlineado, márgenes y temas',
+      'Búsqueda dentro del libro y marcadores persistentes',
     ],
   },
   metadata: {
@@ -97,15 +97,15 @@ export const FEATURES: Record<FeatureId, FeatureCopy> = {
     title: 'Marcadores, notas y resaltados',
     phase: 6,
     summary:
-      'La selección de texto y las anotaciones llegarán con el lector, en la Fase 6. El modelo de datos ya reserva su sitio.',
-    bullets: ['Resaltados con color', 'Notas asociadas a un fragmento', 'Marcadores de página o capítulo'],
+      'Los marcadores ya están disponibles en el lector. Los resaltados con color y las notas asociadas a un fragmento llegarán en la Fase 6.',
+    bullets: ['Marcadores disponibles en el lector', 'Resaltados con color', 'Notas asociadas a un fragmento'],
   },
   drive: {
     id: 'drive',
     title: 'Conectar Google Drive',
     phase: 7,
     summary:
-      'Google Drive se conectará en la Fase 7 con el inicio de sesión oficial de Google y permisos mínimos. Folio nunca te pedirá tu contraseña de Google.',
+      'Google Drive se conectará en la Fase 7 con el inicio de sesión oficial de Google y permisos mínimos. Pliego nunca te pedirá tu contraseña de Google.',
     bullets: [
       'OAuth oficial y permisos mínimos',
       'Elegir una carpeta de libros',

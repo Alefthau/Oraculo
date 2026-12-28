@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Genera los iconos PNG de Folio a partir de la marca vectorial.
+"""Genera los iconos PNG de Pliego a partir de la marca vectorial.
 
 Uso: python3 scripts/generate-icons.py
 Requiere Playwright para Python y Chromium (el mismo entorno que las pruebas e2e).

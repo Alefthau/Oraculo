@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Folio · Pantallas y estructura
+   Pliego · Pantallas y estructura
    ========================================================================== */
 
 /* ---------- Estructura general ---------- */
@@ -2444,6 +2444,7 @@ a.collection-card--compact:hover .cover-stack__item--2 {
 
   .library-toolbar {
     flex-direction: column;
+    flex-wrap: nowrap;
     align-items: stretch;
     gap: 10px;
   }
@@ -2744,11 +2745,16 @@ a.collection-card--compact:hover .cover-stack__item--2 {
   .dialog-backdrop {
     align-items: end;
     padding: 0;
+    /* Sin columna acotada, el «width: 100 %» del diálogo se resuelve contra su
+       contenido y la hoja puede desbordar la pantalla en móvil. */
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: stretch;
   }
   .dialog,
   .dialog--sm,
   .dialog--lg {
     width: 100%;
+    min-width: 0;
     max-height: 92dvh;
     border-radius: 24px 24px 0 0;
     border-bottom: 0;

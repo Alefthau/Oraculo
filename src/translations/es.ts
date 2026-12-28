@@ -7,12 +7,12 @@
  */
 export const es = {
   meta: {
-    name: 'Folio',
+    name: 'Pliego',
     tagline: 'Biblioteca personal',
     description:
       'Tu biblioteca digital personal: ordena tus libros, sigue tu lectura y, muy pronto, traduce y escucha.',
-    version: '0.1.0',
-    phase: 1,
+    version: '0.2.0',
+    phase: 4,
     totalPhases: 15,
   },
   nav: {

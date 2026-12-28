@@ -1,7 +1,6 @@
 import { HashRouter } from 'react-router-dom';
 import { ToastProvider } from '@/components/ui/Toast';
 import { LibraryProvider } from '@/library/LibraryContext';
-import { AppShell } from '@/navigation/AppShell';
 import { AppRoutes } from '@/navigation/AppRouter';
 import { PreferencesProvider } from '@/settings/PreferencesContext';
 import { PwaUpdater } from '@/pwa/PwaUpdater';
@@ -21,9 +20,7 @@ export function App() {
         <ToastProvider>
           <LibraryProvider>
             <HashRouter>
-              <AppShell>
-                <AppRoutes />
-              </AppShell>
+              <AppRoutes />
               <PwaUpdater />
             </HashRouter>
           </LibraryProvider>

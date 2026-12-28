@@ -1,9 +1,9 @@
 import type { BookFormat } from '@/models';
 
 /**
- * Formatos de importación previstos en la hoja de ruta. La interfaz los muestra
- * con su fase para que «Añadir libros» informe con honestidad de lo que llegará
- * y cuándo; el importador real (Fase 2 y Fase 5) leerá esta misma lista.
+ * Formatos de importación previstos en la hoja de ruta. «Añadir libros» lee esta
+ * lista: EPUB ya se importa y se lee (Fase 4); el resto de formatos llegará en
+ * fases posteriores.
  */
 export interface ImportFormatInfo {
   format: BookFormat;
@@ -15,11 +15,11 @@ export interface ImportFormatInfo {
 }
 
 export const IMPORT_FORMATS: ImportFormatInfo[] = [
-  { format: 'epub', label: 'EPUB', extensions: ['.epub'], phase: 2, note: 'Formato principal, con portada y metadatos' },
-  { format: 'pdf', label: 'PDF', extensions: ['.pdf'], phase: 2 },
-  { format: 'txt', label: 'TXT', extensions: ['.txt'], phase: 2 },
-  { format: 'markdown', label: 'Markdown', extensions: ['.md', '.markdown'], phase: 2 },
-  { format: 'fb2', label: 'FB2', extensions: ['.fb2'], phase: 2 },
+  { format: 'epub', label: 'EPUB', extensions: ['.epub'], phase: 4, note: 'Disponible: se importa y se lee en la app' },
+  { format: 'pdf', label: 'PDF', extensions: ['.pdf'], phase: 5, note: 'Próximamente' },
+  { format: 'txt', label: 'TXT', extensions: ['.txt'], phase: 5, note: 'Próximamente' },
+  { format: 'markdown', label: 'Markdown', extensions: ['.md', '.markdown'], phase: 5, note: 'Próximamente' },
+  { format: 'fb2', label: 'FB2', extensions: ['.fb2'], phase: 5, note: 'Próximamente' },
   { format: 'cbz', label: 'Cómic CBZ', extensions: ['.cbz'], phase: 5 },
   { format: 'cbr', label: 'Cómic CBR', extensions: ['.cbr'], phase: 5 },
   { format: 'docx', label: 'DOCX', extensions: ['.docx'], phase: 5, note: 'Conversión a EPUB' },
