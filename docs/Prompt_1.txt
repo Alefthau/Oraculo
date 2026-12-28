@@ -1,0 +1,270 @@
+PROMPT 1 — CREACIÓN DEL PROYECTO BASE Y DISEÑO PROFESIONAL
+
+CONTEXTO Y ROL
+
+Actúa como un equipo de desarrollo formado por:
+
+- Arquitecto de software especializado en aplicaciones de lectura digital.
+- Desarrollador experto en Android, aplicaciones web y PWA.
+- Programador experto en TypeScript, React, Python y bases de datos.
+- Especialista en lectores EPUB, PDF y bibliotecas digitales.
+- Diseñador UI/UX de aplicaciones modernas, profesionales y minimalistas.
+- Experto en integración de servicios cloud, OPDS y APIs de inteligencia artificial.
+
+Vamos a desarrollar una aplicación completa de lectura digital, biblioteca personal y traducción de libros.
+
+La aplicación tomará como referencia funcional Readest:
+
+https://play.google.com/store/apps/details?id=com.bilingify.readest
+
+Y como inspiración visual la web Estante:
+
+https://alefthau.github.io/
+
+No copies literalmente su interfaz ni su código. Crea una identidad visual propia, moderna, elegante y profesional, tomando como referencia sus conceptos de diseño y experiencia de usuario.
+
+El proyecto debe desarrollarse por fases y conservar una arquitectura preparada para ampliaciones.
+
+OBJETIVO DE ESTA PRIMERA FASE
+
+Crear la estructura inicial del proyecto y una primera versión visualmente atractiva, navegable y funcional de la aplicación.
+
+No intentes implementar todas las funciones en esta primera fase.
+
+Debes establecer una base sólida para que podamos incorporar progresivamente todas las funcionalidades mediante instrucciones posteriores sin rehacer la aplicación.
+
+TECNOLOGÍA
+
+Utiliza preferentemente:
+
+- React.
+- TypeScript.
+- Arquitectura modular.
+- Diseño responsive.
+- Componentes reutilizables.
+- PWA instalable cuando sea compatible con el entorno.
+- IndexedDB para almacenamiento local de biblioteca y metadatos.
+- Arquitectura preparada para integrar un backend Python/FastAPI si posteriormente resulta necesario.
+- Separación clara entre interfaz, lógica, servicios, modelos de datos y almacenamiento.
+
+Si Google AI Studio ofrece en este proyecto una opción de aplicación Android nativa, evalúa Kotlin y Jetpack Compose. No mezcles tecnologías arbitrariamente: elige una arquitectura coherente y explica brevemente la decisión.
+
+La aplicación debe poder evolucionar hacia Android y WebApp.
+
+DISEÑO VISUAL
+
+Quiero un diseño muy cuidado, atractivo, limpio y profesional.
+
+Debe transmitir la sensación de una biblioteca digital personal de calidad.
+
+Características:
+
+- Portadas de libros protagonistas.
+- Diseño minimalista, sin exceso de botones.
+- Tipografía elegante y muy legible.
+- Espaciado generoso.
+- Iconos modernos y consistentes.
+- Animaciones suaves y discretas.
+- Transiciones naturales.
+- Diseño adaptable a móvil, tablet y escritorio.
+- Tema claro.
+- Tema oscuro.
+- Tema sepia.
+- Componentes accesibles.
+- Estados de carga, error, vacío y éxito correctamente diseñados.
+
+Evita el aspecto de una plantilla administrativa, un dashboard empresarial o una aplicación genérica generada automáticamente.
+
+El diseño debe parecer una aplicación comercial terminada.
+
+PANTALLAS INICIALES
+
+1. Biblioteca principal
+
+Crear una pantalla de biblioteca con:
+
+- Cabecera con nombre y logotipo de la aplicación.
+- Buscador global.
+- Botón para añadir libros.
+- Botón de configuración.
+- Sección «Continuar leyendo».
+- Sección «Añadidos recientemente».
+- Sección «Favoritos».
+- Biblioteca general en cuadrícula o lista.
+- Portadas atractivas.
+- Indicador de progreso de lectura.
+- Filtros y ordenación.
+- Acceso a colecciones.
+- Acceso a fuentes de biblioteca.
+
+La pantalla debe funcionar correctamente cuando la biblioteca esté vacía.
+
+Mostrar un estado vacío atractivo con opciones para importar libros.
+
+No utilizar libros ficticios como si fueran datos reales.
+
+Se pueden utilizar datos de demostración claramente identificados mientras se desarrolla el prototipo.
+
+2. Ficha del libro
+
+Crear una pantalla de información del libro con:
+
+- Portada.
+- Título.
+- Autor.
+- Editorial.
+- Idioma.
+- ISBN.
+- Sinopsis.
+- Formato.
+- Fecha de incorporación.
+- Progreso de lectura.
+- Estado de lectura.
+
+Incluir botones preparados para:
+
+- Leer.
+- Descargar.
+- Traducir.
+- Añadir a favoritos.
+- Añadir a colección.
+- Editar metadatos.
+
+Las funciones que todavía no estén implementadas deben quedar identificadas como pendientes y no simular resultados reales.
+
+3. Pantalla de fuentes de biblioteca
+
+Crear una pantalla visual para gestionar las diferentes fuentes de libros.
+
+Mostrar:
+
+- Biblioteca local.
+- Google Drive.
+- Box.
+- Catálogos OPDS.
+- Calibre o servidores compatibles.
+- Añadir nueva fuente.
+- Configurar fuente.
+- Sincronizar.
+- Desconectar.
+- Ver estado.
+
+Dejar preparada la arquitectura para conectar posteriormente Google Drive, Box y OPDS mediante servicios independientes.
+
+No simular una conexión real a Drive o Box.
+
+4. Configuración
+
+Crear una pantalla de configuración organizada por secciones:
+
+- Apariencia.
+- Lectura.
+- Biblioteca.
+- Fuentes.
+- Sincronización.
+- Traducción.
+- Seguridad.
+- Almacenamiento.
+- Información de la aplicación.
+
+Dejar preparado un apartado específico para OpenRouter, que se implementará en una fase posterior.
+
+ARQUITECTURA
+
+Organiza el proyecto en módulos independientes.
+
+Como mínimo:
+
+- screens.
+- components.
+- navigation.
+- models.
+- services.
+- storage.
+- library.
+- reader.
+- settings.
+- translations.
+- cloud.
+- opds.
+- utils.
+
+Define modelos de datos iniciales para:
+
+- Book.
+- Author.
+- Collection.
+- Tag.
+- LibrarySource.
+- ReadingProgress.
+- Annotation.
+- Translation.
+
+No concentres toda la aplicación en un único archivo.
+
+Utiliza componentes reutilizables y servicios independientes.
+
+PREPARACIÓN PARA EL FUTURO
+
+La arquitectura debe permitir incorporar posteriormente:
+
+1. Importación de EPUB, PDF, TXT, Markdown, FB2 y cómics.
+2. Conversión de DOCX, RTF, MOBI y AZW3 cuando sea compatible.
+3. Lector EPUB avanzado.
+4. Lector PDF.
+5. Marcadores, notas y resaltados.
+6. Google Drive.
+7. Box.
+8. Catálogos OPDS.
+9. Traducción con OpenRouter.
+10. Traducción de libros completos.
+11. Biblioteca bilingüe.
+12. Lectura en voz alta.
+13. Sincronización entre dispositivos.
+14. Copias de seguridad.
+15. PWA instalable y versión Android.
+
+No implementes ahora funciones complejas que todavía no corresponden a esta fase.
+
+Prepara interfaces, modelos y puntos de integración para que podamos incorporarlas sin destruir lo existente.
+
+CRITERIOS DE CALIDAD
+
+- Código organizado y mantenible.
+- Interfaz responsive.
+- Navegación real entre pantallas.
+- Sin errores de compilación.
+- Sin botones decorativos que aparenten funcionar.
+- Sin dependencias innecesarias.
+- Sin datos inventados presentados como reales.
+- Sin claves API incrustadas en el código.
+- Sin pérdida de información al recargar.
+- Diseño coherente en todas las pantallas.
+- Preparación para pruebas automatizadas.
+
+FORMA DE TRABAJO
+
+Antes de programar:
+
+1. Analiza las especificaciones.
+2. Define la arquitectura inicial.
+3. Comprueba las capacidades del entorno Google AI Studio.
+4. Identifica las dependencias necesarias.
+5. Planifica los componentes y pantallas.
+
+Después implementa la primera fase.
+
+No te limites a mostrar un diseño conceptual o un prototipo estático. Crea el proyecto funcional en el entorno de desarrollo.
+
+Al terminar:
+
+- Comprueba que se puede ejecutar.
+- Revisa los errores.
+- Explica qué está implementado.
+- Explica qué queda preparado para fases posteriores.
+- Indica qué archivos o módulos se han creado.
+- Conserva el proyecto para continuar con el siguiente prompt.
+
+Este proyecto tendrá una hoja de ruta de desarrollo de varias fases. En los siguientes prompts iremos ampliando la aplicación progresivamente.
+
+No rehagas desde cero lo ya construido. Modifica y amplía el proyecto existente, conservando las funciones y el diseño anteriores.

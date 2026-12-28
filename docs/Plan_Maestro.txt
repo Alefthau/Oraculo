@@ -1,0 +1,394 @@
+            PLAN MAESTRO DE DESARROLLO
+                     Aplicación de lectura digital, biblioteca personal y traducción de libros
+
+
+
+                                        Proyecto para Google AI Studio
+                 Android + WebApp/PWA · Bibliotecas local y en nube · OPDS · OpenRouter
+
+
+
+
+ Especificación funcional y técnica para construir la aplicación por etapas, mantener coherencia entre prompts y evitar
+ que el agente genere una demo superficial en lugar de un producto funcional.
+
+
+
+
+                                      Versión 1.0 · 28 de diciembre de 2026
+
+
+
+
+Plan maestro · Aplicación lectora                                                                                  Página 1
+    1. Visión y objetivo
+    Crear una aplicación propia inspirada en las funciones de Readest y en el lenguaje visual de Estante, sin copiar
+    literalmente su interfaz ni su código. Debe ser una biblioteca digital elegante y un lector cómodo, con funcionamiento
+    local, fuentes en nube y herramientas de traducción.
+
+    El proyecto se desarrollará incrementalmente en Google AI Studio. Cada prompt debe pedir una fase concreta,
+    inspeccionar lo construido, modificar el proyecto existente y conservar las funciones anteriores. No se debe regenerar
+    desde cero en cada etapa.
+
+    Objetivos principales
+•     Leer EPUB/EPUB3, PDF, TXT, Markdown, FB2 y cómics CBZ/CBR; añadir importación/conversión de DOCX, RTF,
+      MOBI y AZW3 cuando las librerías lo permitan.
+
+•     Biblioteca con portadas, metadatos, autores, géneros, etiquetas, colecciones, favoritos, filtros, búsqueda y estado de
+      lectura.
+
+•     Lector con paginación, desplazamiento, capítulos, tipografías, tamaño, márgenes, interlineado, temas
+      claro/sepia/oscuro, marcadores, resaltados y notas.
+
+•     Conectar carpetas de Google Drive y Box mediante autenticación oficial y permisos mínimos; sincronizar catálogo y
+      descargar libros bajo demanda.
+
+•     Conectar catálogos OPDS y, más adelante, publicar una biblioteca propia como catálogo OPDS.
+
+•     Traducir selección, párrafo, capítulo o libro completo mediante OpenRouter, con elección de modelo, glosario, cola de
+      tareas y exportación EPUB traducido.
+
+•     Preparar Android y web/PWA con diseño adaptable; sincronización de progreso y anotaciones opcional y segura.
+
+•     Funcionar sin conexión con libros descargados y guardar biblioteca local.
+
+    Criterios de producto
+•     Priorizar lectura y biblioteca por encima de funciones decorativas.
+
+•     Interfaz profesional, rápida, accesible y consistente; no usar botones sin acción real ni datos ficticios en la versión final.
+
+•     Separar UI, lógica, almacenamiento y conectores para evitar que cambios rompan otras funciones.
+
+•     Mostrar errores útiles, carga, progreso, reintento y cancelación.
+
+•     Respetar DRM: importar libros sin protección o con autorización; no eludir DRM comercial.
+
+
+    2. Referencias y Google AI Studio
+    Referencias: Readest como guía funcional y Estante como inspiración visual. Crear identidad propia: estantería sobria,
+    portadas protagonistas, tipografía clara, navegación simple y lector con controles discretos.
+
+•     Readest en Google Play
+
+•     Estante
+
+•     Google AI Studio
+
+    AI Studio permite generar, previsualizar y refinar aplicaciones; sus opciones varían según la cuenta y la fecha. Empezar
+    por una web/PWA y confirmar el flujo Android nativo. Si se usa Android nativo, generar Kotlin/Jetpack Compose; para
+    PWA, React/TypeScript.
+
+
+    3. Arquitectura recomendada
+    Primera entrega: PWA con React + TypeScript, responsive y backend ligero cuando haga falta. Si se decide Android
+    nativo, usar Kotlin + Jetpack Compose y compartir contratos de API y modelos de datos, no componentes visuales web.
+
+•     Frontend: navegación, biblioteca, ficha, lector, ajustes, tareas de importación/traducción y accesibilidad.
+
+
+
+
+Plan maestro · Aplicación lectora                                                                                            Página 2
+•     Core de biblioteca: catálogo, metadatos, deduplicación, colecciones, filtros y búsqueda.
+
+•     Reader adapters: motor EPUB/HTML, visor PDF y cómics; interfaces separadas por formato.
+
+•     Storage: IndexedDB/SQLite local; archivos separados de metadatos.
+
+•     Cloud providers: Drive, Box y OPDS como conectores intercambiables.
+
+•     Translation service: OpenRouter, segmentación, glosario, reconstrucción y cola de tareas.
+
+•     Sync: API/backend opcional para cuentas y sincronización; no enviar libros completos sin consentimiento.
+
+•     Security: OAuth, cifrado de secretos, gestión de sesiones, permisos mínimos y validación de archivos.
+
+      Área                           Tecnología / criterio
+
+      Web/PWA                        React + TypeScript; componentes accesibles; responsive
+
+      Android                        Kotlin + Jetpack Compose; Android Keystore
+
+      Backend                        FastAPI/Python o Firebase según despliegue
+
+      Datos locales                  IndexedDB PWA; SQLite/Room Android
+
+      Servidor                       PostgreSQL para cuentas y sincronización
+
+      EPUB                           Readium u otro motor maduro; validar licencia
+
+      PDF                            PDF.js web; motor Android equivalente
+
+      Nube                           Google Drive API, Box API, OAuth
+
+      OPDS                           Parser OPDS 1.2/2.0 y catálogo JSON
+
+      Traducción                     OpenRouter API, formato compatible OpenAI
+
+      Pruebas                        Unitarias, integración y pruebas UI
+
+
+
+
+    4. Diseño de pantallas
+    Sistema visual: paleta neutra, acento azul petróleo o violeta suave, tipografía legible, espaciado generoso, iconos claros,
+    tarjetas discretas y estados de foco/hover. Temas claro, oscuro y sepia.
+
+•     Inicio/Biblioteca: continuar leyendo, añadidos recientes, favoritos y colecciones; cuadrícula/lista ajustable.
+
+•     Buscar: búsqueda global por título, autor, ISBN, idioma, etiqueta y fuente; filtros y orden.
+
+•     Ficha: portada, título, autor, sinopsis, idioma, formato, progreso, fuente, leer, traducir, descargar, editar.
+
+•     Lector: capítulos, controles discretos, selección, marcador, nota, resaltado, búsqueda, traducción y ajustes rápidos.
+
+•     Fuentes: local, Drive, Box, OPDS; conectar/desconectar, elegir carpeta, probar, refrescar y estado.
+
+•     Traducciones: original/destino, proveedor/modelo, glosario, estado, progreso, errores, cancelar, reanudar y exportar.
+
+•     Ajustes: lectura, biblioteca, sincronización, idioma, privacidad, OpenRouter, almacenamiento y backup.
+
+•     Gestión de tareas: importaciones, metadatos, descargas y traducciones en curso.
+
+
+    5. Biblioteca, formatos y datos
+    Importar libros por archivo, carpeta o proveedor. Validar extensión y contenido, detectar duplicados por
+    hash/identificador, extraer metadatos, crear miniatura y registrar errores sin bloquear el resto.
+
+•     Book: id, title, subtitle, description, language, format, isbn, publisher, publicationDate, coverRef, fileRef, fileSize,
+      checksum, sourceId, originalBookId, addedAt, updatedAt, readingStatus.
+
+
+
+
+Plan maestro · Aplicación lectora                                                                                                Página 3
+•    Relaciones: authors, translators, series, genres, tags, collections y book-collection/book-tag.
+
+•    ReadingProgress: bookId, locator/CFI o página, porcentaje, chapter, lastOpenedAt, deviceId.
+
+•    Annotation: id, bookId, locator, quote, type, color, note, createdAt, updatedAt.
+
+•    Translation: originalBookId, languageFrom, languageTo, provider, model, status, outputBookId, glossaryId,
+     timestamps, errorSummary.
+
+•    LibrarySource: providerType, displayName, folderId/rootUrl, authRef, syncEnabled, lastSync, status.
+
+    EPUB debe ser la salida preferida para traducciones de libros con texto reajustable. PDF se conserva como PDF cuando
+    se traduce, salvo exportación aparte; no prometer reconstrucción exacta de maquetación compleja.
+
+
+    6. Drive, Box y OPDS
+    Drive y Box no convierten una carpeta en OPDS automáticamente. La app puede conectar sus APIs directamente para
+    mostrar archivos en biblioteca privada. Para que otros lectores accedan, hace falta un servicio puente que escanee la
+    carpeta, mantenga metadatos y publique un feed OPDS con enlaces autorizados.
+
+•    Drive: OAuth oficial; seleccionar carpeta; listar archivos/subcarpetas; leer metadatos; descargar bajo demanda;
+     refrescar.
+
+•    Box: OAuth oficial; seleccionar carpeta; listar, consultar, descargar y sincronizar con Box API.
+
+•    OPDS: añadir URL, validar catálogo, navegar, buscar y descargar; soportar OPDS 1.2 y 2.0 donde sea viable.
+
+•    Servidor OPDS: catálogo, búsqueda, navegación, ficha y descarga; autenticación y enlaces temporales/proxy.
+
+•    Calibre/Calibre-Web: fuente opcional, no dependencia obligatoria.
+
+    Seguridad: OAuth y permisos mínimos; nunca pedir contraseña Google/Box directamente. Guardar tokens de forma
+    segura, revocar al desconectar, no mostrar enlaces privados en logs y permitir controlar caché/descargas.
+
+
+
+
+Plan maestro · Aplicación lectora                                                                                      Página 4
+    7. Traducción con OpenRouter
+    OpenRouter ofrece una API compatible con OpenAI y un catálogo de modelos, incluidos modelos con variante gratuita.
+    Permitir configurar clave y modelo, sin fijar permanentemente uno que pueda desaparecer o cambiar de límites.
+
+•     OpenRouter Docs
+
+•     Modelos gratuitos
+
+•     Límites de uso
+
+•     Privacidad y FAQ
+
+    Ajustes OpenRouter
+•     Campo para pegar API key tipo password, mostrar/ocultar y Guardar.
+
+•     Guardar cifrada; no volver a pedirla cada uso. Mostrar solo «Clave guardada» y botones reemplazar/eliminar, nunca
+      revelar la clave completa.
+
+•     Modelo: ID manual o lista de modelos consultada a OpenRouter; opción de router gratuito si está disponible y el
+      usuario la elige.
+
+•     Probar conexión con petición pequeña; mostrar clave inválida, límite, modelo no disponible o fallo de red.
+
+•     Aviso claro: el texto o fragmentos del libro se envían a OpenRouter y al proveedor del modelo. No enviar el libro entero
+      sin confirmación.
+
+•     Parámetros: idioma destino, estilo, tamaño de bloque, contexto anterior/siguiente, glosario, preservar etiquetas y
+      reintentos.
+
+•     Cola: progreso por capítulo/bloque, pausa, cancelación, reintento, errores y recuperación tras cerrar.
+
+    Almacenamiento seguro de la API key
+    Android nativo: cifrar el secreto con Android Keystore y guardarlo en almacenamiento privado; nunca en preferencias sin
+    cifrar, logs o código fuente. PWA: no existe almacenamiento absolutamente secreto frente al usuario o una XSS; usar
+    Web Crypto para cifrado en reposo, desbloqueo mediante contraseña/sesión, Content Security Policy, no guardar la
+    clave en localStorage sin cifrar y ofrecer «no recordar». Backend: preferir guardar el secreto cifrado en un servicio
+    seguro, con autenticación y controles de acceso, sin exponerlo al cliente.
+
+    No incluir clave del desarrollador en frontend ni variables de build públicas. Cada usuario introduce su propia clave
+    (BYOK). La clave se usa como Bearer token hacia https://openrouter.ai/api/v1/chat/completions. Para una app
+    distribuida, evaluar proxy backend contra abuso; la clave personal guardada en el dispositivo puede extraerse de un
+    dispositivo comprometido.
+
+    Flujo de traducción
+•     Extraer texto y estructura EPUB, conservar títulos, párrafos, cursivas, negritas, enlaces y notas.
+
+•     Segmentar por capítulos/párrafos sin cortar frases; ajustar longitud según modelo y contexto.
+
+•     Prompt: traducir únicamente, no resumir ni inventar, mantener glosario y devolver estructura validable.
+
+•     Guardar traducción por segmentos, estado y checksum; reanudar tras errores.
+
+•     Validar respuesta no vacía, sin comentarios del modelo ni pérdida de etiquetas; reintentar o marcar revisión.
+
+•     Reconstruir EPUB con índice/metadatos y añadir como libro nuevo ligado al original.
+
+•     Mostrar estimación de tiempo/uso y aviso de límites; no prometer disponibilidad gratuita ilimitada.
+
+    Límites gratuitos
+    Los modelos gratuitos pueden tener límites de peticiones, disponibilidad y contexto. La documentación consultada indica
+    típicamente 20 peticiones/minuto y 50 al día para variantes :free, con cambios según créditos y políticas. Consultar
+    límites vigentes y gestionar 429/402, pausas, backoff y fallos. Traducir un libro completo puede exceder el uso gratuito
+    diario.
+
+
+
+Plan maestro · Aplicación lectora                                                                                       Página 5
+    8. Sincronización, privacidad y seguridad
+•    Modo local sin cuenta como opción principal.
+
+•    Sincronizar progreso y anotaciones con registros versionados y marcas de tiempo; resolver conflictos sin borrar notas.
+
+•    Separar metadatos, archivos originales, caché y traducciones.
+
+•    Consentimiento claro antes de subir libros o enviar texto a servicios externos.
+
+•    Exportación y borrado de datos; revocar tokens Drive/Box.
+
+•    Validar archivos importados, limitar tamaños y evitar ejecución de scripts o contenido activo en HTML/EPUB.
+
+•    Logs técnicos sin texto de libros ni API keys.
+
+•    HTTPS, autenticación, expiración de sesión y reglas de autorización por usuario.
+
+
+    9. Hoja de ruta por prompts
+    Aplicar los prompts en orden. Antes de cada fase, pedir al agente que revise el estado del proyecto, enumere archivos a
+    modificar y conserve lo existente. Después de cada prompt, ejecutar y probar antes de avanzar.
+
+      N.º     Fase                                Resultado verificable
+
+      1       Contexto maestro + diseño           Estructura, navegación y sistema visual
+
+      2       Biblioteca local                    Importar, catalogar, buscar y abrir
+
+      3       Ficha y metadatos                   Detalles, edición, colecciones y etiquetas
+
+      4       Lector EPUB                         Capítulos, paginación, temas y progreso
+
+      5       PDF y formatos                      PDF, TXT, CBZ/CBR y conversiones
+
+      6       Notas y marcadores                  Selección, resaltado, anotaciones
+
+      7       Drive                               OAuth, carpeta, listado y descarga
+
+      8       Box                                 OAuth, carpeta y sincronización
+
+      9       OPDS                                Catálogo remoto, búsqueda y descarga
+
+      10      OpenRouter                          Clave segura, modelo, prueba de conexión
+
+      11      Traducción breve                    Selección/párrafo, glosario y bilingüe
+
+      12      Traducción completa                 Cola, reanudación, EPUB traducido
+
+      13      Sincronización                      Progreso, notas y copia de seguridad
+
+      14      PWA/Android                         Instalación, offline, responsive
+
+      15      Pruebas y publicación               QA, seguridad, rendimiento y builds
+
+
+
+    10. Criterios de aceptación
+•    App inicia sin errores, mantiene navegación y no pierde datos al recargar.
+
+•    Cada botón realiza acción real; lo no terminado se marca como pendiente, nunca se simula.
+
+•    Importar EPUB real crea metadatos/portada cuando existan y permite leer; archivo inválido muestra error recuperable.
+
+•    Progreso, notas y resaltados permanecen al cerrar y reabrir.
+
+•    Drive/Box usan OAuth real; no se simula conexión con carpetas ficticias.
+
+•    OPDS valida URL real, muestra títulos y descarga publicación autorizada.
+
+
+
+
+Plan maestro · Aplicación lectora                                                                                    Página 6
+•    OpenRouter permite introducir, guardar, probar, sustituir y borrar clave; no aparece en logs ni código.
+
+•    Traducción breve se completa; tarea larga muestra progreso, límites, errores y reanudación.
+
+•    README, configuración, esquema, pruebas y limitaciones documentados.
+
+
+    11. Riesgos y decisiones
+•    Los motores EPUB complejos deben evaluarse: Readium, EPUB.js u otra librería según licencia, móvil y anotaciones.
+
+•    AI Studio puede generar stack/backend distinto; validar proyecto real antes de fijar tecnología.
+
+•    Drive/Box requieren OAuth, registro de aplicación, permisos y políticas; no basta con URL de carpeta.
+
+•    OPDS es catálogo, no almacenamiento: necesita enlaces de descarga autorizados y fuente estable.
+
+•    Modelos gratuitos no garantizan calidad, disponibilidad ni libro completo en una sesión.
+
+•    Clave API en cliente tiene riesgo inherente; cifrado en reposo no protege contra dispositivo comprometido o XSS.
+
+•    PDF escaneados requieren OCR; no garantizar maquetación exacta en reconstrucción.
+
+•    Respetar derechos de autor, DRM, términos cloud y privacidad.
+
+
+    12. Fuentes técnicas
+•    OpenRouter Docs
+
+•    OpenRouter Free Models
+
+•    OpenRouter Rate Limits
+
+•    OpenRouter FAQ / privacidad
+
+•    Google Drive API
+
+•    Box Developer Platform
+
+•    OPDS
+
+•    Readium
+
+•    Google AI Studio
+
+    Documento de referencia para alimentar el contexto del proyecto. Los prompts de implementación deben pedir cambios
+    pequeños, ejecutables y comprobables, manteniendo esta hoja de ruta como fuente de verdad.
+
+
+
+
+Plan maestro · Aplicación lectora                                                                                  Página 7
+
