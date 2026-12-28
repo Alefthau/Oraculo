@@ -1,7 +1,8 @@
 /**
- * Progreso de lectura del lector EPUB.
+ * Progreso de lectura de los lectores (EPUB y PDF).
  *
- * - Guarda la posición exacta (CFI), el capítulo, el porcentaje y la fecha.
+ * - Guarda la posición exacta (CFI en EPUB, página en PDF), el capítulo o
+ *   página, el porcentaje y la fecha.
  * - Escribe con retardo (debounce) y agrupando cambios para no saturar IndexedDB.
  * - Mantiene un espejo pequeño en localStorage que se actualiza al instante:
  *   si la app se cierra de forma inesperada, al reabrir se recupera ese punto.
@@ -14,10 +15,14 @@ const MIRROR_PREFIX = 'folio.reader.progress.';
 export const PROGRESS_WRITE_DELAY_MS = 1200;
 
 export interface ProgressSnapshot {
-  /** CFI de EPUB.js que identifica la posición exacta. */
+  /** Posición exacta: CFI de EPUB.js o `page:N` en PDF. */
   locator: string;
   chapter?: string;
   percentage: number;
+  /** Página actual en los documentos paginados (PDF). */
+  page?: number;
+  /** Total de páginas del documento (PDF). */
+  totalPages?: number;
 }
 
 export interface ProgressMirror extends ProgressSnapshot {
@@ -44,6 +49,8 @@ export function readProgressMirror(bookId: string): ProgressMirror | null {
       locator: parsed.locator,
       chapter: typeof parsed.chapter === 'string' ? parsed.chapter : undefined,
       percentage: parsed.percentage,
+      page: typeof parsed.page === 'number' && Number.isFinite(parsed.page) ? parsed.page : undefined,
+      totalPages: typeof parsed.totalPages === 'number' && Number.isFinite(parsed.totalPages) ? parsed.totalPages : undefined,
       at: parsed.at,
     };
   } catch {
@@ -71,6 +78,8 @@ export interface ResumePoint {
   locator: string | null;
   percentage: number;
   chapter?: string;
+  /** Página guardada (PDF), si la hay. */
+  page?: number;
   source: 'db' | 'mirror' | 'none';
 }
 
@@ -84,12 +93,18 @@ export function resolveResumePoint(progress: ReadingProgress | undefined, mirror
     mirror?.locator && (!dbAt || Date.parse(mirror.at) > Date.parse(dbAt)),
   );
   if (mirror && mirrorIsNewer) {
-    return { locator: mirror.locator, percentage: mirror.percentage, chapter: mirror.chapter, source: 'mirror' };
+    return { locator: mirror.locator, percentage: mirror.percentage, chapter: mirror.chapter, page: mirror.page, source: 'mirror' };
   }
   if (progress?.locator) {
-    return { locator: progress.locator, percentage: progress.percentage, chapter: progress.chapter, source: 'db' };
+    return {
+      locator: progress.locator,
+      percentage: progress.percentage,
+      chapter: progress.chapter,
+      page: progress.page,
+      source: 'db',
+    };
   }
-  return { locator: null, percentage: progress?.percentage ?? 0, chapter: progress?.chapter, source: 'none' };
+  return { locator: null, percentage: progress?.percentage ?? 0, chapter: progress?.chapter, page: progress?.page, source: 'none' };
 }
 
 /** Carga el progreso guardado y el espejo, y devuelve el punto de reanudación. */

@@ -94,6 +94,8 @@ export async function setReadingStatus(
   if (status === 'unread') {
     delete nextProgress.chapter;
     delete nextProgress.locator;
+    delete nextProgress.page;
+    delete nextProgress.totalPages;
   }
   await booksRepository.save(updatedBook);
   await progressRepository.save(nextProgress);
@@ -146,11 +148,15 @@ export async function deleteCollection(collectionId: string): Promise<void> {
   await collectionsRepository.remove(collectionId);
 }
 
-/** Punto de lectura que guarda el lector EPUB. */
+/** Punto de lectura que guardan los lectores (CFI en EPUB, página en PDF). */
 export interface ReadingPositionInput {
   locator: string;
   chapter?: string;
   percentage: number;
+  /** Página actual (PDF). */
+  page?: number;
+  /** Total de páginas del documento (PDF). */
+  totalPages?: number;
 }
 
 /**
@@ -169,6 +175,8 @@ export async function saveReadingProgress(
     percentage,
     locator: input.locator,
     chapter: input.chapter,
+    page: input.page,
+    totalPages: input.totalPages,
     lastOpenedAt: now,
     updatedAt: now,
     deviceId: previous?.deviceId,

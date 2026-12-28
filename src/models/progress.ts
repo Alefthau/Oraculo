@@ -10,6 +10,10 @@ export interface ReadingProgress {
   percentage: number;
   locator?: string;
   chapter?: string;
+  /** Página actual en los formatos que se leen por páginas (PDF). */
+  page?: number;
+  /** Total de páginas del documento (PDF). */
+  totalPages?: number;
   lastOpenedAt: ISODateString;
   /** Fecha y hora del último guardado de posición (puede faltar en datos antiguos). */
   updatedAt?: ISODateString;

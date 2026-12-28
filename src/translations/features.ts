@@ -34,12 +34,12 @@ export const FEATURES: Record<FeatureId, FeatureCopy> = {
     title: 'Importar libros',
     phase: 5,
     summary:
-      'La importación de EPUB ya está disponible en «Añadir libros»: Pliego lee el archivo, extrae la portada y los metadatos y lo guarda en tu biblioteca. PDF, TXT, Markdown y FB2 llegarán en la Fase 5.',
+      'La importación de EPUB y PDF ya está disponible en «Añadir libros»: Pliego lee el archivo, extrae la portada y los metadatos y lo guarda en tu biblioteca. TXT, Markdown y FB2 llegarán más adelante.',
     bullets: [
-      'EPUB disponible ahora, con portada y metadatos',
-      'PDF, TXT, Markdown y FB2 en la Fase 5',
+      'EPUB y PDF disponibles ahora, con portada y metadatos',
+      'TXT, Markdown y FB2 en fases posteriores',
       'Detección de duplicados y de archivos dañados',
-      'Errores recuperables sin bloquear el resto de la importación',
+      'Errores recuperables sin bloquear el resto de importación',
     ],
   },
   reader: {
@@ -47,12 +47,12 @@ export const FEATURES: Record<FeatureId, FeatureCopy> = {
     title: 'Lector integrado',
     phase: 4,
     summary:
-      'El lector integrado ya abre cualquier EPUB importado, con paginación o desplazamiento vertical, índice, búsqueda, marcadores y guardado automático de la posición. PDF y otros formatos llegarán en la Fase 5.',
+      'El lector integrado ya abre cualquier EPUB o PDF importado: los EPUB con paginación o desplazamiento vertical, y los PDF con zoom, rotación, página individual o continua, miniaturas, índice interno, búsqueda, marcadores y guardado automático de la página.',
     bullets: [
-      'Paginación o desplazamiento vertical',
-      'Índice, capítulos anterior y siguiente',
-      'Tipografía, tamaño, interlineado, márgenes y temas',
-      'Búsqueda dentro del libro y marcadores persistentes',
+      'EPUB: paginación o desplazamiento vertical',
+      'PDF: zoom, rotación, página individual o continua y miniaturas',
+      'Índice, búsqueda y enlaces internos en ambos formatos',
+      'Tipografía y temas en EPUB; marcadores y progreso persistentes',
     ],
   },
   metadata: {

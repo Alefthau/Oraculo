@@ -6,8 +6,8 @@ import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { useToast } from '@/components/ui/Toast';
 import { useLibrary } from '@/library/LibraryContext';
-import { importEpubFiles, type ImportResult } from '@/services/import/epubImporter';
-import { IMPORT_FORMATS_BY_PHASE } from '@/services/library/importFormats';
+import { SUPPORTED_IMPORT_ACCEPT, importLocalFiles, type ImportResult } from '@/services/import/localImporter';
+import { IMPORT_FORMATS_BY_PHASE, type ImportFormatInfo } from '@/services/library/importFormats';
 import { ROUTES } from '@/navigation/routes';
 import { cn } from '@/utils/cn';
 
@@ -44,8 +44,8 @@ function summarize(results: ImportResult[]): string {
 }
 
 /**
- * «Añadir libros»: importador local real de EPUB. Lee cada archivo, extrae
- * portada y metadatos, lo guarda en IndexedDB y lo añade a la biblioteca.
+ * «Añadir libros»: importador local real de EPUB y PDF. Lee cada archivo,
+ * extrae portada y metadatos, lo guarda en IndexedDB y lo añade a la biblioteca.
  * Los demás formatos se listan con la fase en la que llegarán.
  */
 export function AddBooksDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -93,7 +93,7 @@ export function AddBooksDialog({ open, onClose }: { open: boolean; onClose: () =
     setItems(files.map((file, index) => ({ key: `${index}-${file.name}`, fileName: file.name, status: 'queued' })));
 
     try {
-      const results = await importEpubFiles(files, (progress) => {
+      const results = await importLocalFiles(files, (progress) => {
         setItems((current) =>
           current.map((item, index) => {
             if (index !== progress.index) return item;
@@ -131,15 +131,26 @@ export function AddBooksDialog({ open, onClose }: { open: boolean; onClose: () =
     void importFiles(event.dataTransfer.files);
   };
 
-  const available = IMPORT_FORMATS_BY_PHASE.filter((group) => group.phase <= 4);
-  const upcoming = IMPORT_FORMATS_BY_PHASE.filter((group) => group.phase > 4);
+  // EPUB (Fase 4) y PDF (Fase 5) se importan ya; el resto de formatos sigue como «Próximamente».
+  const isActive = (format: ImportFormatInfo) => format.format === 'epub' || format.format === 'pdf';
+  const groups = IMPORT_FORMATS_BY_PHASE.map((group) => ({
+    phase: group.phase,
+    available: group.formats.filter(isActive),
+    upcoming: group.formats.filter((format) => !isActive(format)),
+  }));
+  const available = groups
+    .filter((group) => group.available.length > 0)
+    .map((group) => ({ phase: group.phase, formats: group.available, ready: true }));
+  const upcoming = groups
+    .filter((group) => group.upcoming.length > 0)
+    .map((group) => ({ phase: group.phase, formats: group.upcoming, ready: false }));
 
   return (
     <Dialog
       open={open}
       onClose={handleClose}
       title="Añadir libros"
-      description="Importación local · EPUB"
+      description="Importación local · EPUB y PDF"
       icon={<BookPlus size={20} />}
       size="md"
       footer={
@@ -175,7 +186,7 @@ export function AddBooksDialog({ open, onClose }: { open: boolean; onClose: () =
           id={inputId}
           className="sr-only"
           type="file"
-          accept=".epub,application/epub+zip"
+          accept={SUPPORTED_IMPORT_ACCEPT}
           multiple
           disabled={running}
           onChange={(event) => {
@@ -187,13 +198,13 @@ export function AddBooksDialog({ open, onClose }: { open: boolean; onClose: () =
         <span className="import-drop__icon" aria-hidden="true">
           {running ? <LoaderCircle size={26} className="spin" /> : <Upload size={26} strokeWidth={1.7} />}
         </span>
-        <p className="import-drop__title">Arrastra aquí tus archivos EPUB</p>
+        <p className="import-drop__title">Arrastra aquí tus archivos EPUB o PDF</p>
         <p className="import-drop__text">
           Se guardan solo en este dispositivo, con su portada y sus metadatos. Pliego detecta duplicados y archivos dañados.
         </p>
         <label htmlFor={inputId} className={cn('btn btn--secondary btn--sm', running && 'is-disabled')} aria-disabled={running}>
           <Upload size={16} aria-hidden="true" />
-          <span>Elegir archivos EPUB</span>
+          <span>Elegir archivos</span>
         </label>
       </div>
 
@@ -230,8 +241,8 @@ export function AddBooksDialog({ open, onClose }: { open: boolean; onClose: () =
         {[...available, ...upcoming].map((group) => (
           <div key={group.phase} className="format-group">
             <div className="format-group__head">
-              <span className="format-group__title">{group.phase <= 4 ? 'Disponible ahora' : 'Próximamente'}</span>
-              <Badge tone={group.phase <= 4 ? 'success' : 'outline'}>Fase {group.phase}</Badge>
+              <span className="format-group__title">{group.ready ? 'Disponible ahora' : 'Próximamente'}</span>
+              <Badge tone={group.ready ? 'success' : 'outline'}>Fase {group.phase}</Badge>
             </div>
             <ul className="format-list">
               {group.formats.map((format) => (

@@ -1,12 +1,20 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { clearAllData } from '@/storage/db';
-import { booksRepository, collectionsRepository, progressRepository, sourcesRepository } from '@/storage/repositories';
+import {
+  annotationsRepository,
+  booksRepository,
+  collectionsRepository,
+  progressRepository,
+  sourcesRepository,
+} from '@/storage/repositories';
 import {
   clearEverything,
   loadDemoLibrary,
   LOCAL_SOURCE_ID,
   removeBook,
   removeDemoLibrary,
+  saveReadingProgress,
+  setReadingStatus,
   toggleFavorite,
 } from './libraryService';
 
@@ -68,5 +76,65 @@ describe('servicio de biblioteca', () => {
     expect(snapshot.collections).toHaveLength(0);
     expect(snapshot.progress).toHaveLength(0);
     expect(await sourcesRepository.get(LOCAL_SOURCE_ID)).toBeDefined();
+  });
+
+  it('guarda el progreso de un PDF con página y total de páginas', async () => {
+    const snapshot = await loadDemoLibrary();
+    const book = snapshot.books[0];
+    const { book: updated, progress } = await saveReadingProgress(book, undefined, {
+      locator: 'page:7',
+      chapter: 'Página 7 de 120',
+      percentage: 5.8,
+      page: 7,
+      totalPages: 120,
+    });
+    expect(updated.readingStatus).toBe('reading');
+    expect(progress.locator).toBe('page:7');
+    expect(progress.chapter).toBe('Página 7 de 120');
+    expect(progress.page).toBe(7);
+    expect(progress.totalPages).toBe(120);
+    expect(progress.percentage).toBeCloseTo(5.8);
+    const stored = await progressRepository.get(book.id);
+    expect(stored?.page).toBe(7);
+    expect(stored?.totalPages).toBe(120);
+    expect((await booksRepository.get(book.id))?.readingStatus).toBe('reading');
+  });
+
+  it('marcar un libro como sin leer borra también página y total de páginas', async () => {
+    const snapshot = await loadDemoLibrary();
+    const book = snapshot.books[0];
+    const { book: withProgress, progress } = await saveReadingProgress(book, undefined, {
+      locator: 'page:12',
+      chapter: 'Página 12 de 50',
+      percentage: 24,
+      page: 12,
+      totalPages: 50,
+    });
+    const result = await setReadingStatus(withProgress, progress, 'unread');
+    expect(result.progress.percentage).toBe(0);
+    expect(result.progress.locator).toBeUndefined();
+    expect(result.progress.page).toBeUndefined();
+    expect(result.progress.totalPages).toBeUndefined();
+    const stored = await progressRepository.get(book.id);
+    expect(stored?.page).toBeUndefined();
+    expect(stored?.totalPages).toBeUndefined();
+  });
+
+  it('borrar un libro elimina sus marcadores guardados', async () => {
+    const snapshot = await loadDemoLibrary();
+    const book = snapshot.books[0];
+    await annotationsRepository.save({
+      id: 'bm-test',
+      bookId: book.id,
+      type: 'bookmark',
+      locator: 'page:3',
+      chapter: 'Página 3 de 40',
+      percentage: 7.5,
+      createdAt: '2026-06-01T12:00:00.000Z',
+      updatedAt: '2026-06-01T12:00:00.000Z',
+    });
+    expect(await annotationsRepository.get('bm-test')).toBeDefined();
+    await removeBook(book.id);
+    expect(await annotationsRepository.get('bm-test')).toBeUndefined();
   });
 });

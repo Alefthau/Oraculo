@@ -2,7 +2,7 @@
 
 **Biblioteca digital personal, lector y traducción de libros.** Una PWA instalable, en español, con identidad visual propia: portadas protagonistas, tipografía editorial (Literata + Inter), tres temas de lectura y una interfaz tranquila pensada para leer.
 
-> Estado: **Fase 4 de 15** — sobre la base de la Fase 1 (arquitectura, diseño, almacenamiento, PWA) ya funcionan la **importación real de EPUB** y el **lector EPUB** (EPUB.js): índice, búsqueda, marcadores, ajustes de lectura, temas y progreso persistente. Lo que aún no está implementado aparece marcado como **pendiente** y explica en qué fase llegará; ningún botón simula una función.
+> Estado: **Fase 5 de 15** — sobre la base de la Fase 1 (arquitectura, diseño, almacenamiento, PWA) ya funcionan la **importación real de EPUB y PDF** y los **lectores EPUB (EPUB.js) y PDF (PDF.js)**: índice, búsqueda, marcadores, ajustes de lectura o de vista, temas, progreso persistente y miniaturas. Lo que aún no está implementado aparece marcado como **pendiente** y explica en qué fase llegará; ningún botón simula una función.
 
 ---
 
@@ -15,12 +15,12 @@
 | Enrutado | **React Router 7 con `HashRouter`** | Las rutas viven tras `#`, así que la app funciona en GitHub Pages bajo el subpath `/Oraculo/` sin reescrituras de servidor ni `404.html`. |
 | PWA | **vite-plugin-pwa (Workbox)** | Service worker con precaché de la aplicación, `manifest.webmanifest`, iconos, instalación y aviso de actualización. |
 | Datos | **IndexedDB**, sin librerías | La biblioteca, el progreso, las colecciones y los ajustes se guardan en el dispositivo. Cero dependencias extra. |
-| Motor de lectura | **epub.js 0.3.93** (BSD-2-Clause) | Renderiza el EPUB real (XHTML, CSS e imágenes del propio archivo) en un iframe aislado; lo carga solo al abrir el lector. |
+| Motor de lectura | **epub.js 0.3.93** (BSD-2-Clause) y **PDF.js (`pdfjs-dist` 6.5.438, Apache-2.0)** | EPUB.js renderiza el EPUB real (XHTML, CSS e imágenes del archivo) en un iframe aislado; PDF.js abre el binario PDF original en un lienzo con capa de texto seleccionable, índice, enlaces y búsqueda. Cada motor se carga solo al abrir su lector. |
 | Iconos | **lucide-react** | Trazo fino y coherente con la interfaz. |
-| Pruebas | **Vitest + Testing Library + fake-indexeddb**, y **E2E con Playwright (Python)** (`smoke.py` y `reader.py`) | Lógica y almacenamiento probados sin navegador; recorrido real de la app compilada en Chromium, con EPUB reales. |
+| Pruebas | **Vitest + Testing Library + fake-indexeddb**, y **E2E con Playwright (Python)** (`smoke.py`, `reader.py` y `pdf_reader.py`) | Lógica y almacenamiento probados sin navegador; recorrido real de la app compilada en Chromium, con EPUB y PDF reales. |
 | Estilos | **CSS propio con variables de diseño** (`src/styles`) | Sin framework de UI: control total del detalle, temas claro/oscuro/sepia y movimiento reducido. |
 
-Dependencias de ejecución: `react`, `react-dom`, `react-router-dom`, `lucide-react` y `epubjs`. Nada más.
+Dependencias de ejecución: `react`, `react-dom`, `react-router-dom`, `lucide-react`, `epubjs` y `pdfjs-dist`. Nada más. El *worker*, los mapas de caracteres, las fuentes estándar y los módulos WASM de PDF.js se copian de `node_modules` a `public/pdfjs/` con `scripts/copy-pdfjs-assets.mjs` (se ejecuta solo con `predev` y `prebuild`) y el service worker los precachea para leer sin conexión.
 
 ### Identidad visual
 
@@ -31,16 +31,17 @@ Dependencias de ejecución: `react`, `react-dom`, `react-router-dom`, `lucide-re
 
 ---
 
-## 2. Qué se puede hacer ya (Fases 1–4)
+## 2. Qué se puede hacer ya (Fases 1–5)
 
-### Importar libros (Fase 2, EPUB en la Fase 4)
+### Importar libros (Fase 2, EPUB en la Fase 4 y PDF en la Fase 5)
 
-- **«Añadir libros»** (cabecera en escritorio, botón «+» en móvil, y el botón del estado vacío) abre el importador real: se eligen uno o varios `.epub` o se arrastran a la zona de soltar.
+- **«Añadir libros»** (cabecera en escritorio, botón «+» en móvil, y el botón del estado vacío) abre el importador real: se eligen uno o varios `.epub` o `.pdf` o se arrastran a la zona de soltar.
 - Cada archivo pasa por una **cola visible** con su estado (en cola, importando, añadido, duplicado, error) y un **resumen** al terminar («3 libros añadidos · 2 duplicados omitidos · 1 archivo con error»).
 - El EPUB se **valida con el motor de lectura** (EPUB.js): si está dañado o no tiene capítulos legibles se rechaza con un mensaje claro, sin dejar nada a medias.
+- El PDF se **valida con PDF.js**: si está dañado se rechaza («El archivo está dañado o no es un PDF válido») y si está **protegido con contraseña** se explica que hay que quitarla o guardarlo sin contraseña antes de importarlo. Si es válido se guarda el binario original, se toman los metadatos (título, autoría, asunto, número de páginas) y la **portada de la primera página** (JPEG de hasta 480 px).
 - Se leen **metadatos reales** (título, autoría, sinopsis, editorial, idioma, ISBN, fecha) y la **portada del archivo** si la trae; si no, se usa la portada generada. El **binario original** se guarda en IndexedDB (`files`) y `Book.fileRef` apunta a él; la biblioteca no carga los archivos en memoria.
 - **Duplicados por huella SHA-256** del archivo: un libro ya importado no se vuelve a añadir (y se avisa). Los archivos con error se explican uno a uno.
-- Los demás formatos (PDF, TXT, Markdown, FB2, cómics, DOCX/RTF, MOBI/AZW3) aparecen listados como **próximamente (Fase 5)**; no se aceptan todavía.
+- Los demás formatos (TXT, Markdown, FB2, cómics, DOCX/RTF, MOBI/AZW3) aparecen listados como **próximamente**; no se aceptan todavía.
 
 ### Lector EPUB (Fase 4)
 
@@ -63,11 +64,23 @@ Dependencias de ejecución: `react`, `react-dom`, `react-router-dom`, `lucide-re
 - **Teclado**: `→`, `←`, `Av Pág`, `Re Pág`, `Espacio`, `Inicio`, `Fin` y `Esc` (oculta o muestra las barras). En móvil: toque en el centro oculta/muestra las barras y toques en los laterales pasan de página.
 - **Errores claros** con vuelta a la biblioteca: libro que ya no está en la biblioteca, archivo EPUB ausente en este dispositivo, EPUB dañado, EPUB sin contenido, error de carga (con **Reintentar**) y aviso si no se puede guardar el progreso. Si se cambia el tamaño de ventana o se gira el móvil, el libro se repagina sin perder la posición.
 
+### Lector PDF (Fase 5)
+
+- Se abre desde la ficha del libro (**Leer** / **Seguir leyendo**) o desde la tarjeta, en la misma ruta `#/read/<id>` que el EPUB; la app elige el lector según el formato del libro. El binario se lee **directamente de IndexedDB** (sin copiarlo ni recomprimirlo) y PDF.js lo dibuja página a página en un lienzo de alta densidad con su **capa de texto** encima, así que el texto se puede seleccionar y copiar.
+- **Barra superior** ocultable: volver a la ficha, título y «Página X de N», navegación (índice interno o miniaturas), buscar en el PDF, marcadores y ajustes de vista.
+- **Barra inferior** ocultable: deslizador de progreso con porcentaje, primera/anterior/siguiente/última página, campo para escribir un número de página (si se escribe uno mayor que el total se ajusta a la última), zoom con − / + y botón de **modo inmersivo** (pantalla completa dentro de la app, ocultando barras).
+- **Ajustes de vista** (se recuerdan entre sesiones): disposición **Continuo** (todas las páginas seguidas) o **Página** (una cada vez); zoom **Ancho**, **Página**, **100 %** (tamaño original a 96 ppp, el convenio de PDF.js) o **Manual** con deslizador y botones ±10 % (de 25 % a 400 %); **rotación** de 90° en 90°; **Restablecer ajustes de vista**.
+- **Navegación**: miniaturas reales de todas las páginas, **índice interno** del PDF (con subniveles, sangría y marca «Estás aquí») y **enlaces internos** del documento (saltan a su página; los externos se muestran con su dirección y se abren en una pestaña nueva). En documentos largos solo se dibujan las páginas cercanas a la ventana visible y las miniaturas se generan de forma perezosa.
+- **Búsqueda real** de palabras o frases en todo el PDF, sin distinguir mayúsculas ni tildes: número de coincidencias, lista con página y contexto, salto a la coincidencia y **resaltado** dibujado sobre la página (la coincidencia activa en otro color), con una píldora para ir a la anterior/siguiente o quitar el resaltado. No modifica el archivo. En un **PDF escaneado** (sin texto seleccionable) se avisa con claridad de que la búsqueda no encontrará nada porque la app no hace OCR ni inventa coincidencias, y el campo queda desactivado.
+- **Progreso persistente**: página actual, total de páginas, porcentaje, posición (`page:N`) y fecha; escritura diferida con espejo en `localStorage` y volcado inmediato al salir o recargar. Al reabrir vuelve a la última página; la ficha, la tarjeta y la biblioteca muestran «Página X de N» y el porcentaje.
+- **Marcadores** persistentes en cualquier página: título opcional, lista con página, porcentaje y fecha, **ir**, renombrar y eliminar. Se guardan en IndexedDB y se borran con el libro.
+- **Teclado y táctil**: `→`, `←`, `Av Pág`, `Re Pág`, `Espacio`, `Inicio`, `Fin`, `+`/`−`, `0` (ajustar al ancho), `R` (girar) y `Esc`; rueda o pinza para el zoom (con `Ctrl` o pinza) y, en página individual, toques en los laterales para pasar de página y en el centro para ocultar las barras; en continuo cualquier toque las oculta o muestra.
+
 ### Biblioteca, ficha, colecciones, búsqueda, fuentes y ajustes (Fase 1)
 
 - **Biblioteca** (`#/`): estado vacío cuidado («Tu biblioteca te espera») con los tres caminos (añadir libros, cargar la demostración, explorar fuentes); con libros, estanterías «Continuar leyendo», «Añadidos recientemente», «Favoritos» y «Todos los libros» con filtros (Todos, Leyendo, Sin leer, Terminados, Favoritos), orden (recientes, título, autor, progreso), vista de cuadrícula o lista y búsqueda. Cada tarjeta muestra el progreso cuando lo hay.
 - **Biblioteca de demostración** claramente identificada: 12 obras reales de dominio público (Cervantes, Clarín, Galdós, Bécquer, Zorrilla, Unamuno, Valera, Pardo Bazán…), 12 autores, 11 etiquetas, 3 colecciones y progreso de ejemplo. Cada libro lleva la marca «Demostración» y un aviso superior permite retirarla con un clic sin tocar el resto. Los libros de demostración no tienen archivo EPUB: su botón «Leer» explica que son fichas de ejemplo.
-- **Ficha del libro** (`#/book/:id`): portada generada o real (con la nota «Portada tomada del archivo»), título, autoría, formato, sinopsis, detalles, etiquetas, colecciones, estado de lectura editable, favorito, progreso con anillo, **Leer** (funciona con EPUB importados), Descargar (Fase 7), Traducir (Fase 10) y Editar metadatos (Fase 3) señalados como pendientes.
+- **Ficha del libro** (`#/book/:id`): portada generada o real (con la nota «Portada tomada del archivo»), título, autoría, formato (EPUB o PDF), sinopsis, detalles (con el número de páginas en los PDF), etiquetas, colecciones, estado de lectura editable, favorito, progreso con anillo, **Leer** (funciona con EPUB y PDF importados), Descargar (Fase 7), Traducir (Fase 10) y Editar metadatos (Fase 3) señalados como pendientes.
 - **Colecciones** (`#/collections` y `#/collections/:id`): crear, renombrar, borrar y ver los libros de cada colección; quitar libros de una colección. Los libros se añaden desde la ficha.
 - **Búsqueda** (`#/search`): título, autoría, editorial, ISBN, etiquetas y colecciones, sin distinguir mayúsculas ni tildes, con resultados ordenados por relevancia.
 - **Fuentes** (`#/sources`): biblioteca de este dispositivo (activa) y próximos conectores (Google Drive, Box, catálogos OPDS y Calibre), cada uno con su fase.
@@ -81,10 +94,10 @@ Dependencias de ejecución: `react`, `react-dom`, `react-router-dom`, `lucide-re
 
 | Fase | Función | Estado en el código |
 | --- | --- | --- |
-| 2 | Importar archivos locales | **Hecho para EPUB** (Fase 4): importador real en `services/import/epubImporter.ts` y `components/feedback/AddBooksDialog.tsx`. PDF, TXT, MD, FB2 y cómics llegan con la Fase 5 (`services/library/importFormats.ts`). |
+| 2 | Importar archivos locales | **Hecho para EPUB y PDF**: importadores reales en `services/import/` (`epubImporter.ts`, `pdfImporter.ts`, `localImporter.ts`) y `components/feedback/AddBooksDialog.tsx`. TXT, MD, FB2 y cómics siguen listados como próximamente (`services/library/importFormats.ts`). |
 | 3 | Edición de metadatos | `models/book.ts`, `libraryService.saveBook`. |
 | 4 | Lector EPUB | **Hecho**: `reader/epub/` (motor EPUB.js, índice, búsqueda, temas) y `screens/reader/` (pantalla y paneles). |
-| 5 | PDF y otros formatos | mismo contrato `ReaderAdapter` (`reader/registry.ts`); solo EPUB está registrado. |
+| 5 | PDF y otros formatos | **Hecho el lector PDF**: `reader/pdf/` (motor PDF.js, índice, búsqueda, enlaces, ajustes de vista) y `screens/reader/Pdf*.tsx`; registro por formato en `reader/registry.ts`. TXT, MD, FB2, cómics y conversiones siguen pendientes. |
 | 6 | Notas y marcadores | **Marcadores hechos** en el lector (se guardan como `Annotation` de tipo `bookmark`). Resaltados y notas de texto, en la Fase 6 (`models/annotation.ts`, `annotationsRepository`). |
 | 7 | Google Drive | `cloud/googleDriveProvider.ts` (contrato y fase). |
 | 8 | Box | `cloud/boxProvider.ts`. |
@@ -115,7 +128,8 @@ src/
 ├─ storage/        db.ts (IndexedDB v2), repositories.ts (incluye filesRepository), settingsStorage.ts
 ├─ services/       library/ (escritura y demostración), import/ (importador EPUB), reading/ (progreso y espejo local),
 │                  security/, sources/, translations/
-├─ reader/         Contrato de adaptadores (registry.ts) y reader/epub/ (motor EPUB.js, índice, búsqueda, temas, errores)
+├─ reader/         Contrato de adaptadores (registry.ts), reader/epub/ (motor EPUB.js, índice, búsqueda, temas, errores)
+│                  y reader/pdf/ (motor PDF.js, índice, búsqueda, enlaces, ajustes de vista, errores)
 ├─ translations/   Textos de la interfaz y fichas de funciones pendientes
 ├─ cloud/          Contratos Google Drive y Box
 ├─ opds/           Cliente OPDS (contrato)
@@ -132,14 +146,14 @@ Regla de oro: **las pantallas no tocan IndexedDB**. Hablan con `LibraryContext` 
 - **BookFile** — el binario original importado (nombre, tipo MIME, tamaño y `blob`), en su propia tabla para no cargar los archivos al leer la biblioteca.
 - **Author**, **Tag**, **Collection** — entidades propias con identificadores estables.
 - **LibrarySource** — biblioteca local, Google Drive, Box, OPDS, Calibre (con tipo, estado y fase).
-- **ReadingProgress** — porcentaje (0–100), capítulo, posición (`locator` CFI), última apertura, dispositivo. Se guarda con escritura diferida (1,2 s) y espejo en `localStorage`.
+- **ReadingProgress** — porcentaje (0–100), capítulo, posición (`locator`: CFI en EPUB, `page:N` en PDF), página y total de páginas en PDF, última apertura, dispositivo. Se guarda con escritura diferida y espejo en `localStorage`.
 - **Annotation** — tipo (marcador, resaltado, nota), posición, texto, color. Ya se usan los **marcadores** del lector; resaltados y notas de texto llegan en la Fase 6.
 - **Translation** — idioma origen/destino, modelo, estado, contenido (Fases 10–12).
 - **Preferences** — tema, animaciones, vista y orden de la biblioteca, progreso visible, tipografía de lectura e idioma de traducción.
 
 ### Almacenamiento (IndexedDB `folio`, versión 2)
 
-Tablas: `books`, `files` (binarios EPUB), `authors`, `collections`, `tags`, `sources`, `progress` (clave `bookId`), `annotations`, `translations`, `settings`. La versión 2 añade `files` y la huella SHA-256 del archivo (`Book.checksum`) para detectar duplicados. Si el navegador bloquea IndexedDB, la app muestra un error recuperable en lugar de romperse. Los datos viven solo en este dispositivo: no hay cuentas, ni servidores, ni telemetría.
+Tablas: `books`, `files` (binarios EPUB y PDF), `authors`, `collections`, `tags`, `sources`, `progress` (clave `bookId`), `annotations`, `translations`, `settings`. La versión 2 añade `files` y la huella SHA-256 del archivo (`Book.checksum`) para detectar duplicados. Si el navegador bloquea IndexedDB, la app muestra un error recuperable en lugar de romperse. Los datos viven solo en este dispositivo: no hay cuentas, ni servidores, ni telemetría.
 
 ---
 
@@ -161,16 +175,18 @@ En desarrollo la ruta es `http://localhost:5173/Oraculo/` porque la base de comp
 
 ```bash
 npm run typecheck   # TypeScript estricto, sin errores
-npm test            # 49 pruebas unitarias (Vitest + jsdom + fake-indexeddb)
-npm run test:e2e    # humo de Fases 1–4 (tests/e2e/smoke.py, 33 comprobaciones)
-FOLIO_CHROMIUM=/usr/bin/chromium python3 tests/e2e/reader.py   # lector EPUB (113 comprobaciones)
+npm test            # 84 pruebas unitarias (Vitest + jsdom + fake-indexeddb)
+npm run test:e2e    # humo de Fases 1–5 (tests/e2e/smoke.py, 33 comprobaciones)
+FOLIO_CHROMIUM=/usr/bin/chromium python3 tests/e2e/reader.py     # lector EPUB (113 comprobaciones)
+FOLIO_CHROMIUM=/usr/bin/chromium python3 tests/e2e/pdf_reader.py # lector PDF (133 comprobaciones)
 ```
 
 Las pruebas E2E se ejecutan contra la compilación de producción servida en `http://localhost:4173/Oraculo/` (arrancan ellas mismas `scripts/preview-server.mjs` si hace falta). Necesitan `playwright` de Python y un Chromium; en este entorno es `/usr/bin/chromium` y se puede cambiar con la variable `FOLIO_CHROMIUM`.
 
-- **Unitarias**: selectores de la biblioteca (filtros, orden, búsqueda, estadísticas), integridad de la biblioteca de demostración (referencias, ids únicos, fechas), preferencias (normalización y límites de los ajustes de lectura), almacenamiento IndexedDB (altas, bajas, reinicio), servicio de biblioteca (cargar/retirar demostración, favoritos, borrar libro, borrar todo). El lector se verifica de extremo a extremo con EPUB reales, porque su comportamiento depende del motor y del navegador.
+- **Unitarias** (84): selectores de la biblioteca (filtros, orden, búsqueda, estadísticas), integridad de la biblioteca de demostración (referencias, ids únicos, fechas), preferencias (normalización y límites de los ajustes de lectura), almacenamiento IndexedDB (altas, bajas, reinicio), servicio de biblioteca (cargar/retirar demostración, favoritos, borrar libro, borrar todo, progreso PDF con página y total, borrado de marcadores con el libro), y lógica pura del lector PDF (escala y zoom, porcentaje, rotación, posiciones `page:N`, índice interno, extracción de coincidencias de búsqueda). Los motores se verifican de extremo a extremo con EPUB y PDF reales, porque su comportamiento depende del motor y del navegador.
 - **E2E de humo** (`tests/e2e/smoke.py`, 33 comprobaciones): recorre Biblioteca, Ficha, Colecciones, Fuentes, Búsqueda, Ajustes (9 secciones) y 404; carga la demostración; recarga y comprueba la persistencia; alterna los tres temas; abre los diálogos de funciones pendientes; verifica que no hay errores de consola; y genera las capturas 01–15 y 20–25.
-- **E2E del lector** (`tests/e2e/reader.py`, 113 comprobaciones, 0 errores de consola): importa los EPUB reales de `tests/fixtures/` (generados con `python3 tests/fixtures/make_epubs.py`: un EPUB 3 con cuatro capítulos y subcapítulo, uno con NCX, uno sin índice, uno sin contenido y uno dañado); comprueba importación, duplicados y errores; abre el libro desde la ficha y desde la biblioteca; lee el texto real renderizado; pasa de página con botones y teclado; navega por el índice; busca y salta a coincidencias; crea, abre y borra marcadores; cambia tipografía, tamaño, interlineado, márgenes, justificado, tema, paginado/vertical; recarga y verifica que se recuperan ajustes, progreso y posición; prueba la ventana móvil 390×844 (hoja inferior, barras ocultables, zonas de toque) y los estados de error; genera las capturas 30–41 y 50–54.
+- **E2E del lector PDF** (`tests/e2e/pdf_reader.py`, 133 comprobaciones, 0 errores de consola): usa los PDF de `tests/fixtures/` (generados con `python3 tests/fixtures/make_pdfs.py`: un manual de 6 páginas con índice anidado, enlaces interno y externo y texto buscable; uno escaneado solo con imágenes; uno protegido con contraseña; y uno dañado); comprueba la importación y sus errores, la ficha con portada y páginas, la apertura en el lector, navegación por botones, campo de página, deslizador, teclado, toques laterales y rueda; zoom por botones, ajustes y rotación; página individual y continuo; enlaces internos; índice interno y miniaturas; búsqueda con resaltado y salto entre coincidencias; marcadores (crear, ir, renombrar, eliminar); progreso persistente tras recargar y su reflejo en ficha y biblioteca; aviso honesto en el PDF escaneado; diálogo de borrado; que el EPUB sigue abriéndose con su lector; la ventana móvil 390×844; y genera las capturas 40–51.
+- **E2E del lector EPUB** (`tests/e2e/reader.py`, 113 comprobaciones, 0 errores de consola): importa los EPUB reales de `tests/fixtures/` (generados con `python3 tests/fixtures/make_epubs.py`: un EPUB 3 con cuatro capítulos y subcapítulo, uno con NCX, uno sin índice, uno sin contenido y uno dañado); comprueba importación, duplicados y errores; abre el libro desde la ficha y desde la biblioteca; lee el texto real renderizado; pasa de página con botones y teclado; navega por el índice; busca y salta a coincidencias; crea, abre y borra marcadores; cambia tipografía, tamaño, interlineado, márgenes, justificado, tema, paginado/vertical; recarga y verifica que se recuperan ajustes, progreso y posición; prueba la ventana móvil 390×844 (hoja inferior, barras ocultables, zonas de toque) y los estados de error; genera las capturas 30–41 y 50–54.
 
 ---
 
@@ -207,9 +223,9 @@ npm run build && npm run preview:public
 
 - **Node 24.22.1 / npm 11.19.1**, **Python 3.12**, **Chromium** (vía Playwright 1.66) y **PIL**. Se compiló y probó todo aquí mismo; no se usó ninguna plataforma externa de generación de apps.
 - El **service worker y la instalación PWA** requieren HTTPS o `localhost`: ambos disponibles (localhost y el reenvío HTTPS del puerto 4173). En la vista previa pública el service worker se registra correctamente.
-- **No se ha publicado nada en GitHub** ni se ha hecho push: el flujo de trabajo está listo en el repositorio para cuando el dueño suba el código a `Alefthau/Oraculo`.
+- El proyecto se publica en **GitHub Pages** (`Alefthau/Oraculo`) con el flujo `.github/workflows/pages.yml` en cada subida a `main`.
 - La **vista previa pública temporal** se sirve mediante el reenvío HTTPS del puerto 4173 del entorno; es directa (no requiere reclamación) y deja de existir cuando el entorno se apaga. La publicación permanente es GitHub Pages.
-- Limitaciones reales de esta fase: solo se pueden importar y leer libros **EPUB** (los demás formatos del selector muestran «Próximamente», Fase 5); los libros de demostración no tienen archivo y abren la ficha, no el lector; no hay traducción ni sincronización; los resaltados y notas de texto están pendientes (Fase 6), el lector ya guarda marcadores. La instalación PWA depende de que el navegador ofrezca el diálogo (Chromium lo permite; en iOS se usa «Añadir a pantalla de inicio» desde el menú Compartir).
+- Limitaciones reales de esta fase: se pueden importar y leer **EPUB y PDF** (TXT, MD, FB2, cómics y otros formatos del selector siguen como «Próximamente»); los **PDF con contraseña** se detectan al importar y se explican, pero no se abren (hay que quitarla o guardarlos sin contraseña); los **PDF escaneados** se ven y se navegan, pero no tienen texto seleccionable y la búsqueda lo avisa sin hacer OCR; no hay traducción ni sincronización; los resaltados y notas de texto están pendientes (Fase 6), ambos lectores ya guardan marcadores; los libros de demostración no tienen archivo y abren la ficha, no el lector. La instalación PWA depende de que el navegador ofrezca el diálogo (Chromium lo permite; en iOS se usa «Añadir a pantalla de inicio» desde el menú Compartir).
 
 ---
 
@@ -221,7 +237,7 @@ npm run build && npm run preview:public
 | 2 | Biblioteca local | **Hecho para EPUB**: importación real con detección de duplicados y errores claros; catalogar, buscar y abrir archivos. Otros formatos, en la Fase 5. |
 | 3 | Ficha y metadatos | Edición de detalles, etiquetas y colecciones. |
 | 4 | Lector EPUB | **Hecho**: lector EPUB.js real con capítulos, paginación y vertical, temas, tipografías, índice, búsqueda, marcadores, progreso persistente y ajustes. |
-| 5 | PDF y formatos | PDF, TXT, CBZ/CBR y conversiones. |
+| 5 | PDF y formatos | **Hecho el PDF**: lector PDF.js con zoom, rotación, continuo/página, miniaturas, índice, enlaces, búsqueda, marcadores y progreso. TXT, CBZ/CBR y conversiones, pendientes. |
 | 6 | Notas y marcadores | Selección, resaltado y anotaciones. |
 | 7 | Google Drive | OAuth, carpeta, listado y descarga. |
 | 8 | Box | OAuth, carpeta y sincronización. |

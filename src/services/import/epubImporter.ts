@@ -15,7 +15,7 @@ import { authorsRepository, booksRepository, filesRepository } from '@/storage/r
 import { newId } from '@/utils/id';
 import { normalizeText } from '@/utils/text';
 
-export type ImportErrorCode = 'unsupported' | 'empty' | 'corrupt' | 'no-content' | 'duplicate' | 'storage' | 'unreadable';
+export type ImportErrorCode = 'unsupported' | 'empty' | 'corrupt' | 'no-content' | 'duplicate' | 'storage' | 'unreadable' | 'password';
 
 /** Error de importación con un código estable y un mensaje para el usuario. */
 export class ImportError extends Error {
@@ -322,7 +322,7 @@ export async function inspectEpub(buffer: ArrayBuffer): Promise<EpubInspection> 
 }
 
 /** Busca un autor por nombre normalizado o lo crea si no existe. */
-async function findOrCreateAuthor(name: string, existing: Author[]): Promise<{ author: Author; created: boolean }> {
+export async function findOrCreateAuthor(name: string, existing: Author[]): Promise<{ author: Author; created: boolean }> {
   const key = normalizeText(name);
   const found = existing.find((author) => normalizeText(author.name) === key);
   if (found) return { author: found, created: false };

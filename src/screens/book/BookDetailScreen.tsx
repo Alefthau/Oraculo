@@ -145,18 +145,19 @@ export function BookDetailScreen() {
     if (book.isDemo) {
       setPending({
         feature: 'reader',
-        summary: `«${book.title}» es una ficha de demostración: no incluye ningún archivo EPUB, así que no se puede abrir en el lector. Importa un EPUB propio desde «Añadir libros» para leerlo aquí.`,
+        summary: `«${book.title}» es una ficha de demostración: no incluye ningún archivo legible, así que no se puede abrir en el lector. Importa un EPUB o un PDF propio desde «Añadir libros» para leerlo aquí.`,
       });
       return;
     }
-    if (book.format === 'epub' && book.fileRef) {
+    if ((book.format === 'epub' || book.format === 'pdf') && book.fileRef) {
       navigate(ROUTES.reader(book.id));
       return;
     }
-    if (book.format === 'epub') {
+    if (book.format === 'epub' || book.format === 'pdf') {
+      const label = BOOK_FORMAT_LABELS[book.format];
       setPending({
         feature: 'reader',
-        summary: `No encontramos el archivo EPUB de «${book.title}» en este dispositivo. Vuelve a importarlo desde «Añadir libros».`,
+        summary: `No encontramos el archivo ${label} de «${book.title}» en este dispositivo. Vuelve a importarlo desde «Añadir libros».`,
       });
       return;
     }
@@ -164,7 +165,7 @@ export function BookDetailScreen() {
       feature: 'reader',
       title: `Leer ${BOOK_FORMAT_LABELS[book.format]}`,
       phase: 5,
-      summary: `El lector integrado ya abre archivos EPUB. La lectura de ${BOOK_FORMAT_LABELS[book.format]} llegará en la Fase 5; hasta entonces este libro se conserva en tu biblioteca sin abrirse.`,
+      summary: `El lector integrado ya abre archivos EPUB y PDF. La lectura de ${BOOK_FORMAT_LABELS[book.format]} llegará en fases posteriores; hasta entonces este libro se conserva en tu biblioteca sin abrirse.`,
     });
   };
 
@@ -192,6 +193,7 @@ export function BookDetailScreen() {
     { label: 'Añadido', value: formatDate(book.addedAt) },
     { label: 'Origen', value: source?.displayName ?? 'Biblioteca local' },
   ];
+  if (book.metadata?.pageCount) detailRows.push({ label: 'Páginas', value: String(book.metadata.pageCount) });
   if (book.fileSize != null) detailRows.push({ label: 'Tamaño', value: formatBytes(book.fileSize) });
 
   const downloadSummary = book.isDemo
@@ -356,9 +358,9 @@ export function BookDetailScreen() {
                   <p className="progress-card__opened">Última actividad: {formatRelativeDate(progress.lastOpenedAt)}</p>
                 )}
                 <p className="progress-card__note">
-                  {book.format === 'epub' && !book.isDemo && book.fileRef
+                  {(book.format === 'epub' || book.format === 'pdf') && !book.isDemo && book.fileRef
                     ? 'El lector guarda tu posición automáticamente mientras lees.'
-                    : 'Abre un EPUB importado para que el lector registre tu posición automáticamente.'}
+                    : 'Abre un EPUB o un PDF importado para que el lector registre tu posición automáticamente.'}
                 </p>
               </section>
 
@@ -411,8 +413,8 @@ export function BookDetailScreen() {
         description={
           <>
             <p>
-              <strong>«{book.title}»</strong> dejará de aparecer en tu biblioteca junto con su progreso, sus anotaciones y el archivo
-              EPUB guardado en este dispositivo.
+              <strong>«{book.title}»</strong> dejará de aparecer en tu biblioteca junto con su progreso, sus anotaciones y el archivo{' '}
+              {BOOK_FORMAT_LABELS[book.format]} guardado en este dispositivo.
             </p>
             <p>El archivo original, si lo tienes, no se modifica.</p>
           </>

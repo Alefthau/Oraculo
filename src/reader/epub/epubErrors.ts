@@ -66,7 +66,7 @@ const INFO: Record<ReaderErrorCode, ReaderErrorInfo> = {
   },
   unsupported: {
     title: 'Formato no admitido por el lector',
-    message: 'El lector integrado abre archivos EPUB. El resto de formatos llegará en la Fase 5.',
+    message: 'El lector EPUB solo abre archivos EPUB. Los PDF se abren con el lector PDF y el resto de formatos llegará en fases posteriores.',
     canRetry: false,
   },
   persistence: {

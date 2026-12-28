@@ -23,4 +23,6 @@ export async function removeSetting(key: string): Promise<void> {
 export const SETTING_KEYS = {
   preferences: 'preferences',
   deviceId: 'deviceId',
+  /** Vista del lector PDF: disposición, zoom y rotación. */
+  pdfView: 'pdfView',
 } as const;

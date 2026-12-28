@@ -2,8 +2,8 @@ import type { BookFormat } from '@/models';
 
 /**
  * Formatos de importación previstos en la hoja de ruta. «Añadir libros» lee esta
- * lista: EPUB ya se importa y se lee (Fase 4); el resto de formatos llegará en
- * fases posteriores.
+ * lista: EPUB (Fase 4) y PDF (Fase 5) ya se importan y se leen; el resto de
+ * formatos llegará en fases posteriores.
  */
 export interface ImportFormatInfo {
   format: BookFormat;
@@ -16,7 +16,7 @@ export interface ImportFormatInfo {
 
 export const IMPORT_FORMATS: ImportFormatInfo[] = [
   { format: 'epub', label: 'EPUB', extensions: ['.epub'], phase: 4, note: 'Disponible: se importa y se lee en la app' },
-  { format: 'pdf', label: 'PDF', extensions: ['.pdf'], phase: 5, note: 'Próximamente' },
+  { format: 'pdf', label: 'PDF', extensions: ['.pdf'], phase: 5, note: 'Disponible: se importa y se lee en la app' },
   { format: 'txt', label: 'TXT', extensions: ['.txt'], phase: 5, note: 'Próximamente' },
   { format: 'markdown', label: 'Markdown', extensions: ['.md', '.markdown'], phase: 5, note: 'Próximamente' },
   { format: 'fb2', label: 'FB2', extensions: ['.fb2'], phase: 5, note: 'Próximamente' },

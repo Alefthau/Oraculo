@@ -1,0 +1,158 @@
+PLIEGO — FASE 3
+
+Implementación del lector PDF real con PDF.js
+
+Contexto y rol
+
+Actúa como desarrollador senior especializado en React, TypeScript, Vite, PWA, PDF.js y aplicaciones de lectura digital.
+
+Estás trabajando sobre el proyecto Pliego existente en Google AI Studio. Ya dispone de biblioteca local persistente en IndexedDB, fichas de libros, importación de archivos y un lector EPUB funcional basado en "@likecoin/epub-ts".
+
+Debes ampliar el proyecto respetando su arquitectura y diseño actual.
+
+Consulta y tarea
+
+Implementa un lector PDF real y completamente integrado en Pliego mediante PDF.js, capaz de abrir archivos PDF importados y almacenados en IndexedDB.
+
+No reconstruyas la aplicación desde cero. No elimines funciones anteriores. No sustituyas ni modifiques innecesariamente el motor EPUB existente.
+
+Especificaciones
+
+1. Motor PDF
+
+- Utilizar PDF.js mediante una versión estable y compatible con Vite y TypeScript.
+- Evaluar correctamente la licencia y compatibilidad de la dependencia elegida.
+- Abrir el archivo binario PDF original desde IndexedDB.
+- Validar el archivo y detectar documentos corruptos, protegidos por contraseña o incompatibles.
+- Configurar correctamente el worker de PDF.js para producción y desarrollo.
+- Evitar cargar innecesariamente el documento completo en memoria cuando sea posible.
+
+2. Interfaz de lectura
+
+Mantener el diseño editorial minimalista de Pliego y la coherencia visual con el lector EPUB.
+
+Implementar:
+
+- Barra superior con volver, título, índice o miniaturas, búsqueda y ajustes.
+- Barra inferior con número de página, total de páginas, progreso y navegación.
+- Botón para ocultar o mostrar las barras y modo inmersivo.
+- Diseño adaptable a móvil y escritorio.
+- Navegación mediante teclado y controles táctiles.
+
+3. Visualización
+
+- Renderizado de páginas reales del PDF.
+- Zoom mediante botones, deslizador y gestos compatibles.
+- Ajuste a ancho de pantalla.
+- Ajuste a página completa.
+- Tamaño original.
+- Rotación de página.
+- Modo de desplazamiento continuo.
+- Modo de página individual.
+- Renderizado eficiente al cambiar de página o tamaño.
+- Evitar renderizados duplicados y fugas de memoria.
+
+4. Navegación
+
+- Ir a página anterior y siguiente.
+- Introducir manualmente un número de página.
+- Panel de miniaturas.
+- Navegación por marcadores internos del PDF cuando existan.
+- Seguir enlaces internos del documento.
+- Mantener la navegación funcional en documentos largos.
+
+5. Búsqueda
+
+Implementar búsqueda real de texto en el PDF:
+
+- Buscar palabras o frases.
+- Resaltar coincidencias.
+- Mostrar número de resultados.
+- Navegar entre coincidencias.
+- Saltar a la página correspondiente.
+- No modificar el documento original.
+
+Si el PDF está formado exclusivamente por imágenes escaneadas y no tiene texto reconocible, mostrar un aviso indicando que no dispone de texto buscable. No simular OCR ni resultados inexistentes.
+
+6. Progreso de lectura
+
+Crear o adaptar un servicio que guarde:
+
+- bookId.
+- Página actual.
+- Número total de páginas.
+- Porcentaje de lectura.
+- Fecha y hora de actualización.
+
+Guardar el progreso con debounce y realizar un guardado inmediato al salir del lector o cambiar de documento.
+
+Al reabrir el PDF, restaurar la última página leída.
+
+Actualizar el progreso en la biblioteca y en la ficha del libro sin romper el sistema actual de progreso EPUB.
+
+7. Marcadores
+
+Permitir:
+
+- Guardar un marcador en una página.
+- Añadir título o nota opcional.
+- Listar los marcadores.
+- Saltar a una página marcada.
+- Eliminar marcadores.
+
+Persistirlos en IndexedDB y eliminarlos cuando se borre el libro.
+
+8. Integración
+
+Integrar el lector con:
+
+- "src/models/index.ts"
+- "src/storage/db.ts"
+- "src/storage/idbRepository.ts"
+- "src/reader/readerContracts.ts"
+- "src/navigation/useAppNavigation.ts"
+- "src/screens/BookDetailScreen.tsx"
+- "src/screens/LibraryScreen.tsx"
+- "src/App.tsx"
+
+Adapta los nombres a la estructura real del proyecto.
+
+Al pulsar Leer o Continuar leyendo desde un PDF local, debe abrirse el nuevo lector.
+
+Mantener completamente funcional el lector EPUB.
+
+9. Arquitectura y calidad
+
+- Separar motor PDF, pantalla, componentes, búsqueda, progreso y marcadores.
+- No duplicar código de forma innecesaria.
+- No introducir datos ficticios ni simular funcionalidades.
+- No dejar botones sin implementar.
+- Mantener el código tipado y modular.
+- No romper la importación, biblioteca, colecciones ni ajustes existentes.
+
+Criterios de aceptación
+
+1. Un PDF real importado se abre y renderiza correctamente.
+2. El documento puede navegarse página a página.
+3. Zoom y ajustes funcionan en móvil y escritorio.
+4. Miniaturas y marcadores internos funcionan cuando existen.
+5. La búsqueda funciona en PDF con texto.
+6. Los PDF escaneados muestran un aviso honesto sobre la ausencia de texto buscable.
+7. El progreso se guarda y restaura después de cerrar y recargar la aplicación.
+8. Los marcadores persisten.
+9. El archivo original permanece intacto.
+10. El lector EPUB sigue funcionando exactamente como antes.
+11. La compilación de producción y "tsc --noEmit" finalizan sin errores.
+
+Formato de respuesta final
+
+Al terminar, informa:
+
+- Motor PDF elegido y motivo.
+- Funciones implementadas.
+- Archivos creados y modificados.
+- Pruebas ejecutadas.
+- Limitaciones reales.
+- Funciones que todavía no se han implementado.
+
+No avances todavía a traducción, OCR ni otros formatos. Termina esta fase con el lector PDF funcional y estable.

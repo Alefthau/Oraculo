@@ -6,12 +6,15 @@ import './styles/base.css';
 import './styles/components.css';
 import './styles/screens.css';
 import './styles/reader.css';
+import './styles/pdf-reader.css';
 import { App } from './app/App';
 import { initInstallPrompt } from './pwa/installPrompt';
 import { registerEpubReader } from './reader/epub/register';
+import { registerPdfReader } from './reader/pdf/register';
 
 initInstallPrompt();
 registerEpubReader();
+registerPdfReader();
 
 const container = document.getElementById('root');
 if (!container) {

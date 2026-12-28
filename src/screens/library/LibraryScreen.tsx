@@ -293,8 +293,8 @@ export function LibraryScreen() {
       </section>
 
       <div className="library-foot">
-        <Badge tone="outline">Fase 1 · Base y diseño</Badge>
-        <span>Importación local, lector y traducción llegarán en las siguientes fases.</span>
+        <Badge tone="outline">Fase 5 · Lector PDF</Badge>
+        <span>Biblioteca local, importación y lectura de EPUB y PDF, ficha y colecciones ya disponibles. La traducción llegará en fases posteriores.</span>
       </div>
 
       <AddBooksDialog open={addOpen} onClose={() => setAddOpen(false)} />
