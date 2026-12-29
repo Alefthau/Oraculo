@@ -84,11 +84,12 @@ export const FEATURES: Record<FeatureId, FeatureCopy> = {
     title: 'Traducir',
     phase: 11,
     summary:
-      'La conexión con OpenRouter ya se configura en Ajustes › Traducción (Fase 10): clave cifrada, modelo y prueba real. La traducción de fragmentos llegará en la Fase 11 y la del libro completo en la Fase 12, siempre con tu confirmación antes de enviar texto.',
+      'La traducción breve ya funciona en el lector EPUB y PDF: selecciona texto y pulsa «Traducir» para ver la traducción bilingüe en el panel, con tu clave de OpenRouter, glosario gestionable y aviso antes de enviar texto. La traducción del libro completo con cola y exportación EPUB llegará en la Fase 12.',
     bullets: [
-      'Traducir selección, párrafo, capítulo o libro completo',
-      'Consentimiento claro antes de enviar texto a OpenRouter',
-      'Exportar el libro traducido como EPUB',
+      'Traducir la selección o el párrafo completo en EPUB y PDF',
+      'Glosario con importación y exportación JSON o CSV',
+      'Vista bilingüe en EPUB y traducciones guardadas sin repetir peticiones',
+      'Libro completo y EPUB traducido en la Fase 12',
     ],
   },
   annotations: {

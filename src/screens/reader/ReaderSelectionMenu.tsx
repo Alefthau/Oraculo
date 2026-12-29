@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, type CSSProperties } from 'react';
-import { Copy, StickyNote, Underline } from 'lucide-react';
+import { Copy, Languages, StickyNote, Underline } from 'lucide-react';
 import { ANNOTATION_COLORS, type AnnotationColorKey } from '@/models';
 import { cn } from '@/utils/cn';
 import { AnnotationColorPicker } from './AnnotationColorPicker';
@@ -20,6 +20,8 @@ export interface ReaderSelectionMenuProps {
   onUnderline: (color: AnnotationColorKey) => void;
   onNote: () => void;
   onCopy: () => void;
+  /** Traducir la selección o el párrafo (si el libro tiene texto). */
+  onTranslate?: () => void;
   onClose: () => void;
   busy?: boolean;
 }
@@ -36,6 +38,7 @@ export function ReaderSelectionMenu({
   onUnderline,
   onNote,
   onCopy,
+  onTranslate,
   onClose,
   busy = false,
 }: ReaderSelectionMenuProps) {
@@ -147,6 +150,19 @@ export function ReaderSelectionMenu({
           <Copy size={17} aria-hidden="true" />
           <span className="reader-selmenu__label">Copiar</span>
         </button>
+        {onTranslate && (
+          <button
+            type="button"
+            className="reader-selmenu__btn"
+            aria-label="Traducir"
+            title="Traducir"
+            disabled={busy}
+            onClick={onTranslate}
+          >
+            <Languages size={17} aria-hidden="true" />
+            <span className="reader-selmenu__label">Traducir</span>
+          </button>
+        )}
       </div>
     </div>
   );

@@ -12,17 +12,21 @@ import type {
   Author,
   Book,
   Collection,
+  GlossaryEntry,
   LibrarySource,
   LoadStatus,
   ReadingProgress,
   ReadingStatus,
   Tag,
   Translation,
+  TranslationSegment,
 } from '@/models';
 import { StorageError } from '@/storage/db';
 import * as libraryService from '@/services/library/libraryService';
+import { usePreferences } from '@/settings/PreferencesContext';
 
 export type AnnotationPatch = Partial<Pick<Annotation, 'note' | 'chapter' | 'percentage' | 'color'>>;
+export type GlossaryImportInput = libraryService.GlossaryInput;
 
 export interface LibraryContextValue {
   status: LoadStatus;
@@ -35,6 +39,10 @@ export interface LibraryContextValue {
   progress: ReadingProgress[];
   annotations: Annotation[];
   translations: Translation[];
+  /** Glosario de traducción (términos original → traducción preferida). */
+  glossary: GlossaryEntry[];
+  /** Traducciones breves guardadas (caché por libro y segmento). */
+  translationSegments: TranslationSegment[];
   authorsById: Record<string, Author>;
   tagsById: Record<string, Tag>;
   progressByBookId: Record<string, ReadingProgress | undefined>;
@@ -54,6 +62,16 @@ export interface LibraryContextValue {
   /** Cambia el título/nota de una anotación existente. */
   updateAnnotation: (annotationId: string, patch: AnnotationPatch) => Promise<Annotation>;
   removeAnnotation: (annotationId: string) => Promise<void>;
+  /** Añade o actualiza un término del glosario. */
+  saveGlossaryEntry: (input: libraryService.GlossaryInput) => Promise<GlossaryEntry>;
+  removeGlossaryEntry: (entryId: string) => Promise<void>;
+  /** Importa un glosario ya parseado (JSON, CSV o texto). */
+  importGlossary: (drafts: GlossaryImportInput[], mode?: 'merge' | 'replace') => Promise<GlossaryEntry[]>;
+  /** Guarda una traducción breve y la añade al estado. */
+  saveTranslationSegment: (segment: TranslationSegment) => Promise<TranslationSegment>;
+  removeTranslationSegment: (segmentId: string) => Promise<void>;
+  /** Borra todas las traducciones guardadas de un libro. */
+  clearBookTranslations: (bookId: string) => Promise<void>;
   loadDemo: () => Promise<void>;
   removeDemo: () => Promise<void>;
   clearAll: () => Promise<void>;
@@ -68,6 +86,7 @@ function describeError(error: unknown): string {
 }
 
 export function LibraryProvider({ children }: { children: ReactNode }) {
+  const { preferences } = usePreferences();
   const [status, setStatus] = useState<LoadStatus>('loading');
   const [error, setError] = useState<string | null>(null);
   const [books, setBooks] = useState<Book[]>([]);
@@ -78,6 +97,8 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const [progress, setProgress] = useState<ReadingProgress[]>([]);
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
   const [translations, setTranslations] = useState<Translation[]>([]);
+  const [glossary, setGlossary] = useState<GlossaryEntry[]>([]);
+  const [translationSegments, setTranslationSegments] = useState<TranslationSegment[]>([]);
 
   const applySnapshot = useCallback((snapshot: Awaited<ReturnType<typeof libraryService.fetchLibrary>>) => {
     setBooks(snapshot.books);
@@ -88,6 +109,8 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     setProgress(snapshot.progress);
     setAnnotations(snapshot.annotations);
     setTranslations(snapshot.translations);
+    setGlossary(snapshot.glossary);
+    setTranslationSegments(snapshot.translationSegments);
   }, []);
 
   const reload = useCallback(async () => {
@@ -106,6 +129,25 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void reload();
   }, [reload]);
+
+  // Migra una sola vez el glosario de texto de las preferencias (formato
+  // «original = traducción» por línea) al glosario estructurado.
+  const legacyGlossary = preferences.translation.glossary;
+  useEffect(() => {
+    if (status !== 'ready' || glossary.length > 0 || !legacyGlossary.trim()) return;
+    let cancelled = false;
+    void libraryService
+      .migrateLegacyGlossary(legacyGlossary)
+      .then((migrated) => {
+        if (!cancelled && migrated && migrated.length > 0) {
+          setGlossary((prev) => [...prev, ...migrated.filter((item) => !prev.some((old) => old.id === item.id))]);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [status, glossary.length, legacyGlossary]);
 
   const authorsById = useMemo(() => Object.fromEntries(authors.map((a) => [a.id, a])) as Record<string, Author>, [authors]);
   const tagsById = useMemo(() => Object.fromEntries(tags.map((t) => [t.id, t])) as Record<string, Tag>, [tags]);
@@ -192,6 +234,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     setBooks((prev) => prev.filter((item) => item.id !== bookId));
     setProgress((prev) => prev.filter((item) => item.bookId !== bookId));
     setAnnotations((prev) => prev.filter((item) => item.bookId !== bookId));
+    setTranslationSegments((prev) => prev.filter((item) => item.bookId !== bookId));
     setCollections((prev) =>
       prev.map((collection) =>
         collection.bookIds.includes(bookId)
@@ -238,6 +281,46 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     setAnnotations((prev) => prev.filter((item) => item.id !== annotationId));
   }, []);
 
+  const saveGlossaryEntry = useCallback(async (input: libraryService.GlossaryInput) => {
+    const entry = await libraryService.saveGlossaryEntry(input);
+    setGlossary((prev) => {
+      const exists = prev.some((item) => item.id === entry.id);
+      return exists ? prev.map((item) => (item.id === entry.id ? entry : item)) : [...prev, entry];
+    });
+    return entry;
+  }, []);
+
+  const removeGlossaryEntry = useCallback(async (entryId: string) => {
+    await libraryService.deleteGlossaryEntry(entryId);
+    setGlossary((prev) => prev.filter((item) => item.id !== entryId));
+  }, []);
+
+  const importGlossary = useCallback(async (drafts: libraryService.GlossaryInput[], mode: 'merge' | 'replace' = 'merge') => {
+    const saved = await libraryService.importGlossaryEntries(drafts, mode);
+    const refreshed = await libraryService.fetchLibrary();
+    setGlossary(refreshed.glossary);
+    return saved;
+  }, []);
+
+  const saveTranslationSegment = useCallback(async (segment: TranslationSegment) => {
+    const saved = await libraryService.saveTranslationSegment(segment);
+    setTranslationSegments((prev) => {
+      const exists = prev.some((item) => item.id === saved.id);
+      return exists ? prev.map((item) => (item.id === saved.id ? saved : item)) : [...prev, saved];
+    });
+    return saved;
+  }, []);
+
+  const removeTranslationSegment = useCallback(async (segmentId: string) => {
+    await libraryService.deleteTranslationSegment(segmentId);
+    setTranslationSegments((prev) => prev.filter((item) => item.id !== segmentId));
+  }, []);
+
+  const clearBookTranslations = useCallback(async (bookId: string) => {
+    await libraryService.deleteBookTranslations(bookId);
+    setTranslationSegments((prev) => prev.filter((item) => item.bookId !== bookId));
+  }, []);
+
   const loadDemo = useCallback(async () => {
     const snapshot = await libraryService.loadDemoLibrary();
     applySnapshot(snapshot);
@@ -265,6 +348,8 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       progress,
       annotations,
       translations,
+      glossary,
+      translationSegments,
       authorsById,
       tagsById,
       progressByBookId,
@@ -281,6 +366,12 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       addAnnotation,
       updateAnnotation,
       removeAnnotation,
+      saveGlossaryEntry,
+      removeGlossaryEntry,
+      importGlossary,
+      saveTranslationSegment,
+      removeTranslationSegment,
+      clearBookTranslations,
       loadDemo,
       removeDemo,
       clearAll,
@@ -296,6 +387,8 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       progress,
       annotations,
       translations,
+      glossary,
+      translationSegments,
       authorsById,
       tagsById,
       progressByBookId,

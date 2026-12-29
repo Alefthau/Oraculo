@@ -20,7 +20,7 @@ import { ROUTES } from '@/navigation/routes';
 import type { PdfEngine, PdfLink } from '@/reader/pdf/PdfEngine';
 import type { PdfAnnotationClick, PdfAnnotationMark } from '@/reader/pdf/pdfAnnotations';
 import { pageChapterLabel, pageLocator, pagePercentage, parsePageLocator } from '@/reader/pdf/pdfLocator';
-import { capturePdfSelection, type PdfSelectionInfo } from '@/reader/pdf/pdfSelection';
+import { capturePdfParagraph, capturePdfSelection, type PdfSelectionInfo } from '@/reader/pdf/pdfSelection';
 import { READER_THEME_COLORS } from '@/reader/epub/epubTheme';
 import { mapReaderKey, type ReaderTapZone } from '@/reader/epub/readerKeys';
 import type { PdfSearchMatch } from '@/reader/pdf/pdfText';
@@ -45,6 +45,8 @@ import { ReaderAnnotationEditor, type AnnotationEditorValues } from './ReaderAnn
 import { ReaderAnnotationsPanel } from './ReaderAnnotationsPanel';
 import { ReaderSheet } from './ReaderSheet';
 import { ReaderSelectionMenu, type SelectionAnchorRect } from './ReaderSelectionMenu';
+import { ReaderTranslationPanel, type ReaderTranslationSource } from './ReaderTranslationPanel';
+import { escapeHtmlText } from '@/services/translations/translationFormat';
 import type { PdfPanelKind } from './pdfPanels';
 import { usePdfReader } from './usePdfReader';
 
@@ -179,6 +181,7 @@ export function PdfReaderScreen() {
   const [noteDraft, setNoteDraft] = useState<PdfSelectionInfo | null>(null);
   const [editing, setEditing] = useState<{ id: string; rect: SelectionAnchorRect | null } | null>(null);
   const [editBusy, setEditBusy] = useState(false);
+  const [translationSource, setTranslationSource] = useState<ReaderTranslationSource | null>(null);
   const [activeAnnotationId, setActiveAnnotationId] = useState<string | null>(null);
   const [visiblePages, setVisiblePages] = useState<Set<number>>(() => new Set());
   const [passwordInput, setPasswordInput] = useState('');
@@ -203,7 +206,7 @@ export function PdfReaderScreen() {
   currentPageRef.current = currentPage;
   const jumpedAnnRef = useRef<string | null>(null);
   const overlayOpenRef = useRef(false);
-  overlayOpenRef.current = Boolean(selection || noteDraft || editing);
+  overlayOpenRef.current = Boolean(selection || noteDraft || editing || translationSource);
 
   const colors = READER_THEME_COLORS[preferences.theme];
   const themeStyle = {
@@ -748,6 +751,38 @@ export function PdfReaderScreen() {
     [addAnnotation, bookId, editBusy, noteDraft, pageCount, toast],
   );
 
+  const handleStartTranslation = useCallback(() => {
+    const current = selection;
+    if (!current) return;
+    const paragraph = capturePdfParagraph(scrollerRef.current);
+    setTranslationSource({
+      selectionText: escapeHtmlText(current.text),
+      selectionPlain: current.text,
+      paragraph: paragraph
+        ? {
+            text: escapeHtmlText(paragraph.text),
+            plain: paragraph.text,
+            contextBefore: paragraph.contextBefore,
+            contextAfter: paragraph.contextAfter,
+          }
+        : null,
+      chapter: pageChapterLabel(current.page, pageCount),
+      page: current.page,
+      location: pageLocator(current.page),
+    });
+    setSelection(null);
+    window.getSelection()?.removeAllRanges();
+  }, [pageCount, selection]);
+
+  const handleCloseTranslation = useCallback(() => {
+    setTranslationSource(null);
+  }, []);
+
+  const languageFrom = useMemo(() => {
+    const code = (book?.language ?? '').trim().toLowerCase();
+    return /^[a-z]{2}$/.test(code) ? code : 'auto';
+  }, [book?.language]);
+
   const handleCopySelection = useCallback(async () => {
     if (!selection) return;
     const copied = await copyTextToClipboard(selection.text);
@@ -1089,10 +1124,20 @@ export function PdfReaderScreen() {
           onUnderline={(color) => void createSelectionAnnotation('underline', color)}
           onNote={handleStartNote}
           onCopy={() => void handleCopySelection()}
+          onTranslate={reader.hasText ? handleStartTranslation : undefined}
           onClose={dismissSelection}
           busy={selectionBusy}
         />
       )}
+
+      <ReaderTranslationPanel
+        open={Boolean(translationSource)}
+        bookId={bookId}
+        bookTitle={book?.title}
+        source={translationSource}
+        languageFrom={languageFrom}
+        onClose={handleCloseTranslation}
+      />
 
       {noteDraft && (
         <ReaderAnnotationEditor

@@ -4,12 +4,25 @@ import type {
   Book,
   BookFile,
   Collection,
+  GlossaryEntry,
   LibrarySource,
   ReadingProgress,
   Tag,
   Translation,
+  TranslationSegment,
 } from '@/models';
-import { STORES, clearAllData, clearStore, deleteDatabase, getAll, getOne, putMany, putOne, removeOne } from './db';
+import {
+  STORES,
+  clearAllData,
+  clearStore,
+  deleteDatabase,
+  getAll,
+  getAllByIndex,
+  getOne,
+  putMany,
+  putOne,
+  removeOne,
+} from './db';
 import type { StoreName } from './db';
 
 /** Repositorio genérico sobre una tabla de IndexedDB (clave primaria `id`). */
@@ -32,6 +45,13 @@ export const tagsRepository = createRepository<Tag>(STORES.tags);
 export const sourcesRepository = createRepository<LibrarySource>(STORES.sources);
 export const annotationsRepository = createRepository<Annotation>(STORES.annotations);
 export const translationsRepository = createRepository<Translation>(STORES.translations);
+/** Traducciones breves (fragmentos y párrafos) guardadas desde el lector. */
+export const translationSegmentsRepository = {
+  ...createRepository<TranslationSegment>(STORES.translationSegments),
+  getByBook: (bookId: string) => getAllByIndex<TranslationSegment>(STORES.translationSegments, 'bookId', bookId),
+};
+/** Glosario global: términos original → traducción preferida. */
+export const glossaryRepository = createRepository<GlossaryEntry>(STORES.glossary);
 
 /** El progreso usa `bookId` como clave primaria (un registro por libro). */
 export const progressRepository = {
@@ -53,20 +73,25 @@ export interface LibrarySnapshot {
   progress: ReadingProgress[];
   annotations: Annotation[];
   translations: Translation[];
+  translationSegments: TranslationSegment[];
+  glossary: GlossaryEntry[];
 }
 
 export async function loadLibrarySnapshot(): Promise<LibrarySnapshot> {
-  const [books, authors, collections, tags, sources, progress, annotations, translations] = await Promise.all([
-    booksRepository.getAll(),
-    authorsRepository.getAll(),
-    collectionsRepository.getAll(),
-    tagsRepository.getAll(),
-    sourcesRepository.getAll(),
-    progressRepository.getAll(),
-    annotationsRepository.getAll(),
-    translationsRepository.getAll(),
-  ]);
-  return { books, authors, collections, tags, sources, progress, annotations, translations };
+  const [books, authors, collections, tags, sources, progress, annotations, translations, translationSegments, glossary] =
+    await Promise.all([
+      booksRepository.getAll(),
+      authorsRepository.getAll(),
+      collectionsRepository.getAll(),
+      tagsRepository.getAll(),
+      sourcesRepository.getAll(),
+      progressRepository.getAll(),
+      annotationsRepository.getAll(),
+      translationsRepository.getAll(),
+      translationSegmentsRepository.getAll(),
+      glossaryRepository.getAll(),
+    ]);
+  return { books, authors, collections, tags, sources, progress, annotations, translations, translationSegments, glossary };
 }
 
 /** Borra todos los registros de datos (incluida la configuración). */

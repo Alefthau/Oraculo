@@ -8,9 +8,11 @@ import {
   clampPercentage,
   type Book,
   type Collection,
+  type GlossaryEntry,
   type LibrarySource,
   type ReadingProgress,
   type ReadingStatus,
+  type TranslationSegment,
 } from '@/models';
 import {
   annotationsRepository,
@@ -18,12 +20,22 @@ import {
   booksRepository,
   collectionsRepository,
   filesRepository,
+  glossaryRepository,
   loadLibrarySnapshot,
   progressRepository,
   sourcesRepository,
   tagsRepository,
+  translationSegmentsRepository,
   type LibrarySnapshot,
 } from '@/storage/repositories';
+import {
+  glossaryKey,
+  mergeGlossaryDrafts,
+  normalizeGlossaryDraft,
+  parseGlossaryText,
+  type GlossaryDraft,
+} from '@/services/translations/glossary';
+import { removeBookTranslations } from '@/services/translations/translationService';
 import { clearLibraryData } from '@/storage/repositories';
 import { buildDemoLibrary, DEMO_ID_PREFIX } from '@/library/demo/demoLibrary';
 import { newId } from '@/utils/id';
@@ -272,6 +284,8 @@ export async function removeBook(bookId: string): Promise<void> {
   for (const annotation of annotations.filter((item) => item.bookId === bookId)) {
     await annotationsRepository.remove(annotation.id);
   }
+  // Las traducciones breves guardadas del libro se borran con él.
+  await removeBookTranslations(bookId);
   if (book?.fileRef) {
     await filesRepository.remove(book.fileRef);
   }
@@ -306,6 +320,9 @@ export async function removeDemoLibrary(): Promise<LibrarySnapshot> {
   for (const annotation of snapshot.annotations.filter((item) => demoBookIds.has(item.bookId))) {
     await annotationsRepository.remove(annotation.id);
   }
+  for (const segment of snapshot.translationSegments.filter((item) => demoBookIds.has(item.bookId))) {
+    await translationSegmentsRepository.remove(segment.id);
+  }
   for (const author of snapshot.authors.filter((item) => item.isDemo || isDemoId(item.id))) {
     await authorsRepository.remove(author.id);
   }
@@ -323,4 +340,96 @@ export async function clearEverything(): Promise<LibrarySnapshot> {
   await clearLibraryData();
   await ensureLocalSource();
   return loadLibrarySnapshot();
+}
+
+// ------------------------------------------------------------- glosario ---
+export interface GlossaryInput {
+  source: string;
+  target: string;
+  note?: string;
+}
+function nowIso2(): string {
+  return new Date().toISOString();
+}
+/**
+ * Añade o actualiza una entrada del glosario. Si ya existe el mismo término
+ * original (sin distinguir mayúsculas ni tildes), se actualiza esa entrada.
+ */
+export async function saveGlossaryEntry(input: GlossaryInput): Promise<GlossaryEntry> {
+  const draft = normalizeGlossaryDraft(input);
+  if (!draft) throw new Error('El término original y su traducción son obligatorios.');
+  const current = await glossaryRepository.getAll();
+  const key = glossaryKey(draft.source);
+  const existing = current.find((entry) => glossaryKey(entry.source) === key);
+  const timestamp = nowIso2();
+  const entry: GlossaryEntry = existing
+    ? { ...existing, ...draft, note: draft.note, updatedAt: timestamp }
+    : { id: newId('glo'), ...draft, createdAt: timestamp, updatedAt: timestamp };
+  if (existing && !draft.note) delete entry.note;
+  await glossaryRepository.save(entry);
+  return entry;
+}
+export async function deleteGlossaryEntry(entryId: string): Promise<void> {
+  await glossaryRepository.remove(entryId);
+}
+/**
+ * Importa entradas de glosario (JSON, CSV o texto ya parseado). Con `replace`
+ * se sustituye el glosario actual; con `merge` se añaden o actualizan las
+ * entradas cuyo término original coincide.
+ */
+export async function importGlossaryEntries(
+  incoming: GlossaryDraft[],
+  mode: 'merge' | 'replace' = 'merge',
+): Promise<GlossaryEntry[]> {
+  const current = await glossaryRepository.getAll();
+  const merged = mergeGlossaryDrafts(current, incoming, mode);
+  const keepIds = new Set(merged.map((entry) => entry.existingId).filter(Boolean) as string[]);
+  if (mode === 'replace') {
+    for (const entry of current) {
+      if (!keepIds.has(entry.id)) await glossaryRepository.remove(entry.id);
+    }
+  }
+  const timestamp = nowIso2();
+  const saved: GlossaryEntry[] = [];
+  for (const item of merged) {
+    const existing = item.existingId ? current.find((entry) => entry.id === item.existingId) : undefined;
+    const entry: GlossaryEntry = existing
+      ? { ...existing, source: item.source, target: item.target, note: item.note, updatedAt: timestamp }
+      : {
+          id: newId('glo'),
+          source: item.source,
+          target: item.target,
+          note: item.note,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        };
+    if (!entry.note) delete entry.note;
+    await glossaryRepository.save(entry);
+    saved.push(entry);
+  }
+  return saved;
+}
+/**
+ * Migra el texto del glosario antiguo (preferencias, «original = traducción»)
+ * al glosario estructurado si este aún está vacío. No borra las preferencias.
+ */
+export async function migrateLegacyGlossary(legacyText: string): Promise<GlossaryEntry[] | null> {
+  const text = String(legacyText ?? '').trim();
+  if (!text) return null;
+  const current = await glossaryRepository.getAll();
+  if (current.length > 0) return null;
+  const drafts = parseGlossaryText(text);
+  if (drafts.length === 0) return null;
+  return importGlossaryEntries(drafts, 'merge');
+}
+// --------------------------------------------------- traducciones breves ---
+export async function saveTranslationSegment(segment: TranslationSegment): Promise<TranslationSegment> {
+  await translationSegmentsRepository.save(segment);
+  return segment;
+}
+export async function deleteTranslationSegment(segmentId: string): Promise<void> {
+  await translationSegmentsRepository.remove(segmentId);
+}
+export async function deleteBookTranslations(bookId: string): Promise<void> {
+  await removeBookTranslations(bookId);
 }

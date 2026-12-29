@@ -1643,3 +1643,17 @@
   border: 1.5px dashed var(--line-strong);
   background: color-mix(in srgb, var(--surface) 70%, transparent);
 }
+
+/* Utilidad de accesibilidad: texto solo para lectores de pantalla. */
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}

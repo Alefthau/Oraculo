@@ -6,6 +6,7 @@ import { ReaderError, describeReaderError, toReaderError, type ReaderErrorInfo }
 import type {
   EpubAnnotationClick,
   EpubAnnotationMark,
+  EpubBilingualEntry,
   EpubReaderEngine,
   EpubSelectionInfo,
   ReaderPosition,
@@ -49,6 +50,9 @@ export interface ReaderHandlers {
   onKey?: (action: ReaderKeyAction) => void;
   onSelection?: (selection: EpubSelectionInfo | null) => void;
   onAnnotationClick?: (click: EpubAnnotationClick) => void;
+  /** Vista bilingüe: traducciones guardadas que se pintan bajo su párrafo. */
+  bilingualEnabled?: boolean;
+  bilingualEntries?: EpubBilingualEntry[];
 }
 
 export interface UseEpubReaderResult {
@@ -191,6 +195,10 @@ export function useEpubReader(bookId: string, handlers?: ReaderHandlers): UseEpu
       }
       engineRef.current = engine;
       engine.setAnnotations(toEpubAnnotationMarks(annotationsRef.current, bookId));
+      engine.setBilingual(
+        Boolean(handlersRef.current?.bilingualEnabled),
+        handlersRef.current?.bilingualEntries ?? [],
+      );
       setToc(engine.getToc());
 
       const writer = createProgressWriter({
@@ -271,6 +279,16 @@ export function useEpubReader(bookId: string, handlers?: ReaderHandlers): UseEpu
     if (!engine || engine.isDestroyed()) return;
     engine.setAnnotations(toEpubAnnotationMarks(annotations, bookId));
   }, [annotations, bookId]);
+
+  // Vista bilingüe: al activarla o al guardar una traducción nueva de párrafo,
+  // se insertan o retiran las traducciones bajo su párrafo original.
+  const bilingualEnabled = Boolean(handlers?.bilingualEnabled);
+  const bilingualEntries = handlers?.bilingualEntries;
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine || engine.isDestroyed()) return;
+    engine.setBilingual(bilingualEnabled, bilingualEntries ?? []);
+  }, [bilingualEnabled, bilingualEntries, status]);
 
   const retry = useCallback(() => {
     setAttempt((value) => value + 1);

@@ -11,9 +11,9 @@ export const es = {
     tagline: 'Biblioteca personal',
     description:
       'Tu biblioteca digital personal: ordena tus libros, sigue tu lectura y, muy pronto, traduce y escucha.',
-    version: '0.4.0',
-    phase: 10,
-    phaseTitle: 'OpenRouter: clave cifrada, modelo y prueba de conexión',
+    version: '0.5.0',
+    phase: 11,
+    phaseTitle: 'Traducción breve con OpenRouter, glosario y vista bilingüe',
     totalPhases: 15,
   },
   nav: {

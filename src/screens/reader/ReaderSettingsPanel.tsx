@@ -24,12 +24,23 @@ export interface ReaderSettingsPanelProps {
   onReading: (patch: Partial<ReadingPreferences>) => void;
   onTheme: (theme: ThemeName) => void;
   onReset: () => void;
+  /** Solo EPUB: estado de la vista bilingüe. */
+  bilingualEnabled?: boolean;
+  onBilingual?: (enabled: boolean) => void;
 }
 
 const SIZE_DELAY_MS = 140;
 
 /** Ajustes de lectura: tema, tipografía, tamaño, interlineado, márgenes, espaciado y disposición. */
-export function ReaderSettingsPanel({ reading, theme, onReading, onTheme, onReset }: ReaderSettingsPanelProps) {
+export function ReaderSettingsPanel({
+  reading,
+  theme,
+  onReading,
+  onTheme,
+  onReset,
+  bilingualEnabled,
+  onBilingual,
+}: ReaderSettingsPanelProps) {
   const [size, setSize] = useState(reading.fontSize);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingRef = useRef(false);
@@ -194,6 +205,18 @@ export function ReaderSettingsPanel({ reading, theme, onReading, onTheme, onRese
           {READING_LAYOUT_OPTIONS.find((option) => option.value === reading.layout)?.description}.
         </p>
       </section>
+
+      {onBilingual && (
+        <section className="reader-field">
+          <h3 className="reader-field__label">Traducción bilingüe</h3>
+          <Switch
+            checked={Boolean(bilingualEnabled)}
+            onChange={onBilingual}
+            label="Traducción bilingüe"
+            description="Muestra bajo cada párrafo original su traducción guardada, sin modificar el libro."
+          />
+        </section>
+      )}
 
       <div className="reader-settings__foot">
         <Button

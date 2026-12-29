@@ -25,6 +25,7 @@ import { mapReaderKey, type ReaderKeyAction, type ReaderTapZone } from '@/reader
 import { READER_THEME_COLORS } from '@/reader/epub/epubTheme';
 import type { TocEntry } from '@/reader/epub/epubToc';
 import { bookTextAnnotations, isTextAnnotation } from '@/services/reading/annotationQueries';
+import { bilingualEntries as buildBilingualEntries } from '@/services/translations/translationService';
 import { DEFAULT_READING_PREFERENCES } from '@/settings/preferences';
 import { usePreferences } from '@/settings/PreferencesContext';
 import { copyTextToClipboard } from '@/utils/clipboard';
@@ -38,6 +39,8 @@ import { ReaderSettingsPanel } from './ReaderSettingsPanel';
 import { ReaderSheet } from './ReaderSheet';
 import { ReaderTocPanel } from './ReaderTocPanel';
 import { ReaderTopBar } from './ReaderTopBar';
+import { ReaderTranslationPanel, type ReaderTranslationSource } from './ReaderTranslationPanel';
+import { readBilingualPreference, writeBilingualPreference } from './bilingualPreference';
 import type { ReaderPanelKind } from './panels';
 import { useEpubReader, type ReaderActions } from './useEpubReader';
 
@@ -65,7 +68,7 @@ export function EpubReaderScreen() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { toast } = useToast();
-  const { books, annotations, addAnnotation, updateAnnotation, removeAnnotation } = useLibrary();
+  const { books, annotations, addAnnotation, updateAnnotation, removeAnnotation, translationSegments } = useLibrary();
   const { preferences, updatePreferences, updateReading } = usePreferences();
   const book = useMemo(() => books.find((item) => item.id === bookId), [books, bookId]);
 
@@ -76,6 +79,8 @@ export function EpubReaderScreen() {
   const [noteDraft, setNoteDraft] = useState<EpubSelectionInfo | null>(null);
   const [editing, setEditing] = useState<{ id: string; rect: SelectionAnchorRect | null } | null>(null);
   const [editBusy, setEditBusy] = useState(false);
+  const [translationSource, setTranslationSource] = useState<ReaderTranslationSource | null>(null);
+  const [bilingualEnabled, setBilingualEnabled] = useState<boolean>(() => readBilingualPreference());
   const panelRef = useRef<ReaderPanelKind | null>(null);
   panelRef.current = panel;
   const prefsRef = useRef(preferences);
@@ -85,7 +90,7 @@ export function EpubReaderScreen() {
   const highlightApplyRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const jumpedAnnRef = useRef<string | null>(null);
   const overlayOpenRef = useRef(false);
-  overlayOpenRef.current = Boolean(selection || noteDraft || editing);
+  overlayOpenRef.current = Boolean(selection || noteDraft || editing || translationSource);
 
   const clearHighlightTimers = useCallback(() => {
     if (highlightApplyRef.current) {
@@ -141,11 +146,23 @@ export function EpubReaderScreen() {
     setEditing({ id: click.id, rect: click.rect });
   }, []);
 
+  const languageTo = preferences.translation.targetLanguage;
+  const languageFrom = useMemo(() => {
+    const code = (book?.language ?? '').trim().toLowerCase();
+    return /^[a-z]{2}$/.test(code) ? code : 'auto';
+  }, [book?.language]);
+  const bilingualList = useMemo(
+    () => buildBilingualEntries(translationSegments, bookId, languageTo),
+    [translationSegments, bookId, languageTo],
+  );
+
   const reader = useEpubReader(bookId, {
     onTapZone: handleTapZone,
     onKey: handleKeyAction,
     onSelection: handleSelection,
     onAnnotationClick: handleAnnotationClick,
+    bilingualEnabled,
+    bilingualEntries: bilingualList,
   });
   actionsRef.current = reader.actions;
 
@@ -313,6 +330,35 @@ export function EpubReaderScreen() {
     setNoteDraft(null);
     actionsRef.current?.clearSelection();
   }, []);
+
+  const handleStartTranslation = useCallback(() => {
+    const current = selection;
+    if (!current) return;
+    setTranslationSource({
+      selectionText: current.markup || current.text,
+      selectionPlain: current.text,
+      paragraph: current.paragraph,
+      chapter: current.chapterLabel,
+      location: current.cfi,
+    });
+    setSelection(null);
+    actionsRef.current?.clearSelection();
+  }, [selection]);
+
+  const handleCloseTranslation = useCallback(() => {
+    setTranslationSource(null);
+  }, []);
+
+  const handleBilingualToggle = useCallback(
+    (enabled: boolean) => {
+      setBilingualEnabled(enabled);
+      writeBilingualPreference(enabled);
+      if (enabled && bilingualList.length === 0) {
+        toast('Aún no hay párrafos traducidos guardados en este libro.', { tone: 'info' });
+      }
+    },
+    [bilingualList.length, toast],
+  );
 
   const handleCopySelection = useCallback(async () => {
     if (!selection) return;
@@ -516,6 +562,8 @@ export function EpubReaderScreen() {
             onReading={handleReadingChange}
             onTheme={handleThemeChange}
             onReset={handleResetSettings}
+            bilingualEnabled={bilingualEnabled}
+            onBilingual={handleBilingualToggle}
           />
         )}
       </ReaderSheet>
@@ -527,10 +575,21 @@ export function EpubReaderScreen() {
           onUnderline={(color) => void createSelectionAnnotation('underline', color)}
           onNote={handleStartNote}
           onCopy={() => void handleCopySelection()}
+          onTranslate={handleStartTranslation}
           onClose={dismissSelection}
           busy={selectionBusy}
         />
       )}
+
+      <ReaderTranslationPanel
+        open={Boolean(translationSource)}
+        bookId={bookId}
+        bookTitle={book?.title}
+        source={translationSource}
+        languageFrom={languageFrom}
+        onClose={handleCloseTranslation}
+        bilingual={{ enabled: bilingualEnabled, onToggle: handleBilingualToggle }}
+      />
 
       {noteDraft && (
         <ReaderAnnotationEditor

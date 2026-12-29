@@ -39,6 +39,8 @@ import { buildAnnotationsMarkdown, annotationsFileName, downloadTextFile } from 
 import { bookTextAnnotations, normalizeAnnotationColor, sortAnnotations } from '@/services/reading/annotationQueries';
 import type { FeatureId } from '@/translations';
 import { formatBytes, formatDate, formatLanguage, formatPublicationDate, formatRelativeDate } from '@/utils/format';
+import { bookSegments } from '@/services/translations/translationService';
+import { TRANSLATION_SCOPE_LABELS } from '@/models';
 
 interface PendingState {
   feature: FeatureId;
@@ -67,12 +69,15 @@ export function BookDetailScreen() {
     setReadingStatus,
     removeFromCollection,
     removeBook,
+    clearBookTranslations,
   } = library;
 
   const [pending, setPending] = useState<PendingState | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [removeOpen, setRemoveOpen] = useState(false);
+  const [clearTranslationsOpen, setClearTranslationsOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [clearBusy, setClearBusy] = useState(false);
 
   const book = useMemo(() => books.find((item) => item.id === bookId), [books, bookId]);
   const lookup = useMemo(() => ({ authorsById, tagsById }), [authorsById, tagsById]);
@@ -83,6 +88,10 @@ export function BookDetailScreen() {
   const bookmarks = useMemo(
     () => (book ? library.annotations.filter((item) => item.bookId === book.id && item.type === 'bookmark') : []),
     [book, library.annotations],
+  );
+  const bookTranslations = useMemo(
+    () => (book ? bookSegments(library.translationSegments, book.id) : []),
+    [book, library.translationSegments],
   );
 
   if (status === 'loading') {
@@ -205,6 +214,19 @@ export function BookDetailScreen() {
     return parts.join(' · ');
   };
 
+  const handleClearTranslations = async () => {
+    setClearBusy(true);
+    try {
+      await clearBookTranslations(book.id);
+      toast('Traducciones guardadas eliminadas.');
+      setClearTranslationsOpen(false);
+    } catch {
+      toast('No se pudieron eliminar las traducciones guardadas.', { tone: 'error' });
+    } finally {
+      setClearBusy(false);
+    }
+  };
+
   const handleRemoveBook = async () => {
     setBusy(true);
     try {
@@ -229,6 +251,12 @@ export function BookDetailScreen() {
   ];
   if (book.metadata?.pageCount) detailRows.push({ label: 'Páginas', value: String(book.metadata.pageCount) });
   if (book.fileSize != null) detailRows.push({ label: 'Tamaño', value: formatBytes(book.fileSize) });
+  if (bookTranslations.length > 0) {
+    detailRows.push({
+      label: 'Traducciones guardadas',
+      value: `${bookTranslations.length} ${bookTranslations.length === 1 ? 'fragmento' : 'fragmentos'}`,
+    });
+  }
 
   const downloadSummary = book.isDemo
     ? 'Los libros de demostración son fichas de ejemplo: no incluyen ningún archivo descargable. La descarga bajo demanda llegará al conectar fuentes en la nube (Fases 7 y 8).'
@@ -287,7 +315,22 @@ export function BookDetailScreen() {
             >
               Descargar
             </Button>
-            <Button variant="secondary" size="lg" icon={<Languages size={17} />} phase={10} onClick={() => setPending({ feature: 'translate' })}>
+            <Button
+              variant="secondary"
+              size="lg"
+              icon={<Languages size={17} />}
+              onClick={() => {
+                if (canOpenReader) {
+                  navigate(ROUTES.reader(book.id));
+                  return;
+                }
+                setPending({
+                  feature: 'translate',
+                  title: 'Traducir',
+                  summary: `La traducción breve se hace desde el lector: abre un EPUB o PDF importado y selecciona texto para traducirlo. «${book.title}» no tiene un archivo legible en este dispositivo. La traducción de libros completos con cola y exportación EPUB llegará en la Fase 12.`,
+                });
+              }}
+            >
               Traducir
             </Button>
           </div>
@@ -406,6 +449,50 @@ export function BookDetailScreen() {
                 )}
               </section>
 
+              <section className="detail-section detail-translations" aria-labelledby="translations-title">
+                <div className="detail-translations__head">
+                  <h2 id="translations-title" className="detail-section__title">
+                    Traducciones guardadas
+                    <span className="detail-translations__count">{bookTranslations.length}</span>
+                  </h2>
+                  {bookTranslations.length > 0 && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      icon={<Trash2 size={15} />}
+                      onClick={() => setClearTranslationsOpen(true)}
+                    >
+                      Borrar todas
+                    </Button>
+                  )}
+                </div>
+                {bookTranslations.length === 0 ? (
+                  <p className="detail__muted">
+                    Aún no hay traducciones guardadas de este libro. Selecciona texto en el lector y pulsa «Traducir»: cada traducción
+                    se guarda aquí para reutilizarla sin volver a pedirla.
+                  </p>
+                ) : (
+                  <ol className="detail-translations__list">
+                    {bookTranslations.map((segment) => (
+                      <li key={segment.id} className="detail-translation">
+                        <p className="detail-translation__source" lang={segment.languageFrom}>
+                          {segment.sourcePlain}
+                        </p>
+                        <p className="detail-translation__target" lang={segment.languageTo}>
+                          {segment.translation}
+                        </p>
+                        <p className="detail-translation__meta">
+                          {TRANSLATION_SCOPE_LABELS[segment.scope]} · {segment.languageFrom.toUpperCase()} →{' '}
+                          {segment.languageTo.toUpperCase()} · {segment.model || 'modelo de OpenRouter'} ·{' '}
+                          {formatRelativeDate(segment.updatedAt)}
+                          {segment.page != null ? ` · Página ${segment.page}` : ''}
+                        </p>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </section>
+
               <section className="detail-section" aria-labelledby="tags-title">
                 <h2 id="tags-title" className="detail-section__title">
                   Etiquetas
@@ -517,8 +604,8 @@ export function BookDetailScreen() {
         description={
           <>
             <p>
-              <strong>«{book.title}»</strong> dejará de aparecer en tu biblioteca junto con su progreso, sus anotaciones y el archivo{' '}
-              {BOOK_FORMAT_LABELS[book.format]} guardado en este dispositivo.
+              <strong>«{book.title}»</strong> dejará de aparecer en tu biblioteca junto con su progreso, sus anotaciones, sus
+              traducciones guardadas y el archivo {BOOK_FORMAT_LABELS[book.format]} guardado en este dispositivo.
             </p>
             <p>El archivo original, si lo tienes, no se modifica.</p>
           </>
@@ -527,6 +614,21 @@ export function BookDetailScreen() {
         busy={busy}
         onConfirm={() => void handleRemoveBook()}
         onClose={() => setRemoveOpen(false)}
+      />
+      <ConfirmDialog
+        open={clearTranslationsOpen}
+        title="¿Borrar las traducciones guardadas?"
+        description={
+          <p>
+            Se eliminarán las {bookTranslations.length}{' '}
+            {bookTranslations.length === 1 ? 'traducción guardada' : 'traducciones guardadas'} de «{book.title}». Si vuelves a traducir
+            el mismo texto, se pedirá de nuevo a OpenRouter.
+          </p>
+        }
+        confirmLabel="Borrar traducciones"
+        busy={clearBusy}
+        onConfirm={() => void handleClearTranslations()}
+        onClose={() => setClearTranslationsOpen(false)}
       />
     </article>
   );

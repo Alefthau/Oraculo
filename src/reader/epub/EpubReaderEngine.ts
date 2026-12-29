@@ -21,6 +21,16 @@ import { findTextMatches, normalizeQuery } from './epubSearch';
 import { buildReaderCss, readerFontBaseUrl } from './epubTheme';
 import { mapReaderKey, type ReaderKeyAction, type ReaderTapZone } from './readerKeys';
 import {
+  extractEpubParagraph,
+  extractSelectionMarkup,
+  type EpubParagraphInfo,
+} from './epubSelectionMarkup';
+import {
+  escapeHtmlText,
+  markupToFragment,
+  normalizeWhitespace,
+} from '@/services/translations/translationFormat';
+import {
   chapterLabelForSection,
   findEntryIndexForSection,
   findNextEntry,
@@ -127,6 +137,19 @@ export interface EpubSelectionInfo {
   percentage: number;
   /** Rectángulo (coordenadas de la ventana del lector) donde anclar el menú flotante. */
   rect: { left: number; top: number; right: number; bottom: number };
+  /** Marcado mínimo de la selección (texto con em, strong y a). */
+  markup: string;
+  /** Párrafo completo que contiene la selección (para «traducir párrafo»). */
+  paragraph: EpubParagraphInfo | null;
+}
+/** Traducción guardada de un párrafo para la vista bilingüe dentro del libro. */
+export interface EpubBilingualEntry {
+  /** Texto original plano y normalizado (debe coincidir con el párrafo del EPUB). */
+  plain: string;
+  /** Traducción con el marcado básico permitido. */
+  translation: string;
+  /** Código del idioma de destino (p. ej. «es»). */
+  languageTo: string;
 }
 
 /** Anotación de texto que el motor pinta sobre el capítulo (sin tocar el EPUB). */
@@ -232,6 +255,8 @@ export class EpubReaderEngine {
   private destroyed = false;
   private searchHighlightCfi: string | null = null;
   private annotationList: EpubAnnotationMark[] = [];
+  private bilingualEnabled = false;
+  private bilingualEntries: EpubBilingualEntry[] = [];
   private readonly annotationMarks = new Map<string, { cfi: string; type: 'highlight' | 'underline' }>();
   private resizeObserver: ResizeObserver | null = null;
   private resizeTimer: number | null = null;
@@ -474,6 +499,66 @@ export class EpubReaderEngine {
         // El iframe ya no existe.
       }
     });
+    // Un capítulo recién cargado recibe las traducciones guardadas si la vista
+    // bilingüe está activa.
+    this.applyBilingualToContents(contents);
+  }
+  /**
+   * Activa o desactiva la vista bilingüe del libro: inserta la traducción
+   * guardada debajo de cada párrafo original, solo en el iframe (el archivo del
+   * EPUB no se modifica). Devuelve true si hubo cambios en el documento.
+   */
+  setBilingual(enabled: boolean, entries: EpubBilingualEntry[] = []): void {
+    if (this.destroyed) return;
+    this.bilingualEnabled = enabled;
+    this.bilingualEntries = entries;
+    let changed = false;
+    for (const contents of this.contentsList()) {
+      if (this.applyBilingualToContents(contents)) changed = true;
+    }
+    // Al insertar o quitar nodos cambia la paginación: se vuelve a mostrar la
+    // posición actual para que EPUB.js repagine sin perder el punto de lectura.
+    if (changed && this.lastCfi) {
+      void this.rendition
+        .display(this.lastCfi)
+        .then(() => this.reportNow())
+        .catch(() => undefined);
+    }
+  }
+  /** Pinta (o retira) las traducciones bilingües dentro de un documento del libro. */
+  private applyBilingualToContents(contents: Contents): boolean {
+    const doc = contents.document;
+    if (!doc) return false;
+    const body = doc.body ?? doc.documentElement;
+    if (!body) return false;
+    const previous = Array.from(body.querySelectorAll('.pliego-bilingual-translation'));
+    for (const node of previous) node.remove();
+    let changed = previous.length > 0;
+    if (!this.bilingualEnabled || this.bilingualEntries.length === 0) return changed;
+    const byPlain = new Map<string, EpubBilingualEntry>();
+    for (const entry of this.bilingualEntries) {
+      const key = normalizeWhitespace(entry.plain);
+      if (key) byPlain.set(key, entry);
+    }
+    if (byPlain.size === 0) return changed;
+    const blocks = Array.from(body.querySelectorAll('p, li, blockquote, dd, dt, figcaption, h1, h2, h3, h4, h5, h6'));
+    for (const block of blocks) {
+      if (block.closest('.pliego-bilingual-translation')) continue;
+      // Un elemento de lista con párrafos internos ya se traduce en su párrafo.
+      if (block.tagName === 'LI' && block.querySelector('p, div')) continue;
+      const plain = normalizeWhitespace(block.textContent ?? '');
+      const entry = byPlain.get(plain);
+      if (!entry) continue;
+      const wrapper = doc.createElement('div');
+      wrapper.className = 'pliego-bilingual-translation';
+      wrapper.setAttribute('lang', entry.languageTo);
+      wrapper.setAttribute('data-lang-label', entry.languageTo.toUpperCase());
+      wrapper.appendChild(markupToFragment(entry.translation, doc));
+      if (block.tagName === 'LI') block.appendChild(wrapper);
+      else block.insertAdjacentElement('afterend', wrapper);
+      changed = true;
+    }
+    return changed;
   }
 
   private contentsList(): Contents[] {
@@ -601,6 +686,13 @@ export class EpubReaderEngine {
       } catch {
         // Sin localizaciones exactas se usa el porcentaje de la página actual.
       }
+      const markup = extractSelectionMarkup(range) || escapeHtmlText(text);
+      let paragraph: EpubParagraphInfo | null = null;
+      try {
+        paragraph = extractEpubParagraph(range);
+      } catch {
+        paragraph = null;
+      }
       this.options.onSelection?.({
         cfi: cfiRange,
         text,
@@ -608,6 +700,8 @@ export class EpubReaderEngine {
         chapterLabel: chapterLabelForSection(this.toc, sectionIndex),
         percentage,
         rect,
+        markup,
+        paragraph,
       });
     } catch {
       // La selección ya no está disponible (el usuario hizo clic en otra parte).

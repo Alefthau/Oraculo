@@ -458,9 +458,16 @@ describe('describeOpenRouterError', () => {
 });
 
 describe('traducción pendiente y configuración', () => {
-  it('translateText sigue lanzando TranslationNotAvailableError (Fases 11–12)', async () => {
-    await expect(translateText({ text: 'Hola', languageTo: 'en' })).rejects.toBeInstanceOf(TranslationNotAvailableError);
-    await expect(translateText({ text: 'Hola', languageTo: 'en' })).rejects.toMatchObject({ phase: 11 });
+  it('TranslationNotAvailableError señala la Fase 12 (libros completos)', async () => {
+    const error = new TranslationNotAvailableError();
+    expect(error).toBeInstanceOf(TranslationNotAvailableError);
+    expect(error.phase).toBe(12);
+    expect(error.message).toContain('Fase 12');
+  });
+  it('translateText exige modelo configurado antes de llamar a la API', async () => {
+    await withKey();
+    mockFetch(() => jsonResponse({}));
+    await expect(translateText({ text: 'Hola', languageTo: 'en' })).rejects.toMatchObject({ code: 'model-unavailable' });
   });
 
   it('isOpenRouterConfigured refleja si hay clave utilizable en memoria', async () => {
@@ -469,6 +476,99 @@ describe('traducción pendiente y configuración', () => {
     expect(isOpenRouterConfigured()).toBe(true);
     await secretVault.remove(OPENROUTER_SECRET_ID);
     expect(isOpenRouterConfigured()).toBe(false);
+  });
+
+  it('translateText envía el prompt con idioma y glosario y limpia la respuesta', async () => {
+    await withKey();
+    const fetchMock = mockFetch(() =>
+      jsonResponse({
+        model: 'meta-llama/llama-3.1-8b-instruct:free',
+        choices: [
+          {
+            message: {
+              role: 'assistant',
+              content: 'Aquí tienes la traducción:\nEl <em>faro</em> se alzaba entre la niebla.',
+            },
+          },
+        ],
+      }),
+    );
+    const result = await translateText({
+      text: 'The <em>lighthouse</em> stood in the mist.',
+      languageFrom: 'en',
+      languageTo: 'es',
+      model: MODEL,
+      style: 'literary',
+      glossary: [
+        { id: 'g1', source: 'lighthouse', target: 'faro', createdAt: '', updatedAt: '' },
+        { id: 'g2', source: 'tide', target: 'marea', createdAt: '', updatedAt: '' },
+      ],
+    });
+    expect(result.text).toBe('El <em>faro</em> se alzaba entre la niebla.');
+    expect(result.model).toBe('meta-llama/llama-3.1-8b-instruct:free');
+    expect(result.warnings).toContain('preamble-removed');
+    expect(result.glossaryMissed).toBeUndefined();
+    const call = firstCall(fetchMock);
+    expect(call.url).toBe(OPENROUTER_ENDPOINT);
+    const body = JSON.parse(String(call.init.body)) as { messages: Array<{ role: string; content: string }> };
+    expect(body.messages[0].content).toContain('del Inglés al Español');
+    expect(body.messages[1].content).toContain('- «lighthouse» → «faro»');
+    expect(body.messages[1].content).not.toContain('marea');
+    expect(body.messages[1].content).toContain('<texto_a_traducir>The <em>lighthouse</em> stood in the mist.</texto_a_traducir>');
+    expect(String(call.init.body)).not.toContain(API_KEY);
+  });
+
+  it('translateText señala el glosario que el modelo no respetó', async () => {
+    await withKey();
+    mockFetch(() =>
+      jsonResponse({
+        model: MODEL,
+        choices: [{ message: { role: 'assistant', content: 'El faro se alzaba entre la bruma.' } }],
+      }),
+    );
+    const result = await translateText({
+      text: 'The lighthouse stood in the mist.',
+      languageFrom: 'en',
+      languageTo: 'es',
+      model: MODEL,
+      glossary: [
+        { id: 'g1', source: 'lighthouse', target: 'faro', createdAt: '', updatedAt: '' },
+        { id: 'g2', source: 'mist', target: 'niebla', createdAt: '', updatedAt: '' },
+      ],
+    });
+    expect(result.glossaryMissed).toEqual(['mist']);
+  });
+
+  it('translateText distingue respuesta vacía de comentario del modelo', async () => {
+    await withKey();
+    mockFetch(() =>
+      jsonResponse({ model: MODEL, choices: [{ message: { role: 'assistant', content: '   ' } }] }),
+    );
+    await expect(translateText({ text: 'La costa', languageTo: 'en', model: MODEL })).rejects.toMatchObject({
+      code: 'empty-response',
+    });
+    mockFetch(() =>
+      jsonResponse({
+        model: MODEL,
+        choices: [
+          { message: { role: 'assistant', content: 'Lo siento, pero no puedo traducir este texto.' } },
+        ],
+      }),
+    );
+    await expect(translateText({ text: 'La costa', languageTo: 'en', model: MODEL })).rejects.toMatchObject({
+      code: 'invalid-response',
+    });
+  });
+
+  it('translateText valida idioma de destino y longitud antes de llamar a la red', async () => {
+    const fetchMock = mockFetch(() => jsonResponse({}));
+    await expect(translateText({ text: 'La costa', languageTo: '', model: MODEL })).rejects.toMatchObject({
+      code: 'bad-request',
+    });
+    await expect(
+      translateText({ text: 'x'.repeat(6001), languageTo: 'en', model: MODEL }),
+    ).rejects.toMatchObject({ code: 'bad-request' });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('no escribe nada en consola durante las peticiones', async () => {

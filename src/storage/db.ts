@@ -8,7 +8,7 @@
  */
 
 export const DB_NAME = 'folio';
-export const DB_VERSION = 3;
+export const DB_VERSION = 4;
 
 export const STORES = {
   books: 'books',
@@ -20,6 +20,13 @@ export const STORES = {
   progress: 'progress',
   annotations: 'annotations',
   translations: 'translations',
+  /**
+   * Traducciones breves (Fase 11): un registro por fragmento o párrafo
+   * traducido, con hash del original e idiomas para reutilizarlas sin API.
+   */
+  translationSegments: 'translationSegments',
+  /** Glosario real (Fase 11): términos original → traducción preferida. */
+  glossary: 'glossary',
   settings: 'settings',
   /**
    * Bóveda de secretos (Fase 10): solo guarda texto cifrado con AES-GCM y los
@@ -79,6 +86,13 @@ function upgradeDatabase(db: IDBDatabase): void {
   if (!db.objectStoreNames.contains(STORES.translations)) {
     const translations = db.createObjectStore(STORES.translations, { keyPath: 'id' });
     translations.createIndex('originalBookId', 'originalBookId');
+  }
+  if (!db.objectStoreNames.contains(STORES.translationSegments)) {
+    const segments = db.createObjectStore(STORES.translationSegments, { keyPath: 'id' });
+    segments.createIndex('bookId', 'bookId');
+  }
+  if (!db.objectStoreNames.contains(STORES.glossary)) {
+    db.createObjectStore(STORES.glossary, { keyPath: 'id' });
   }
   if (!db.objectStoreNames.contains(STORES.settings)) {
     db.createObjectStore(STORES.settings, { keyPath: 'key' });
@@ -185,6 +199,13 @@ export async function getOne<T>(storeName: StoreName, key: IDBValidKey): Promise
   );
 }
 
+/** Todos los registros cuyo índice coincide con `key` (p. ej. por `bookId`). */
+export async function getAllByIndex<T>(storeName: StoreName, indexName: string, key: IDBValidKey): Promise<T[]> {
+  return withStore(storeName, 'readonly', (store) => {
+    const index = store.index(indexName);
+    return requestToPromise<T[]>(index.getAll(key) as IDBRequest<T[]>);
+  });
+}
 export async function putOne<T>(storeName: StoreName, value: T): Promise<void> {
   await withStore(storeName, 'readwrite', (store) => requestToPromise(store.put(value as unknown as object)));
 }

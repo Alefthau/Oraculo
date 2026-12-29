@@ -1,13 +1,10 @@
-import { useEffect, useState } from 'react';
 import { Languages, Lock, ShieldCheck } from 'lucide-react';
 import { Badge, StatusPill } from '@/components/ui/Badge';
 import { Select, Switch } from '@/components/ui/Controls';
-import { useToast } from '@/components/ui/Toast';
 import { usePreferences } from '@/settings/PreferencesContext';
 import {
   TRANSLATION_BLOCK_SIZE_OPTIONS,
   TRANSLATION_LANGUAGES,
-  TRANSLATION_LIMITS,
   TRANSLATION_RETRY_OPTIONS,
   TRANSLATION_STYLE_OPTIONS,
 } from '@/settings/preferences';
@@ -18,27 +15,23 @@ import { OpenRouterModelPanel } from '../openrouter/OpenRouterModelPanel';
 import { OpenRouterTestPanel } from '../openrouter/OpenRouterTestPanel';
 import { isVaultUsable, useOpenRouterVault, VAULT_STATUS_LABELS } from '../openrouter/useOpenRouterVault';
 import { useOpenRouterTest } from '../openrouter/useOpenRouterTest';
+import { GlossaryManager } from '../translation/GlossaryManager';
 
 /**
- * Ajustes › Traducción (Fase 10): configuración real de OpenRouter con la
- * clave cifrada en la bóveda, elección de modelo y prueba de conexión. La
- * traducción de texto y de libros completos llegará en las Fases 11 y 12.
+ * Ajustes › Traducción (Fases 10 y 11): conexión real con OpenRouter (clave
+ * cifrada en la bóveda, modelo y prueba de conexión), parámetros de
+ * traducción, glosario gestionable y estado de la traducción breve desde el
+ * lector. La traducción de libros completos llegará en la Fase 12.
  */
 export function TraduccionSection() {
   const { preferences } = usePreferences();
   const { setTranslation } = usePreferenceActions();
-  const { toast } = useToast();
   const vault = useOpenRouterVault();
   const usable = isVaultUsable(vault.status);
   const translation = preferences.translation;
   const model = translation.model;
   const test = useOpenRouterTest(model, usable);
   const vaultCopy = VAULT_STATUS_LABELS[vault.status];
-  const [glossaryDraft, setGlossaryDraft] = useState(translation.glossary);
-
-  useEffect(() => {
-    setGlossaryDraft(translation.glossary);
-  }, [translation.glossary]);
 
   const styleOption = TRANSLATION_STYLE_OPTIONS.find((option) => option.value === translation.style);
 
@@ -50,14 +43,6 @@ export function TraduccionSection() {
       : test.state.kind === 'error'
         ? `Fallo · ${test.state.error.title}`
         : 'Sin probar en esta sesión';
-
-  const saveGlossary = () => {
-    const next = glossaryDraft.slice(0, TRANSLATION_LIMITS.glossaryLength);
-    if (next === translation.glossary) return;
-    void setTranslation({ glossary: next }).then(() => {
-      toast('Glosario guardado.', { tone: 'success', duration: 2200 });
-    });
-  };
 
   return (
     <>
@@ -140,7 +125,7 @@ export function TraduccionSection() {
 
       <SettingsBlock
         title="Parámetros de traducción"
-        description="Cómo se traducirá cuando lleguen las Fases 11 y 12. Se guardan ya en tus preferencias, en este dispositivo."
+        description="Cómo se traduce desde el lector: idioma de destino, estilo, contexto, etiquetas y reintentos. Se guardan en tus preferencias, en este dispositivo."
       >
         <div className="translation-params">
           <div className="translation-params__grid">
@@ -234,34 +219,22 @@ export function TraduccionSection() {
             />
           </div>
 
-          <div className="field">
-            <label className="field__label" htmlFor="translation-glossary">
-              Glosario <span className="field__optional">(opcional)</span>
-            </label>
-            <textarea
-              id="translation-glossary"
-              className="input input--textarea"
-              rows={5}
-              maxLength={TRANSLATION_LIMITS.glossaryLength}
-              placeholder={'Un término por línea, con la forma «original = traducción».\nPor ejemplo: lighthouse = faro del puerto'}
-              value={glossaryDraft}
-              onChange={(event) => setGlossaryDraft(event.target.value)}
-              onBlur={saveGlossary}
-            />
-            <p className="settings-hint">
-              Se guarda al salir del campo, en este dispositivo. Se enviará con cada petición de traducción en la Fase 11.{' '}
-              {glossaryDraft.length} / {TRANSLATION_LIMITS.glossaryLength} caracteres.
-            </p>
-          </div>
-
           <p className="settings-hint">
             <Lock size={14} aria-hidden="true" />
             <span>
-              Estos parámetros ya se guardan. La traducción de texto y de libros completos llegará en las Fases{' '}
-              {TRANSLATION_PENDING_PHASES.join(' y ')}, con tu confirmación antes de enviar un libro entero.
+              La traducción breve ya funciona desde el lector: selecciona texto en un EPUB o PDF y pulsa «Traducir». Antes de enviar
+              nada por primera vez en la sesión, Pliego te avisará. La traducción de libros completos con cola y exportación EPUB llegará
+              en la Fase {TRANSLATION_PENDING_PHASES.join(' y ')}, siempre con tu confirmación antes de enviar un libro entero.
             </span>
           </p>
         </div>
+      </SettingsBlock>
+
+      <SettingsBlock
+        title="Glosario"
+        description="Términos que el modelo debe respetar al traducir (original → traducción preferida), con notas opcionales. Se envían en cada petición cuando aparecen en el texto y, si el modelo no los respeta, el lector te lo indica."
+      >
+        <GlossaryManager />
       </SettingsBlock>
     </>
   );

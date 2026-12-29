@@ -246,6 +246,35 @@ body code {
   background: ${colors.selection};
   color: inherit;
 }
+/* Traducción bilingüe: discreta, bajo el párrafo original y sin tocar el EPUB. */
+body .pliego-bilingual-translation {
+  display: block !important;
+  margin: 0.3em 0 ${spacing}em 0 !important;
+  padding: 0.1em 0 0.1em 0.85em !important;
+  border-left: 2px solid ${colors.rule} !important;
+  color: ${colors.inkSoft} !important;
+  font-size: 0.9em !important;
+  font-style: normal !important;
+  font-weight: 400 !important;
+  line-height: 1.55 !important;
+  text-align: left !important;
+  text-indent: 0 !important;
+  break-inside: avoid;
+}
+body .pliego-bilingual-translation::before {
+  content: attr(data-lang-label);
+  display: block;
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 0.68em;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: ${colors.inkSoft};
+  opacity: 0.8;
+  margin-bottom: 0.15em;
+}
+body .pliego-bilingual-translation em { font-style: italic !important; }
+body .pliego-bilingual-translation strong { font-weight: 700 !important; }
 `;
 }
 

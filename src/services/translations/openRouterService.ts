@@ -15,8 +15,11 @@
  * Este módulo no escribe nada en consola: ni la clave, ni el texto enviado, ni
  * las respuestas.
  */
-import type { Translation } from '@/models';
+import type { GlossaryEntry, Translation, TranslationWarning } from '@/models';
 import { secretVault, SecretVaultError } from '@/services/security/secretVault';
+import { findMissedGlossaryTerms } from './glossary';
+import { buildTranslationPrompt, MAX_TRANSLATION_CHARS } from './translationPrompt';
+import { cleanModelTranslation, stripMarkup, TranslationOutputError } from './translationFormat';
 
 export const OPENROUTER_API_BASE = 'https://openrouter.ai/api/v1';
 export const OPENROUTER_MODELS_ENDPOINT = `${OPENROUTER_API_BASE}/models`;
@@ -31,9 +34,13 @@ export const OPENROUTER_FREE_ROUTER_ID = 'openrouter/free';
 export const OPENROUTER_TEST_PROMPT = 'Responde únicamente con la palabra: pong';
 
 /** Fase en la que se configuró OpenRouter. */
-export const TRANSLATION_PHASE = 10;
-/** La traducción de texto y de libros completos llegará en estas fases. */
-export const TRANSLATION_PENDING_PHASES = [11, 12] as const;
+export const TRANSLATION_PHASE = 11;
+/**
+ * Fases de traducción que aún no están implementadas: la traducción breve de
+ * selección o párrafo ya funciona (Fase 11); la del libro completo con cola y
+ * exportación EPUB llegará en la Fase 12.
+ */
+export const TRANSLATION_PENDING_PHASES = [12] as const;
 
 const REQUEST_TIMEOUT_MS = 30_000;
 const MODELS_TIMEOUT_MS = 20_000;
@@ -538,35 +545,106 @@ export function describeOpenRouterError(error: unknown): OpenRouterErrorDescript
 }
 
 export interface TranslationRequest {
+  /** Texto original (con el marcado básico permitido). */
   text: string;
   languageFrom?: string;
   languageTo: string;
+  /** Modelo de OpenRouter; si falta, se lanza «model-unavailable». */
   model?: string;
+  /** Estilo guardado en preferencias: faithful, natural, literary o simple. */
+  style?: string;
+  /** Bloque anterior como contexto (no se traduce). */
+  contextBefore?: string;
+  /** Bloque siguiente como contexto (no se traduce). */
+  contextAfter?: string;
+  /** Glosario real: se envían al modelo los términos presentes en el texto. */
+  glossary?: GlossaryEntry[];
+  /** Conservar cursivas, negritas y enlaces (true por defecto). */
+  preserveTags?: boolean;
+  signal?: AbortSignal;
+  timeoutMs?: number;
 }
-
 export interface TranslationResult {
   text: string;
   model: string;
   usage?: { promptTokens?: number; completionTokens?: number };
+  /** Avisos no bloqueantes sobre la respuesta (preámbulo, etiquetas perdidas…). */
+  warnings?: TranslationWarning[];
+  /** Términos del glosario que aparecían en el original y no se respetaron. */
+  glossaryMissed?: string[];
 }
-
 export class TranslationNotAvailableError extends Error {
   readonly phase = TRANSLATION_PENDING_PHASES[0];
-
-  constructor(message = 'La traducción con OpenRouter llegará en las Fases 11 y 12.') {
+  constructor(message = 'La traducción de libros completos llegará en la Fase 12.') {
     super(message);
     this.name = 'TranslationNotAvailableError';
   }
 }
-
 /** True cuando hay una clave utilizable en memoria (desbloqueada o solo en memoria). */
 export function isOpenRouterConfigured(): boolean {
   return secretVault.isUnlocked() || secretVault.hasInMemory(OPENROUTER_SECRET_ID);
 }
-
-export async function translateText(_request: TranslationRequest): Promise<TranslationResult> {
-  throw new TranslationNotAvailableError();
+/**
+ * Traduce un fragmento breve (Fase 11): construye el prompt con idioma, estilo,
+ * contexto y glosario, llama a chat completions, valida la respuesta (vacía,
+ * comentarios del modelo, pérdida de etiquetas) y comprueba el glosario.
+ * No guarda nada en IndexedDB ni en consola; de eso se encarga translationService.
+ */
+export async function translateText(request: TranslationRequest): Promise<TranslationResult> {
+  const text = request.text ?? '';
+  if (!text.trim()) throw new OpenRouterError('bad-request', 'No hay texto que traducir.');
+  if (text.length > MAX_TRANSLATION_CHARS) {
+    throw new OpenRouterError(
+      'bad-request',
+      `El fragmento es demasiado largo para una traducción breve (máximo ${MAX_TRANSLATION_CHARS} caracteres).`,
+    );
+  }
+  if (!request.languageTo) throw new OpenRouterError('bad-request', 'Falta el idioma de destino.');
+  const model = request.model?.trim();
+  if (!model) throw new OpenRouterError('model-unavailable', 'No hay ningún modelo seleccionado en Ajustes › Traducción.');
+  const preserveTags = request.preserveTags !== false;
+  const prompt = buildTranslationPrompt({
+    text,
+    languageFrom: request.languageFrom,
+    languageTo: request.languageTo,
+    style: request.style,
+    contextBefore: request.contextBefore,
+    contextAfter: request.contextAfter,
+    glossary: request.glossary,
+    preserveTags,
+  });
+  const maxTokens = Math.min(4096, Math.max(512, Math.ceil(prompt.sourceSent.length * 2.5)));
+  const result = await chat({
+    model,
+    messages: prompt.messages,
+    temperature: 0.2,
+    maxTokens,
+    signal: request.signal,
+    timeoutMs: request.timeoutMs,
+  });
+  let cleaned: ReturnType<typeof cleanModelTranslation>;
+  try {
+    cleaned = cleanModelTranslation(result.content, text, { preserveTags });
+  } catch (error) {
+    if (error instanceof TranslationOutputError) {
+      throw new OpenRouterError(
+        error.code === 'empty' ? 'empty-response' : 'invalid-response',
+        error.message,
+        { cause: error },
+      );
+    }
+    throw error;
+  }
+  const sourcePlain = stripMarkup(text);
+  const translatedPlain = stripMarkup(cleaned.text);
+  const glossaryMissed = findMissedGlossaryTerms(prompt.glossaryIncluded, sourcePlain, translatedPlain);
+  return {
+    text: cleaned.text,
+    model: result.model,
+    usage: result.usage ? { promptTokens: result.usage.promptTokens, completionTokens: result.usage.completionTokens } : undefined,
+    warnings: cleaned.warnings.length > 0 ? cleaned.warnings : undefined,
+    glossaryMissed: glossaryMissed.length > 0 ? glossaryMissed : undefined,
+  };
 }
-
 /** Fila de la cola de traducción (se usará en la Fase 12). */
 export type TranslationJob = Translation;
