@@ -22,7 +22,7 @@ SYNC=1
 for arg in "$@"; do
   case "$arg" in
     --no-sync) SYNC=0 ;;
-    -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
     *) echo "Opción desconocida: $arg" >&2; exit 2 ;;
   esac
 done
