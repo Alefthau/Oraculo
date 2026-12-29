@@ -9,6 +9,7 @@ import { useToast } from '@/components/ui/Toast';
 import { BookCard, BookGrid, BookRow, ContinueCard } from '@/components/book/BookCard';
 import { EmptyShelf } from '@/components/book/EmptyShelf';
 import { AddBooksDialog } from '@/components/feedback/AddBooksDialog';
+import { ActiveTranslationsBanner } from '@/components/translation/TranslationJobsPanel';
 import { PageHeader, SectionHeader } from '@/components/layout/PageHeader';
 import { useLibrary } from '@/library/LibraryContext';
 import {
@@ -179,6 +180,8 @@ export function LibraryScreen() {
         }
       />
 
+      <ActiveTranslationsBanner />
+
       {stats.demo > 0 && (
         <div className="demo-banner" role="status">
           <span className="demo-banner__icon" aria-hidden="true">
@@ -293,8 +296,11 @@ export function LibraryScreen() {
       </section>
 
       <div className="library-foot">
-        <Badge tone="outline">Fase 5 · Lector PDF</Badge>
-        <span>Biblioteca local, importación y lectura de EPUB y PDF, ficha y colecciones ya disponibles. La traducción llegará en fases posteriores.</span>
+        <Badge tone="outline">Fase 12 · Traducción completa</Badge>
+        <span>
+          Biblioteca local, lectura de EPUB y PDF, anotaciones, traducción breve y traducción completa de libros con cola y EPUB
+          traducido ya disponibles.
+        </span>
       </div>
 
       <AddBooksDialog open={addOpen} onClose={() => setAddOpen(false)} />

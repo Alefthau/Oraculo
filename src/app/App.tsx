@@ -1,5 +1,6 @@
 import { HashRouter } from 'react-router-dom';
 import { ToastProvider } from '@/components/ui/Toast';
+import { TranslationNotice } from '@/components/translation/TranslationNotice';
 import { LibraryProvider } from '@/library/LibraryContext';
 import { AppRoutes } from '@/navigation/AppRouter';
 import { PreferencesProvider } from '@/settings/PreferencesContext';
@@ -21,6 +22,7 @@ export function App() {
           <LibraryProvider>
             <HashRouter>
               <AppRoutes />
+              <TranslationNotice />
               <PwaUpdater />
             </HashRouter>
           </LibraryProvider>

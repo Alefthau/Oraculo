@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   cleanModelTranslation,
+  cleanParagraphTranslations,
   countMarkupTags,
   decodeHtmlEntities,
   escapeHtmlText,
   hashTranslationSource,
   markupToFragment,
   normalizeMarkup,
+  normalizeParagraphs,
   normalizeWhitespace,
   sanitizeMarkup,
   serializeMarkupNode,
@@ -137,5 +139,42 @@ describe('cleanModelTranslation', () => {
     const result = cleanModelTranslation('La <em>costa</em>', 'La <em>costa</em>', { preserveTags: false });
     expect(result.text).toBe('La costa');
     expect(result.warnings).toContain('tags-lost');
+  });
+});
+
+describe('normalizeParagraphs y tandas de varios párrafos', () => {
+  it('conserva las líneas en blanco entre párrafos y normaliza dentro de cada uno', () => {
+    expect(normalizeParagraphs('Hola   <em>costa</em> ,\n\n  segunda   frase  \n\n\n tercera ')).toBe(
+      'Hola <em>costa</em>,\n\nsegunda frase\n\ntercera',
+    );
+  });
+  it('con preserveTags false deja texto plano por párrafo', () => {
+    expect(normalizeParagraphs('La <em>costa</em>\n\nEl <strong>faro</strong>', false)).toBe('La costa\n\nEl faro');
+  });
+  it('cleanParagraphTranslations limpia cada párrafo por separado y los une con una línea en blanco', () => {
+    const result = cleanParagraphTranslations(
+      'The coast dawned\n\nThe <em>lighthouse</em> shone',
+      'La costa amaneció\n\nEl <em>faro</em> brilló',
+    );
+    expect(result.text).toBe('The coast dawned\n\nThe <em>lighthouse</em> shone');
+    expect(result.warnings).toEqual([]);
+    expect(result.sourceTags.em).toBe(1);
+    expect(result.outputTags.em).toBe(1);
+  });
+  it('quita preámbulo y comillas en cada párrafo y acumula los avisos sin repetirlos', () => {
+    const result = cleanParagraphTranslations(
+      'Aquí tienes la traducción:\n\n"The coast"\n\n"El faro"',
+      'La costa\n\nEl faro',
+    );
+    expect(result.text).toBe('The coast\n\nEl faro');
+    expect(result.warnings.filter((w) => w === 'quotes-removed')).toHaveLength(1);
+  });
+  it('con un solo párrafo delega en cleanModelTranslation', () => {
+    const result = cleanParagraphTranslations('"The coast"', 'La costa');
+    expect(result.text).toBe('The coast');
+    expect(result.warnings).toContain('quotes-removed');
+  });
+  it('lanza error si la respuesta es solo espacios', () => {
+    expect(() => cleanParagraphTranslations('  \n\n  ', 'La costa\n\nEl faro')).toThrowError(TranslationOutputError);
   });
 });

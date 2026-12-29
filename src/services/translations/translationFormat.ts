@@ -42,6 +42,21 @@ export function normalizeMarkup(markup: string): string {
   return result.replace(/\s+/g, ' ').replace(/\s+([,.;:!?])/g, '$1').trim();
 }
 
+/**
+ * Normaliza cada párrafo de un texto con marcado conservando la separación en
+ * párrafos (una línea en blanco entre ellos). Es lo que usa la traducción de
+ * libros completos, donde una tanda lleva varios bloques a la vez: dentro de
+ * cada párrafo los espacios se colapsan, pero los saltos dobles se respetan.
+ */
+export function normalizeParagraphs(markup: string, preserveTags = true): string {
+  const parts = String(markup ?? '')
+    .replace(/\r\n/g, '\n')
+    .split(/\n{2,}/)
+    .map((part) => (preserveTags ? normalizeMarkup(part) : normalizeWhitespace(stripMarkup(part))))
+    .filter(Boolean);
+  return parts.join('\n\n');
+}
+
 export function escapeHtmlText(text: string): string {
   return String(text ?? '')
     .replace(/&/g, '&amp;')
@@ -323,6 +338,66 @@ export function cleanModelTranslation(
     throw new TranslationOutputError('empty', 'El modelo devolvió una traducción vacía.');
   }
   return { text: result, warnings, sourceTags, outputTags: preserveTags ? countMarkupTags(result) : rawOutputTags };
+}
+
+/**
+ * Igual que `cleanModelTranslation`, pero para una tanda con varios párrafos
+ * (una petición de la traducción completa lleva varios bloques del libro):
+ * cada párrafo de la respuesta se limpia por separado y se vuelven a unir con
+ * una línea en blanco, de modo que la cola pueda repartirlos entre sus bloques.
+ * Si el modelo devolvió un solo párrafo, se limpia como uno solo (la cola
+ * reparte entonces todo el texto en el primer bloque, sin perder nada).
+ */
+export function cleanParagraphTranslations(
+  raw: string,
+  sourceMarkup: string,
+  options: { preserveTags?: boolean } = {},
+): CleanTranslationResult {
+  const rawParagraphs = String(raw ?? '')
+    .replace(/\r\n/g, '\n')
+    .trim()
+    .split(/\n{2,}/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (rawParagraphs.length <= 1) return cleanModelTranslation(raw, sourceMarkup, options);
+  const sourceParagraphs = String(sourceMarkup ?? '')
+    .replace(/\r\n/g, '\n')
+    .split(/\n{2,}/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const cleanAll = (paragraphs: string[]) =>
+    paragraphs.map((paragraph, index) => cleanModelTranslation(paragraph, sourceParagraphs[index] ?? '', options));
+  let cleaned: CleanTranslationResult[];
+  try {
+    cleaned = cleanAll(rawParagraphs);
+  } catch (error) {
+    // El modelo puede anteponer un preámbulo como párrafo suelto
+    // («Aquí tienes la traducción:»): se descarta y se siguen limpiando los
+    // párrafos reales, que vuelven a corresponderse con los del original.
+    if (error instanceof TranslationOutputError && error.code === 'commentary') {
+      cleaned = cleanAll(rawParagraphs.slice(1));
+    } else {
+      throw error;
+    }
+  }
+  const warnings: TranslationWarning[] = [];
+  for (const item of cleaned) {
+    for (const warning of item.warnings) {
+      if (!warnings.includes(warning)) warnings.push(warning);
+    }
+  }
+  const sumTags = (pick: (item: CleanTranslationResult) => MarkupTagCounts): MarkupTagCounts => ({
+    em: cleaned.reduce((total, item) => total + pick(item).em, 0),
+    strong: cleaned.reduce((total, item) => total + pick(item).strong, 0),
+    a: cleaned.reduce((total, item) => total + pick(item).a, 0),
+    total: cleaned.reduce((total, item) => total + pick(item).total, 0),
+  });
+  return {
+    text: cleaned.map((item) => item.text).join('\n\n'),
+    warnings,
+    sourceTags: sumTags((item) => item.sourceTags),
+    outputTags: sumTags((item) => item.outputTags),
+  };
 }
 
 // ------------------------------------------------------------------ SHA-256

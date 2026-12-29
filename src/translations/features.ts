@@ -82,14 +82,14 @@ export const FEATURES: Record<FeatureId, FeatureCopy> = {
   translate: {
     id: 'translate',
     title: 'Traducir',
-    phase: 11,
+    phase: 12,
     summary:
-      'La traducción breve ya funciona en el lector EPUB y PDF: selecciona texto y pulsa «Traducir» para ver la traducción bilingüe en el panel, con tu clave de OpenRouter, glosario gestionable y aviso antes de enviar texto. La traducción del libro completo con cola y exportación EPUB llegará en la Fase 12.',
+      'Traducción completa de libros desde la ficha: Pliego extrae y segmenta el EPUB o el PDF, muestra una estimación honesta de peticiones y tiempo, pide confirmación y traduce en una cola persistente que puedes pausar, reanudar, cancelar o reintentar. Al terminar guarda un EPUB 3 traducido como libro nuevo enlazado al original. La traducción breve de selección o párrafo sigue disponible en el lector.',
     bullets: [
-      'Traducir la selección o el párrafo completo en EPUB y PDF',
-      'Glosario con importación y exportación JSON o CSV',
-      'Vista bilingüe en EPUB y traducciones guardadas sin repetir peticiones',
-      'Libro completo y EPUB traducido en la Fase 12',
+      'Cola persistente con pausa, reanudación, cancelación y reintentos ante 429, 402, 401 o caída de red',
+      'Extracción de EPUB (orden del spine, títulos, cursivas, negritas, enlaces y notas) y de PDF con capa de texto',
+      'EPUB 3 traducido reflowable con portada, índice, capítulos en orden y colofón, guardado como libro nuevo',
+      'Panel «Traducciones» con progreso por capítulo, consumo real de la sesión y avisos de límites gratuitos',
     ],
   },
   annotations: {

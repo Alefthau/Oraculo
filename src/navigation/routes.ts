@@ -6,6 +6,7 @@ export const ROUTES = {
   collections: '/collections',
   collection: (id: string) => `/collections/${encodeURIComponent(id)}`,
   sources: '/sources',
+  translations: '/translations',
   settings: '/settings',
   settingsSection: (section: string) => `/settings/${section}`,
   reader: (id: string) => `/read/${encodeURIComponent(id)}`,

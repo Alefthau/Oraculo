@@ -23,6 +23,7 @@ import type {
 } from '@/models';
 import { StorageError } from '@/storage/db';
 import * as libraryService from '@/services/library/libraryService';
+import { translationQueue } from '@/services/translations/book/queue';
 import { usePreferences } from '@/settings/PreferencesContext';
 
 export type AnnotationPatch = Partial<Pick<Annotation, 'note' | 'chapter' | 'percentage' | 'color'>>;
@@ -129,6 +130,24 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void reload();
   }, [reload]);
+
+  // Cola de traducción de libros completos (Fase 12): al abrir la app recupera
+  // los trabajos guardados (los que quedaron «en marcha» pasan a pausa) y,
+  // cuando la cola guarda un EPUB traducido o elimina un trabajo, se refresca
+  // la biblioteca sin volver a pintar el esqueleto de carga.
+  useEffect(() => {
+    void translationQueue.init();
+    const handleLibraryChanged = () => {
+      void libraryService
+        .fetchLibrary()
+        .then((snapshot) => {
+          applySnapshot(snapshot);
+        })
+        .catch(() => undefined);
+    };
+    window.addEventListener('pliego:library-changed', handleLibraryChanged);
+    return () => window.removeEventListener('pliego:library-changed', handleLibraryChanged);
+  }, [applySnapshot]);
 
   // Migra una sola vez el glosario de texto de las preferencias (formato
   // «original = traducción» por línea) al glosario estructurado.

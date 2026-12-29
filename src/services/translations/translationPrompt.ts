@@ -55,6 +55,11 @@ export interface BuildTranslationPromptInput {
   glossary?: GlossaryEntry[];
   /** Conservar cursivas, negritas y enlaces (true por defecto). */
   preserveTags?: boolean;
+  /**
+   * Varios párrafos separados por una línea en blanco (traducción completa):
+   * se pide al modelo que devuelva los mismos párrafos, uno por bloque.
+   */
+  paragraphs?: boolean;
 }
 
 export interface BuiltTranslationPrompt {
@@ -68,7 +73,17 @@ export interface BuiltTranslationPrompt {
 /** Construye los mensajes de chat y el glosario efectivamente incluido. */
 export function buildTranslationPrompt(input: BuildTranslationPromptInput): BuiltTranslationPrompt {
   const preserveTags = input.preserveTags !== false;
-  const sourceSent = avoidDelimiter(preserveTags ? input.text : stripMarkup(input.text));
+  // En una tanda de varios párrafos el texto ya llega normalizado párrafo a
+  // párrafo y con sus líneas en blanco: no se colapsa aquí.
+  const sourceSent = avoidDelimiter(
+    input.paragraphs
+      ? String(input.text ?? '')
+          .replace(/\r\n/g, '\n')
+          .trim()
+      : preserveTags
+        ? input.text
+        : stripMarkup(input.text),
+  );
   const fromName = input.languageFrom ? languageName(input.languageFrom) : 'el idioma original';
   const toName = languageName(input.languageTo);
   const contextBefore = normalizeWhitespace(input.contextBefore ?? '').slice(0, CONTEXT_MAX_CHARS);
@@ -92,6 +107,11 @@ export function buildTranslationPrompt(input: BuildTranslationPromptInput): Buil
       : '- El texto se envía sin etiquetas: devuelve solo texto plano.',
     '- Mantén el orden de las frases y los saltos de párrafo del original.',
     '- Si hay glosario, es obligatorio: usa siempre la traducción preferida para cada término original.',
+    ...(input.paragraphs
+      ? [
+          '- El texto puede traer varios párrafos separados por una línea en blanco: devuelve exactamente un párrafo por cada uno, en el mismo orden y separados también por una línea en blanco.',
+        ]
+      : []),
   ].join('\n');
 
   const userParts: string[] = [

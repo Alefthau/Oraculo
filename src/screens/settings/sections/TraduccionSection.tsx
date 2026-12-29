@@ -8,7 +8,7 @@ import {
   TRANSLATION_RETRY_OPTIONS,
   TRANSLATION_STYLE_OPTIONS,
 } from '@/settings/preferences';
-import { OPENROUTER_ENDPOINT, TRANSLATION_PENDING_PHASES, TRANSLATION_PHASE } from '@/services/translations/openRouterService';
+import { OPENROUTER_ENDPOINT } from '@/services/translations/openRouterService';
 import { SettingsBlock, usePreferenceActions } from '../usePreferenceActions';
 import { OpenRouterKeyPanel } from '../openrouter/OpenRouterKeyPanel';
 import { OpenRouterModelPanel } from '../openrouter/OpenRouterModelPanel';
@@ -18,10 +18,10 @@ import { useOpenRouterTest } from '../openrouter/useOpenRouterTest';
 import { GlossaryManager } from '../translation/GlossaryManager';
 
 /**
- * Ajustes › Traducción (Fases 10 y 11): conexión real con OpenRouter (clave
+ * Ajustes › Traducción (Fases 10–12): conexión real con OpenRouter (clave
  * cifrada en la bóveda, modelo y prueba de conexión), parámetros de
- * traducción, glosario gestionable y estado de la traducción breve desde el
- * lector. La traducción de libros completos llegará en la Fase 12.
+ * traducción, glosario gestionable, traducción breve desde el lector y
+ * traducción de libros completos con cola y EPUB traducido.
  */
 export function TraduccionSection() {
   const { preferences } = usePreferences();
@@ -59,7 +59,7 @@ export function TraduccionSection() {
               <h4 className="openrouter__title">Conexión con OpenRouter</h4>
               <p className="openrouter__subtitle">Clave cifrada, modelo y prueba real de conexión</p>
             </div>
-            <Badge tone="brass">Fase {TRANSLATION_PHASE} · OpenRouter</Badge>
+            <Badge tone="brass">Fase 12 · OpenRouter</Badge>
           </div>
 
           <dl className="detail-list detail-list--compact openrouter__status">
@@ -222,9 +222,10 @@ export function TraduccionSection() {
           <p className="settings-hint">
             <Lock size={14} aria-hidden="true" />
             <span>
-              La traducción breve ya funciona desde el lector: selecciona texto en un EPUB o PDF y pulsa «Traducir». Antes de enviar
-              nada por primera vez en la sesión, Pliego te avisará. La traducción de libros completos con cola y exportación EPUB llegará
-              en la Fase {TRANSLATION_PENDING_PHASES.join(' y ')}, siempre con tu confirmación antes de enviar un libro entero.
+              La traducción breve funciona desde el lector: selecciona texto en un EPUB o PDF y pulsa «Traducir». La traducción de
+              libros completos ya está disponible: abre la ficha de un EPUB o PDF con texto, pulsa «Traducir libro…» y revisa la
+              estimación antes de confirmar. La cola pausa y reanuda los trabajos, respeta los límites de OpenRouter y guarda un EPUB
+              traducido en tu biblioteca al terminar.
             </span>
           </p>
         </div>

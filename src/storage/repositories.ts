@@ -9,6 +9,7 @@ import type {
   ReadingProgress,
   Tag,
   Translation,
+  TranslationBlock,
   TranslationSegment,
 } from '@/models';
 import {
@@ -49,6 +50,16 @@ export const translationsRepository = createRepository<Translation>(STORES.trans
 export const translationSegmentsRepository = {
   ...createRepository<TranslationSegment>(STORES.translationSegments),
   getByBook: (bookId: string) => getAllByIndex<TranslationSegment>(STORES.translationSegments, 'bookId', bookId),
+};
+/** Bloques de los trabajos de traducción de libro completo (Fase 12). */
+export const translationBlocksRepository = {
+  ...createRepository<TranslationBlock>(STORES.translationBlocks),
+  getByJob: (jobId: string) => getAllByIndex<TranslationBlock>(STORES.translationBlocks, 'jobId', jobId),
+  /** Borra todos los bloques de un trabajo. */
+  removeByJob: async (jobId: string): Promise<void> => {
+    const blocks = await getAllByIndex<TranslationBlock>(STORES.translationBlocks, 'jobId', jobId);
+    for (const block of blocks) await removeOne(STORES.translationBlocks, block.id);
+  },
 };
 /** Glosario global: términos original → traducción preferida. */
 export const glossaryRepository = createRepository<GlossaryEntry>(STORES.glossary);

@@ -9,8 +9,8 @@
  *   que la interfaz distinga clave inválida (401), saldo insuficiente (402),
  *   límite alcanzado (429), modelo no disponible (400/404), fallo de red,
  *   tiempo agotado, respuesta vacía, etc.
- * - `chat()` queda listo para reutilizarse en las Fases 11 y 12 (traducción de
- *   fragmentos y de libros completos), que todavía no están implementadas.
+ * - `chat()` y `translateText()` los usan la traducción breve (Fase 11) y la
+ *   cola de libros completos (Fase 12).
  *
  * Este módulo no escribe nada en consola: ni la clave, ni el texto enviado, ni
  * las respuestas.
@@ -19,7 +19,13 @@ import type { GlossaryEntry, Translation, TranslationWarning } from '@/models';
 import { secretVault, SecretVaultError } from '@/services/security/secretVault';
 import { findMissedGlossaryTerms } from './glossary';
 import { buildTranslationPrompt, MAX_TRANSLATION_CHARS } from './translationPrompt';
-import { cleanModelTranslation, stripMarkup, TranslationOutputError } from './translationFormat';
+import {
+  cleanModelTranslation,
+  cleanParagraphTranslations,
+  normalizeParagraphs,
+  stripMarkup,
+  TranslationOutputError,
+} from './translationFormat';
 
 export const OPENROUTER_API_BASE = 'https://openrouter.ai/api/v1';
 export const OPENROUTER_MODELS_ENDPOINT = `${OPENROUTER_API_BASE}/models`;
@@ -33,14 +39,8 @@ export const OPENROUTER_FREE_ROUTER_ID = 'openrouter/free';
 /** Mensaje fijo de la prueba de conexión: no contiene texto de ningún libro. */
 export const OPENROUTER_TEST_PROMPT = 'Responde únicamente con la palabra: pong';
 
-/** Fase en la que se configuró OpenRouter. */
+/** Fase en la que se configuró la conexión con OpenRouter. */
 export const TRANSLATION_PHASE = 11;
-/**
- * Fases de traducción que aún no están implementadas: la traducción breve de
- * selección o párrafo ya funciona (Fase 11); la del libro completo con cola y
- * exportación EPUB llegará en la Fase 12.
- */
-export const TRANSLATION_PENDING_PHASES = [12] as const;
 
 const REQUEST_TIMEOUT_MS = 30_000;
 const MODELS_TIMEOUT_MS = 20_000;
@@ -561,6 +561,12 @@ export interface TranslationRequest {
   glossary?: GlossaryEntry[];
   /** Conservar cursivas, negritas y enlaces (true por defecto). */
   preserveTags?: boolean;
+  /**
+   * Varios párrafos separados por una línea en blanco (tandas de la traducción
+   * completa): se normaliza cada párrafo por separado y se limpia la respuesta
+   * párrafo a párrafo para poder repartirla entre los bloques.
+   */
+  paragraphs?: boolean;
   signal?: AbortSignal;
   timeoutMs?: number;
 }
@@ -573,8 +579,9 @@ export interface TranslationResult {
   /** Términos del glosario que aparecían en el original y no se respetaron. */
   glossaryMissed?: string[];
 }
+/** Error histórico de la Fase 11: hoy la traducción completa ya está disponible. */
 export class TranslationNotAvailableError extends Error {
-  readonly phase = TRANSLATION_PENDING_PHASES[0];
+  readonly phase = 12;
   constructor(message = 'La traducción de libros completos llegará en la Fase 12.') {
     super(message);
     this.name = 'TranslationNotAvailableError';
@@ -591,7 +598,9 @@ export function isOpenRouterConfigured(): boolean {
  * No guarda nada en IndexedDB ni en consola; de eso se encarga translationService.
  */
 export async function translateText(request: TranslationRequest): Promise<TranslationResult> {
-  const text = request.text ?? '';
+  const preserveTags = request.preserveTags !== false;
+  const rawText = request.text ?? '';
+  const text = request.paragraphs ? normalizeParagraphs(rawText, preserveTags) : rawText;
   if (!text.trim()) throw new OpenRouterError('bad-request', 'No hay texto que traducir.');
   if (text.length > MAX_TRANSLATION_CHARS) {
     throw new OpenRouterError(
@@ -602,7 +611,6 @@ export async function translateText(request: TranslationRequest): Promise<Transl
   if (!request.languageTo) throw new OpenRouterError('bad-request', 'Falta el idioma de destino.');
   const model = request.model?.trim();
   if (!model) throw new OpenRouterError('model-unavailable', 'No hay ningún modelo seleccionado en Ajustes › Traducción.');
-  const preserveTags = request.preserveTags !== false;
   const prompt = buildTranslationPrompt({
     text,
     languageFrom: request.languageFrom,
@@ -612,6 +620,7 @@ export async function translateText(request: TranslationRequest): Promise<Transl
     contextAfter: request.contextAfter,
     glossary: request.glossary,
     preserveTags,
+    paragraphs: request.paragraphs,
   });
   const maxTokens = Math.min(4096, Math.max(512, Math.ceil(prompt.sourceSent.length * 2.5)));
   const result = await chat({
@@ -624,7 +633,9 @@ export async function translateText(request: TranslationRequest): Promise<Transl
   });
   let cleaned: ReturnType<typeof cleanModelTranslation>;
   try {
-    cleaned = cleanModelTranslation(result.content, text, { preserveTags });
+    cleaned = request.paragraphs
+      ? cleanParagraphTranslations(result.content, text, { preserveTags })
+      : cleanModelTranslation(result.content, text, { preserveTags });
   } catch (error) {
     if (error instanceof TranslationOutputError) {
       throw new OpenRouterError(
@@ -646,5 +657,5 @@ export async function translateText(request: TranslationRequest): Promise<Transl
     glossaryMissed: glossaryMissed.length > 0 ? glossaryMissed : undefined,
   };
 }
-/** Fila de la cola de traducción (se usará en la Fase 12). */
+/** Fila de la cola de traducción de libros completos (Fase 12). */
 export type TranslationJob = Translation;

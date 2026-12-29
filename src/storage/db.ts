@@ -8,7 +8,7 @@
  */
 
 export const DB_NAME = 'folio';
-export const DB_VERSION = 4;
+export const DB_VERSION = 5;
 
 export const STORES = {
   books: 'books',
@@ -25,6 +25,12 @@ export const STORES = {
    * traducido, con hash del original e idiomas para reutilizarlas sin API.
    */
   translationSegments: 'translationSegments',
+  /**
+   * Bloques de los trabajos de traducción de libro completo (Fase 12): un
+   * registro por bloque, con su texto original, hash, estado y traducción.
+   * La cola los lee y escribe para sobrevivir a recargas y cierres.
+   */
+  translationBlocks: 'translationBlocks',
   /** Glosario real (Fase 11): términos original → traducción preferida. */
   glossary: 'glossary',
   settings: 'settings',
@@ -90,6 +96,10 @@ function upgradeDatabase(db: IDBDatabase): void {
   if (!db.objectStoreNames.contains(STORES.translationSegments)) {
     const segments = db.createObjectStore(STORES.translationSegments, { keyPath: 'id' });
     segments.createIndex('bookId', 'bookId');
+  }
+  if (!db.objectStoreNames.contains(STORES.translationBlocks)) {
+    const blocks = db.createObjectStore(STORES.translationBlocks, { keyPath: 'id' });
+    blocks.createIndex('jobId', 'jobId');
   }
   if (!db.objectStoreNames.contains(STORES.glossary)) {
     db.createObjectStore(STORES.glossary, { keyPath: 'id' });

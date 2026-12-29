@@ -25,7 +25,9 @@ import {
   progressRepository,
   sourcesRepository,
   tagsRepository,
+  translationBlocksRepository,
   translationSegmentsRepository,
+  translationsRepository,
   type LibrarySnapshot,
 } from '@/storage/repositories';
 import {
@@ -268,10 +270,11 @@ export async function deleteAnnotation(annotationId: string): Promise<void> {
 
 /** Quita un libro de la biblioteca junto con su archivo, su progreso y sus anotaciones. */
 export async function removeBook(bookId: string): Promise<void> {
-  const [collections, annotations, book] = await Promise.all([
+  const [collections, annotations, book, jobs] = await Promise.all([
     collectionsRepository.getAll(),
     annotationsRepository.getAll(),
     booksRepository.get(bookId),
+    translationsRepository.getAll(),
   ]);
   const touched = collections.filter((collection) => collection.bookIds.includes(bookId));
   for (const collection of touched) {
@@ -286,6 +289,12 @@ export async function removeBook(bookId: string): Promise<void> {
   }
   // Las traducciones breves guardadas del libro se borran con él.
   await removeBookTranslations(bookId);
+  // Los trabajos de libro completo del libro (o que lo produjeron) también:
+  // sus bloques y su trabajo en cola no deben quedar huérfanos.
+  for (const job of jobs.filter((item) => item.originalBookId === bookId || item.outputBookId === bookId)) {
+    await translationBlocksRepository.removeByJob(job.id);
+    await translationsRepository.remove(job.id);
+  }
   if (book?.fileRef) {
     await filesRepository.remove(book.fileRef);
   }

@@ -11,15 +11,16 @@ export const es = {
     tagline: 'Biblioteca personal',
     description:
       'Tu biblioteca digital personal: ordena tus libros, sigue tu lectura y, muy pronto, traduce y escucha.',
-    version: '0.5.0',
-    phase: 11,
-    phaseTitle: 'Traducción breve con OpenRouter, glosario y vista bilingüe',
+    version: '0.6.0',
+    phase: 12,
+    phaseTitle: 'Traducción completa de libros: cola persistente y EPUB traducido',
     totalPhases: 15,
   },
   nav: {
     library: 'Biblioteca',
     collections: 'Colecciones',
     sources: 'Fuentes',
+    translations: 'Traducciones',
     settings: 'Ajustes',
   },
   common: {

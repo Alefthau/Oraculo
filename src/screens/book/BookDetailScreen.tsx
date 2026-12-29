@@ -23,6 +23,8 @@ import { BookCover } from '@/components/book/BookCover';
 import { CollectionPickerDialog } from '@/components/feedback/CollectionPickerDialog';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { PendingFeatureDialog } from '@/components/feedback/PendingFeatureDialog';
+import { TranslateBookDialog } from '@/components/translation/TranslateBookDialog';
+import { TranslationJobsPanel } from '@/components/translation/TranslationJobsPanel';
 import { useLibrary } from '@/library/LibraryContext';
 import { getAuthorLine, getBookProgressPercent, getTagNames } from '@/library/selectors';
 import {
@@ -41,6 +43,9 @@ import type { FeatureId } from '@/translations';
 import { formatBytes, formatDate, formatLanguage, formatPublicationDate, formatRelativeDate } from '@/utils/format';
 import { bookSegments } from '@/services/translations/translationService';
 import { TRANSLATION_SCOPE_LABELS } from '@/models';
+import { jobIsActive, jobsForBook } from '@/services/translations/book/jobView';
+import { translationQueue } from '@/services/translations/book/queue';
+import { useTranslationQueue } from '@/services/translations/book/useTranslationQueue';
 
 interface PendingState {
   feature: FeatureId;
@@ -76,10 +81,22 @@ export function BookDetailScreen() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [removeOpen, setRemoveOpen] = useState(false);
   const [clearTranslationsOpen, setClearTranslationsOpen] = useState(false);
+  const [translateOpen, setTranslateOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [clearBusy, setClearBusy] = useState(false);
+  const queue = useTranslationQueue();
 
   const book = useMemo(() => books.find((item) => item.id === bookId), [books, bookId]);
+  const translatedFrom = useMemo(
+    () => (book?.originalBookId ? books.find((item) => item.id === book.originalBookId) : undefined),
+    [book, books],
+  );
+  const translatedEditions = useMemo(
+    () => (book ? books.filter((item) => item.originalBookId === book.id) : []),
+    [book, books],
+  );
+  const bookJobs = useMemo(() => (book ? jobsForBook(queue.jobs, book.id) : []), [book, queue.jobs]);
+  const runningJob = bookJobs.find((job) => jobIsActive(job));
   const lookup = useMemo(() => ({ authorsById, tagsById }), [authorsById, tagsById]);
   const bookAnnotations = useMemo(
     () => (book ? sortAnnotations(bookTextAnnotations(library.annotations, book.id)) : []),
@@ -195,6 +212,7 @@ export function BookDetailScreen() {
   const readLabel = percent >= 100 ? 'Volver a leer' : percent > 0 ? 'Seguir leyendo' : 'Leer';
 
   const canOpenReader = !book.isDemo && (book.format === 'epub' || book.format === 'pdf') && Boolean(book.fileRef);
+  const canTranslate = !book.isDemo && (book.format === 'epub' || book.format === 'pdf') && Boolean(book.fileRef);
 
   const handleExportAnnotations = () => {
     try {
@@ -230,7 +248,13 @@ export function BookDetailScreen() {
   const handleRemoveBook = async () => {
     setBusy(true);
     try {
+      // Los trabajos de traducción del libro se descartan antes de quitarlo
+      // para que la cola no siga traduciendo un libro que ya no existe.
+      for (const job of jobsForBook(queue.jobs, book.id)) {
+        if (job.status !== 'completed') await translationQueue.discardJob(job.id);
+      }
       await removeBook(book.id);
+      await translationQueue.syncJobs();
       toast(`«${book.title}» se quitó de tu biblioteca.`);
       navigate(ROUTES.library, { replace: true });
     } catch {
@@ -251,6 +275,15 @@ export function BookDetailScreen() {
   ];
   if (book.metadata?.pageCount) detailRows.push({ label: 'Páginas', value: String(book.metadata.pageCount) });
   if (book.fileSize != null) detailRows.push({ label: 'Tamaño', value: formatBytes(book.fileSize) });
+  if (book.originalBookId) {
+    detailRows.push({ label: 'Traducción de', value: translatedFrom ? `«${translatedFrom.title}»` : 'Libro original no disponible' });
+  }
+  if (translatedEditions.length > 0) {
+    detailRows.push({
+      label: 'Ediciones traducidas',
+      value: `${translatedEditions.length} ${translatedEditions.length === 1 ? 'libro' : 'libros'}`,
+    });
+  }
   if (bookTranslations.length > 0) {
     detailRows.push({
       label: 'Traducciones guardadas',
@@ -289,6 +322,8 @@ export function BookDetailScreen() {
           <div className="detail__eyebrow">
             <Badge tone="outline">{BOOK_FORMAT_LABELS[book.format]}</Badge>
             {book.isDemo && <Badge tone="brass">Demostración</Badge>}
+            {book.originalBookId && <Badge tone="accent">Traducción</Badge>}
+            {runningJob && <Badge tone="brass">Traduciendo…</Badge>}
           </div>
 
           <div className="detail__heading">
@@ -296,6 +331,18 @@ export function BookDetailScreen() {
               <h1 className="detail__title">{book.title}</h1>
               {book.subtitle && <p className="detail__subtitle">{book.subtitle}</p>}
               <p className="detail__author">{authorLine}</p>
+              {book.originalBookId && (
+                <p className="detail__origin">
+                  Traducción de{' '}
+                  {translatedFrom ? (
+                    <Link className="text-link" to={ROUTES.book(translatedFrom.id)}>
+                      «{translatedFrom.title}»
+                    </Link>
+                  ) : (
+                    'un libro que ya no está en tu biblioteca'
+                  )}
+                </p>
+              )}
             </div>
             <IconButton label="Quitar de la biblioteca" variant="ghost" onClick={() => setRemoveOpen(true)}>
               <Trash2 size={19} strokeWidth={1.8} />
@@ -320,18 +367,18 @@ export function BookDetailScreen() {
               size="lg"
               icon={<Languages size={17} />}
               onClick={() => {
-                if (canOpenReader) {
-                  navigate(ROUTES.reader(book.id));
+                if (canTranslate) {
+                  setTranslateOpen(true);
                   return;
                 }
                 setPending({
                   feature: 'translate',
-                  title: 'Traducir',
-                  summary: `La traducción breve se hace desde el lector: abre un EPUB o PDF importado y selecciona texto para traducirlo. «${book.title}» no tiene un archivo legible en este dispositivo. La traducción de libros completos con cola y exportación EPUB llegará en la Fase 12.`,
+                  title: 'Traducir libro…',
+                  summary: `La traducción completa necesita el archivo EPUB o PDF del libro guardado en este dispositivo. «${book.title}» no lo tiene (o es una ficha de demostración). Importa el archivo desde «Añadir libros» y vuelve a abrirlo. La traducción breve de selección o párrafo sigue disponible en el lector.`,
                 });
               }}
             >
-              Traducir
+              Traducir libro…
             </Button>
           </div>
 
@@ -448,6 +495,32 @@ export function BookDetailScreen() {
                   </p>
                 )}
               </section>
+
+              {(canTranslate || bookJobs.length > 0) && (
+                <section className="detail-section detail-jobs" aria-labelledby="jobs-title">
+                  <h2 id="jobs-title" className="detail-section__title">
+                    Traducción del libro completo
+                    <span className="detail-translations__count">{bookJobs.length}</span>
+                  </h2>
+                  <TranslationJobsPanel
+                    bookId={book.id}
+                    emptyText="Sin trabajos todavía. Pulsa «Traducir libro…» para ver la estimación, confirmar el envío y preparar el EPUB traducido en tu idioma."
+                  />
+                  {translatedEditions.length > 0 && (
+                    <p className="detail__muted detail-jobs__editions">
+                      Guardadas como libros nuevos:{' '}
+                      {translatedEditions.map((edition, index) => (
+                        <span key={edition.id}>
+                          {index > 0 ? ', ' : ''}
+                          <Link className="text-link" to={ROUTES.book(edition.id)}>
+                            {edition.title}
+                          </Link>
+                        </span>
+                      ))}
+                    </p>
+                  )}
+                </section>
+              )}
 
               <section className="detail-section detail-translations" aria-labelledby="translations-title">
                 <div className="detail-translations__head">
@@ -597,6 +670,7 @@ export function BookDetailScreen() {
         bullets={pending?.bullets}
         onClose={() => setPending(null)}
       />
+      <TranslateBookDialog open={translateOpen} book={book} onClose={() => setTranslateOpen(false)} />
       <CollectionPickerDialog open={pickerOpen} bookId={book.id} onClose={() => setPickerOpen(false)} />
       <ConfirmDialog
         open={removeOpen}
@@ -605,7 +679,8 @@ export function BookDetailScreen() {
           <>
             <p>
               <strong>«{book.title}»</strong> dejará de aparecer en tu biblioteca junto con su progreso, sus anotaciones, sus
-              traducciones guardadas y el archivo {BOOK_FORMAT_LABELS[book.format]} guardado en este dispositivo.
+              traducciones guardadas, sus trabajos de traducción completa y el archivo {BOOK_FORMAT_LABELS[book.format]} guardado en
+              este dispositivo.
             </p>
             <p>El archivo original, si lo tienes, no se modifica.</p>
           </>
