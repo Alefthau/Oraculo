@@ -13,6 +13,7 @@ const STATUS_TONE = {
   syncing: 'warning',
   error: 'danger',
   disconnected: 'neutral',
+  unchecked: 'neutral',
 } as const;
 
 /** Resumen de las fuentes; la gestión completa vive en la pantalla Fuentes. */
@@ -44,8 +45,8 @@ export function FuentesSection() {
       </div>
 
       <p className="settings-hint">
-        Google Drive (Fase 7), Box (Fase 8) y los catálogos OPDS y Calibre (Fase 9) se añadirán como fuentes opcionales. Ninguno está
-        conectado todavía.
+        Los catálogos OPDS y los servidores Calibre ya se pueden añadir en Fuentes. Google Drive (Fase 7) y Box (Fase 8) siguen
+        pendientes de conectar con tu cuenta mediante OAuth.
       </p>
 
       <div className="settings-actions">

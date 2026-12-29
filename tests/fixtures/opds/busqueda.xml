@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/terms/" xmlns:opds="http://opds-spec.org/2010/catalog">
+  <id>urn:faros:busqueda</id>
+  <title>Resultados de búsqueda</title>
+  <updated>2026-12-01T10:00:00Z</updated>
+  <link rel="self" href="https://opds.example.test/opds/buscar" type="application/atom+xml"/>
+  <link rel="search" href="https://opds.example.test/opds/osd.xml" type="application/opensearchdescription+xml"/>
+  <entry>
+    <id>urn:faros:libro:cuaderno-de-faros</id>
+    <title>Cuaderno de faros</title>
+    <author>
+      <name>Ana Ruiz</name>
+    </author>
+    <dc:language>es</dc:language>
+    <summary>Cinco relatos breves sobre fareros, tormentas y barcos que vuelven tarde.</summary>
+    <link rel="http://opds-spec.org/acquisition/open-access" href="libros/cuaderno-de-faros.epub" type="application/epub+zip" length="16568"/>
+    <link rel="http://opds-spec.org/image" href="portadas/cuaderno-de-faros.png" type="image/png"/>
+  </entry>
+  <entry>
+    <id>urn:faros:libro:manual-de-taller</id>
+    <title>Manual de taller</title>
+    <author>
+      <name>Luis Prieto</name>
+    </author>
+    <dc:language>es</dc:language>
+    <summary>Guía práctica para reparar cuadernos, motores y faros de puerto.</summary>
+    <link rel="http://opds-spec.org/acquisition/open-access" href="libros/manual-de-taller.pdf" type="application/pdf" length="7957"/>
+    <link rel="http://opds-spec.org/image" href="portadas/manual-de-taller.png" type="image/png"/>
+  </entry>
+</feed>

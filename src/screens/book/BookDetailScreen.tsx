@@ -30,9 +30,9 @@ import { getAuthorLine, getBookProgressPercent, getTagNames } from '@/library/se
 import {
   ANNOTATION_COLORS,
   ANNOTATION_TYPE_LABELS,
-  BOOK_FORMAT_LABELS,
   READING_STATUSES,
   READING_STATUS_LABELS,
+  formatLabel,
   isComicFormat,
   isReadableFormat,
   type Annotation,
@@ -196,7 +196,7 @@ export function BookDetailScreen() {
       return;
     }
     if (isReadableFormat(book.format)) {
-      const label = BOOK_FORMAT_LABELS[book.format];
+      const label = formatLabel(book.format);
       setPending({
         feature: 'reader',
         summary: `No encontramos el archivo ${label} de «${book.title}» en este dispositivo. Vuelve a importarlo desde «Añadir libros».`,
@@ -205,11 +205,8 @@ export function BookDetailScreen() {
     }
     setPending({
       feature: 'reader',
-      title: `Leer ${BOOK_FORMAT_LABELS[book.format]}`,
-      summary:
-        book.format === 'mobi' || book.format === 'azw3'
-          ? `El lector integrado abre EPUB, PDF, TXT, Markdown, FB2, cómics CBZ/CBR, DOCX y RTF. ${BOOK_FORMAT_LABELS[book.format]} todavía no tiene un conversor abierto fiable; conviértelo a EPUB con Calibre u otra herramienta y vuelve a importarlo.`
-          : `El lector integrado no abre archivos ${BOOK_FORMAT_LABELS[book.format]}. Formatos admitidos: EPUB, PDF, TXT, Markdown, FB2, cómics CBZ/CBR, DOCX y RTF.`,
+      title: `Leer ${formatLabel(book.format)}`,
+      summary: `El lector integrado no abre archivos ${formatLabel(book.format)}. Formatos admitidos: EPUB, PDF, TXT, Markdown, FB2, cómics CBZ/CBR, DOCX y RTF.`,
     });
   };
   const readLabel = percent >= 100 ? 'Volver a leer' : percent > 0 ? 'Seguir leyendo' : 'Leer';
@@ -272,15 +269,15 @@ export function BookDetailScreen() {
     { label: 'Editorial', value: book.publisher ?? '—' },
     { label: 'Idioma', value: formatLanguage(book.language) },
     { label: 'ISBN', value: book.isbn ?? '—' },
-    { label: 'Formato', value: BOOK_FORMAT_LABELS[book.format] },
+    { label: 'Formato', value: formatLabel(book.format) },
     { label: 'Publicación', value: formatPublicationDate(book.publicationDate) },
     { label: 'Añadido', value: formatDate(book.addedAt) },
-    { label: 'Origen', value: source?.displayName ?? 'Biblioteca local' },
+    { label: 'Origen', value: source?.displayName ?? book.metadata?.sourceName ?? 'Biblioteca local' },
   ];
   if (convertedFrom) {
     detailRows.push({
       label: 'Convertido desde',
-      value: `${BOOK_FORMAT_LABELS[convertedFrom]} → EPUB interno (el archivo original se conserva intacto)`,
+      value: `${formatLabel(convertedFrom)} → EPUB interno (el archivo original se conserva intacto)`,
     });
   }
   if (book.metadata?.seriesName) {
@@ -341,8 +338,8 @@ export function BookDetailScreen() {
 
         <div className="detail__info">
           <div className="detail__eyebrow">
-            <Badge tone="outline">{BOOK_FORMAT_LABELS[book.format]}</Badge>
-            {convertedFrom && <Badge tone="accent">Convertido desde {BOOK_FORMAT_LABELS[convertedFrom]}</Badge>}
+            <Badge tone="outline">{formatLabel(book.format)}</Badge>
+            {convertedFrom && <Badge tone="accent">Convertido desde {formatLabel(convertedFrom)}</Badge>}
             {book.isDemo && <Badge tone="brass">Demostración</Badge>}
             {book.originalBookId && <Badge tone="accent">Traducción</Badge>}
             {runningJob && <Badge tone="brass">Traduciendo…</Badge>}
@@ -399,7 +396,7 @@ export function BookDetailScreen() {
                   summary: isComicFormat(book.format)
                     ? `La traducción no se aplica a los cómics: «${book.title}» es una colección de páginas de imagen sin texto seleccionable.`
                     : convertedFrom
-                      ? `La traducción del libro completo está disponible para EPUB y PDF. «${book.title}» se convirtió desde ${BOOK_FORMAT_LABELS[convertedFrom]} a EPUB para leerlo, así que aún no puede traducirse entero; dentro del lector sí puedes traducir una selección o un párrafo.`
+                      ? `La traducción del libro completo está disponible para EPUB y PDF. «${book.title}» se convirtió desde ${formatLabel(convertedFrom)} a EPUB para leerlo, así que aún no puede traducirse entero; dentro del lector sí puedes traducir una selección o un párrafo.`
                       : `La traducción completa necesita el archivo EPUB o PDF del libro guardado en este dispositivo. «${book.title}» no lo tiene (o es una ficha de demostración). Importa el archivo desde «Añadir libros» y vuelve a abrirlo. La traducción breve de selección o párrafo sigue disponible en el lector.`,
                 });
               }}
@@ -705,7 +702,7 @@ export function BookDetailScreen() {
           <>
             <p>
               <strong>«{book.title}»</strong> dejará de aparecer en tu biblioteca junto con su progreso, sus anotaciones, sus
-              traducciones guardadas, sus trabajos de traducción completa y el archivo {BOOK_FORMAT_LABELS[book.format]} guardado en
+              traducciones guardadas, sus trabajos de traducción completa y el archivo {formatLabel(book.format)} guardado en
               este dispositivo.
             </p>
             <p>El archivo original, si lo tienes, no se modifica.</p>

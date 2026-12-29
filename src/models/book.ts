@@ -11,8 +11,6 @@ export const BOOK_FORMATS = [
   'cbr',
   'docx',
   'rtf',
-  'mobi',
-  'azw3',
   'html',
   'unknown',
 ] as const;
@@ -29,11 +27,17 @@ export const BOOK_FORMAT_LABELS: Record<BookFormat, string> = {
   cbr: 'Cómic (CBR)',
   docx: 'DOCX',
   rtf: 'RTF',
-  mobi: 'MOBI',
-  azw3: 'AZW3',
   html: 'HTML',
   unknown: 'Desconocido',
 };
+/**
+ * Etiqueta legible para cualquier formato. Tolera valores antiguos o
+ * desconocidos (por ejemplo fichas guardadas antes de retirar un formato):
+ * nunca lanza y devuelve una etiqueta genérica.
+ */
+export function formatLabel(format: string): string {
+  return (BOOK_FORMAT_LABELS as Record<string, string>)[format] ?? 'Formato no admitido';
+}
 
 export const READING_STATUSES = ['unread', 'reading', 'paused', 'finished', 'abandoned'] as const;
 export type ReadingStatus = (typeof READING_STATUSES)[number];
@@ -97,6 +101,10 @@ export interface BookMetadata {
   seriesName?: string;
   /** Número o volumen dentro de la serie del cómic. */
   seriesNumber?: number;
+  /** URL desde la que se descargó el archivo (catálogos OPDS). */
+  sourceUrl?: string;
+  /** Nombre del catálogo o fuente de origen (catálogos OPDS). */
+  sourceName?: string;
 }
 
 /** Cómics por páginas: se abren con el visor de cómics, no con el lector de texto. */

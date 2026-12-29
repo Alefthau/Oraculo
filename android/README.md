@@ -63,7 +63,7 @@ VITE_BASE=/ npm run build        # la web del APK se compila con base '/', no '/
 ./android/build.sh               # copia dist/ a android/assets/www y genera android/build/Pliego.apk
 ```
 
-`build.sh` acepta `--no-sync` para no volver a copiar `dist/` y variables `PLATFORM` y `BT_VER` para forzar plataforma o build-tools. Al terminar verifica la firma (`apksigner verify`), muestra el `badging` (`aapt2 dump badging`), comprueba que `assets/www/index.html` está dentro del APK e imprime tamaño y SHA-256.
+`build.sh` acepta `--no-sync` para no volver a copiar `dist/` y variables `PLATFORM` y `BT_VER` para forzar plataforma o build-tools. La versión (`versionName` y `versionCode`, 0.8.0 → `800`) sale de `package.json`: `build.sh` quita `android:versionCode` y `android:versionName` de una copia del manifest antes de `aapt2 link`, porque si el manifest los trae `aapt2` no aplica `--version-code`/`--version-name` y el APK saldría con 0.5.0 (500). Al terminar verifica la firma (`apksigner verify`), muestra el `badging` (`aapt2 dump badging`), comprueba que `assets/www/index.html` está dentro del APK e imprime tamaño y SHA-256.
 
 ## Firma
 

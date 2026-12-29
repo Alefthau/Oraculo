@@ -46,9 +46,8 @@ function summarize(results: ImportResult[]): string {
 /**
  * «Añadir libros»: importador local real. Lee cada archivo, extrae portada y
  * metadatos, lo guarda en IndexedDB y lo añade a la biblioteca. Los formatos
- * disponibles se importan de verdad (EPUB, PDF, TXT, Markdown, FB2, cómics
- * CBZ/CBR, DOCX y RTF); MOBI y AZW3 se listan como «Próximamente» con el
- * motivo real.
+ * admitidos se importan de verdad (EPUB, PDF, TXT, Markdown, FB2, cómics
+ * CBZ/CBR, DOCX y RTF); cualquier otro archivo se rechaza con un aviso breve.
  */
 export function AddBooksDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const navigate = useNavigate();
@@ -137,14 +136,10 @@ export function AddBooksDialog({ open, onClose }: { open: boolean; onClose: () =
   const groups = IMPORT_FORMATS_BY_PHASE.map((group) => ({
     phase: group.phase,
     available: group.formats.filter(isActive),
-    upcoming: group.formats.filter((format) => !isActive(format)),
   }));
   const available = groups
     .filter((group) => group.available.length > 0)
     .map((group) => ({ phase: group.phase, formats: group.available, ready: true }));
-  const upcoming = groups
-    .filter((group) => group.upcoming.length > 0)
-    .map((group) => ({ phase: group.phase, formats: group.upcoming, ready: false }));
 
   return (
     <Dialog
@@ -240,7 +235,7 @@ export function AddBooksDialog({ open, onClose }: { open: boolean; onClose: () =
       )}
 
       <div className="format-groups">
-        {[...available, ...upcoming].map((group) => (
+        {available.map((group) => (
           <div key={group.phase} className="format-group">
             <div className="format-group__head">
               <span className="format-group__title">{group.ready ? 'Disponible ahora' : 'Próximamente'}</span>

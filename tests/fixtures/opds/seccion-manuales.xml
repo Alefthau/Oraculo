@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/terms/" xmlns:opds="http://opds-spec.org/2010/catalog">
+  <id>urn:faros:manuales</id>
+  <title>Manuales</title>
+  <updated>2026-12-01T10:00:00Z</updated>
+  <link rel="self" href="https://opds.example.test/opds/seccion-manuales.xml" type="application/atom+xml"/>
+  <link rel="up" href="https://opds.example.test/opds/catalogo.xml" type="application/atom+xml"/>
+  <entry>
+    <id>urn:faros:libro:manual-de-taller</id>
+    <title>Manual de taller</title>
+    <author>
+      <name>Luis Prieto</name>
+    </author>
+    <updated>2026-11-18T09:00:00Z</updated>
+    <dc:language>es</dc:language>
+    <summary>Guía práctica para reparar cuadernos, motores y faros de puerto.</summary>
+    <link rel="http://opds-spec.org/acquisition/open-access" href="libros/manual-de-taller.pdf" type="application/pdf" length="7957" title="PDF"/>
+    <link rel="http://opds-spec.org/image" href="portadas/manual-de-taller.png" type="image/png"/>
+  </entry>
+</feed>

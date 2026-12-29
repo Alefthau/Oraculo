@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/terms/" xmlns:opds="http://opds-spec.org/2010/catalog">
+  <id>urn:faros:novela</id>
+  <title>Novela</title>
+  <updated>2026-12-01T10:00:00Z</updated>
+  <link rel="self" href="https://opds.example.test/opds/seccion-novela.xml" type="application/atom+xml"/>
+  <link rel="up" href="https://opds.example.test/opds/catalogo.xml" type="application/atom+xml"/>
+  <link rel="next" href="https://opds.example.test/opds/seccion-novela-2.xml" type="application/atom+xml"/>
+  <entry>
+    <id>urn:faros:libro:cuaderno-de-faros</id>
+    <title>Cuaderno de faros</title>
+    <author>
+      <name>Ana Ruiz</name>
+    </author>
+    <updated>2026-11-20T09:00:00Z</updated>
+    <dc:language>es</dc:language>
+    <dc:publisher>Ediciones del Cabo</dc:publisher>
+    <summary>Cinco relatos breves sobre fareros, tormentas y barcos que vuelven tarde.</summary>
+    <link rel="http://opds-spec.org/acquisition/open-access" href="libros/cuaderno-de-faros.epub" type="application/epub+zip" length="16568" title="EPUB"/>
+    <link rel="http://opds-spec.org/image" href="portadas/cuaderno-de-faros.png" type="image/png"/>
+    <link rel="http://opds-spec.org/image/thumbnail" href="portadas/cuaderno-de-faros.png" type="image/png"/>
+  </entry>
+  <entry>
+    <id>urn:faros:libro:manual-de-taller</id>
+    <title>Manual de taller</title>
+    <author>
+      <name>Luis Prieto</name>
+    </author>
+    <updated>2026-11-18T09:00:00Z</updated>
+    <dc:language>es</dc:language>
+    <summary>Guía práctica para reparar cuadernos, motores y faros de puerto.</summary>
+    <link rel="http://opds-spec.org/acquisition/open-access" href="libros/manual-de-taller.pdf" type="application/pdf" length="7957" title="PDF"/>
+    <link rel="http://opds-spec.org/image" href="portadas/manual-de-taller.png" type="image/png"/>
+  </entry>
+  <entry>
+    <id>urn:faros:libro:cuentos-ilustrados</id>
+    <title>Cuentos ilustrados</title>
+    <author>
+      <name>Marta Sal</name>
+    </author>
+    <updated>2026-11-10T09:00:00Z</updated>
+    <dc:language>es</dc:language>
+    <summary>Edición ilustrada en un formato que Pliego no descarga.</summary>
+    <link rel="http://opds-spec.org/acquisition/open-access" href="libros/cuentos-ilustrados.cbz" type="application/vnd.comicbook+zip" length="143738"/>
+  </entry>
+</feed>

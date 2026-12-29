@@ -5,6 +5,7 @@ import { BookDetailScreen } from '@/screens/book/BookDetailScreen';
 import { CollectionsScreen } from '@/screens/collections/CollectionsScreen';
 import { CollectionDetailScreen } from '@/screens/collections/CollectionDetailScreen';
 import { SourcesScreen } from '@/screens/sources/SourcesScreen';
+import { OpdsBrowserScreen } from '@/screens/sources/OpdsBrowserScreen';
 import { TranslationsScreen } from '@/screens/translations/TranslationsScreen';
 import { SettingsScreen } from '@/screens/settings/SettingsScreen';
 import { NotFoundScreen } from '@/screens/not-found/NotFoundScreen';
@@ -25,6 +26,7 @@ export function AppRoutes() {
         <Route path={ROUTES.collections} element={<CollectionsScreen />} />
         <Route path={ROUTE_PATTERNS.collection} element={<CollectionDetailScreen />} />
         <Route path={ROUTES.sources} element={<SourcesScreen />} />
+        <Route path={ROUTE_PATTERNS.sourceBrowser} element={<OpdsBrowserScreen />} />
         <Route path={ROUTES.translations} element={<TranslationsScreen />} />
         <Route path={ROUTES.settings} element={<SettingsScreen />} />
         <Route path={ROUTE_PATTERNS.settingsSection} element={<SettingsScreen />} />

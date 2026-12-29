@@ -2,9 +2,9 @@ import type { BookFormat } from '@/models';
 
 /**
  * Formatos de importación de la hoja de ruta. «Añadir libros» lee esta lista:
- * `available` distingue los formatos que ya se importan y se leen de verdad de
- * los que siguen pendientes (hoy solo MOBI y AZW3, sin conversor abierto
- * fiable). Los textos de `note` se muestran tal cual en el diálogo.
+ * todos los que aparecen se importan y se leen de verdad; `available` se
+ * mantiene para distinguir futuros formatos pendientes. Los textos de `note`
+ * se muestran tal cual en el diálogo.
  */
 export interface ImportFormatInfo {
   format: BookFormat;
@@ -75,22 +75,6 @@ export const IMPORT_FORMATS: ImportFormatInfo[] = [
     phase: 5,
     available: true,
     note: 'Disponible: conversión básica a EPUB (sin tablas ni imágenes)',
-  },
-  {
-    format: 'mobi',
-    label: 'MOBI',
-    extensions: ['.mobi'],
-    phase: 5,
-    available: false,
-    note: 'Próximamente: sin conversor abierto fiable; conviértelo a EPUB para leerlo',
-  },
-  {
-    format: 'azw3',
-    label: 'AZW3',
-    extensions: ['.azw3'],
-    phase: 5,
-    available: false,
-    note: 'Próximamente: sin conversor abierto fiable; conviértelo a EPUB para leerlo',
   },
 ];
 

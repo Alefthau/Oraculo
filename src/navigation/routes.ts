@@ -6,6 +6,7 @@ export const ROUTES = {
   collections: '/collections',
   collection: (id: string) => `/collections/${encodeURIComponent(id)}`,
   sources: '/sources',
+  sourceBrowser: (id: string) => `/sources/${encodeURIComponent(id)}`,
   translations: '/translations',
   settings: '/settings',
   settingsSection: (section: string) => `/settings/${section}`,
@@ -17,6 +18,7 @@ export const ROUTE_PATTERNS = {
   book: '/book/:bookId',
   collection: '/collections/:collectionId',
   settingsSection: '/settings/:section',
+  sourceBrowser: '/sources/:sourceId',
   reader: '/read/:bookId',
 } as const;
 

@@ -1,0 +1,76 @@
+{
+  "metadata": {
+    "title": "Catálogo JSON de ejemplo",
+    "subtitle": "OPDS 2.0 de prueba para Pliego",
+    "identifier": "urn:faros:json:catalogo",
+    "modified": "2026-12-01T10:00:00Z"
+  },
+  "links": [
+    { "rel": "self", "href": "https://opds.example.test/json/catalogo.json", "type": "application/opds+json" },
+    { "rel": "search", "href": "https://opds.example.test/json/buscar{?query}", "type": "application/opds+json", "templated": true }
+  ],
+  "navigation": [
+    {
+      "title": "Ensayo",
+      "href": "https://opds.example.test/json/seccion-ensayo.json",
+      "type": "application/opds+json",
+      "rel": "subsection"
+    }
+  ],
+  "publications": [
+    {
+      "metadata": {
+        "identifier": "urn:faros:json:cuaderno",
+        "title": "Cuaderno de faros (JSON)",
+        "author": { "name": "Ana Ruiz" },
+        "language": "es",
+        "description": "Publicación OPDS 2.0 con EPUB y PDF.",
+        "modified": "2026-12-01T10:00:00Z"
+      },
+      "links": [
+        {
+          "rel": "http://opds-spec.org/acquisition/open-access",
+          "href": "https://opds.example.test/opds/libros/cuaderno-de-faros.epub",
+          "type": "application/epub+zip",
+          "length": 16568
+        },
+        {
+          "rel": "http://opds-spec.org/acquisition/open-access",
+          "href": "https://opds.example.test/opds/libros/manual-de-taller.pdf",
+          "type": "application/pdf"
+        }
+      ],
+      "images": [
+        { "href": "https://opds.example.test/opds/portadas/cuaderno-de-faros.png", "type": "image/png" }
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "metadata": { "title": "Más libros" },
+      "navigation": [
+        {
+          "title": "Manuales",
+          "href": "https://opds.example.test/opds/seccion-manuales.xml",
+          "type": "application/atom+xml;profile=opds-catalog"
+        }
+      ],
+      "publications": [
+        {
+          "metadata": {
+            "identifier": "urn:faros:json:cartas",
+            "title": "Cartas del faro (JSON)",
+            "author": "Varios autores"
+          },
+          "links": [
+            {
+              "rel": "acquisition",
+              "href": "https://opds.example.test/opds/libros/cuaderno-de-faros.epub",
+              "type": "application/epub+zip"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

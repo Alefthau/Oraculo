@@ -336,6 +336,12 @@ export interface ImportOptions {
   /** Biblioteca ya cargada, para no releerla en cada archivo. */
   existingBooks?: Book[];
   existingAuthors?: Author[];
+  /** Fuente de origen (por defecto, la biblioteca local). */
+  sourceId?: string;
+  /** URL desde la que se descargó el archivo (catálogos OPDS). */
+  originUrl?: string;
+  /** Nombre del catálogo o fuente de origen. */
+  originLabel?: string;
 }
 
 function failure(fileName: string, error: unknown): ImportResult {
@@ -432,11 +438,19 @@ export async function importEpubFile(file: File, options: ImportOptions = {}): P
       fileRef: fileId,
       fileSize: file.size,
       checksum,
-      sourceId: LOCAL_SOURCE_ID,
+      sourceId: options.sourceId ?? LOCAL_SOURCE_ID,
       addedAt: now,
       updatedAt: now,
       readingStatus: 'unread',
       favorite: false,
+      ...(options.originUrl || options.originLabel
+        ? {
+            metadata: {
+              ...(options.originUrl ? { sourceUrl: options.originUrl } : {}),
+              ...(options.originLabel ? { sourceName: options.originLabel } : {}),
+            },
+          }
+        : {}),
     };
 
     try {

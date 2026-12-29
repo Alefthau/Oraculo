@@ -1,0 +1,31 @@
+{
+  "metadata": {
+    "title": "Resultados de búsqueda (JSON)",
+    "identifier": "urn:faros:json:busqueda"
+  },
+  "links": [
+    { "rel": "self", "href": "https://opds.example.test/json/buscar", "type": "application/opds+json" }
+  ],
+  "publications": [
+    {
+      "metadata": {
+        "identifier": "urn:faros:json:cuaderno",
+        "title": "Cuaderno de faros (JSON)",
+        "author": { "name": "Ana Ruiz" },
+        "language": "es",
+        "description": "Resultado de la búsqueda en el catálogo JSON."
+      },
+      "links": [
+        {
+          "rel": "http://opds-spec.org/acquisition/open-access",
+          "href": "https://opds.example.test/opds/libros/cuaderno-de-faros.epub",
+          "type": "application/epub+zip",
+          "length": 16568
+        }
+      ],
+      "images": [
+        { "href": "https://opds.example.test/opds/portadas/cuaderno-de-faros.png", "type": "image/png" }
+      ]
+    }
+  ]
+}

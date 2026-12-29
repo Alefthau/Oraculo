@@ -112,9 +112,15 @@ echo "· aapt2 compile"
 "$BUILD_TOOLS/aapt2" compile --dir "$ROOT/res" -o "$BUILD/res.zip"
 
 echo "· aapt2 link (recursos + assets/www)"
+# aapt2 link solo inyecta --version-code/--version-name si el manifest no los
+# trae; se quitan en una copia para que mande la versión de package.json.
+MANIFEST="$BUILD/AndroidManifest.xml"
+sed -E -e 's/[[:space:]]android:versionCode="[^"]*"//' \
+       -e 's/[[:space:]]android:versionName="[^"]*"//' \
+  "$ROOT/AndroidManifest.xml" > "$MANIFEST"
 "$BUILD_TOOLS/aapt2" link -o "$BUILD/base.apk" \
   -I "$ANDROID_JAR" \
-  --manifest "$ROOT/AndroidManifest.xml" \
+  --manifest "$MANIFEST" \
   -R "$BUILD/res.zip" \
   --java "$BUILD/gen" \
   -A "$ROOT/assets" \

@@ -6,7 +6,12 @@
       Política de seguridad de contenidos (CSP) de Pliego.
       - Solo se ejecutan scripts y se cargan estilos, fuentes e imágenes de la propia app
         (más data:/blob: para portadas, EPUB y PDF).
-      - La única conexión externa permitida es a OpenRouter, cuando se pide desde Ajustes;
+      - Las conexiones externas permitidas son OpenRouter (cuando se pide desde Ajustes) y
+        cualquier catálogo OPDS/Calibre que el usuario añada en Fuentes: `connect-src` admite
+        https: y http:, porque la URL la escribe el usuario y puede estar en cualquier dominio.
+        El resto de directivas siguen cerradas (script-src 'self' sin inline ni eval,
+        object-src 'none', form-action 'none') y las portadas remotas se piden con fetch y se
+        muestran como blob:, así que img-src no se abre a dominios externos.
         blob: y data: cubren los recursos internos de los EPUB importados.
       - `wasm-unsafe-eval` es necesario para los decodificadores WebAssembly de PDF.js;
         `unsafe-inline` en estilos, para los estilos en línea de React y del lector.
@@ -14,7 +19,7 @@
     -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' blob:; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self' blob: data: https://openrouter.ai; media-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'none'; manifest-src 'self'"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' blob:; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self' blob: data: https: http:; media-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'none'; manifest-src 'self'"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#F4EFE6" />

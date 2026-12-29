@@ -561,7 +561,10 @@ def test_desktop(browser: Browser) -> None:
     page.reload(wait_until="networkidle")
     page.wait_for_selector(".library-empty", timeout=10000)
     csp = page.locator('meta[http-equiv="Content-Security-Policy"]').get_attribute("content") or ""
-    check("https://openrouter.ai" in csp and "connect-src 'self'" in csp, "La CSP de producción solo permite conexiones externas a openrouter.ai")
+    check(
+        "connect-src 'self' blob: data: https: http:" in csp and "script-src 'self'" in csp,
+        "La CSP de producción permite catálogos OPDS por https/http y solo scripts propios",
+    )
 
     # 1. Configurar clave, modelo e idioma de destino (inglés).
     configure_openrouter(page, "en")

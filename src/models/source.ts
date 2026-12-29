@@ -12,7 +12,7 @@ export const SOURCE_PROVIDER_LABELS: Record<SourceProvider, string> = {
   calibre: 'Calibre / servidor compatible',
 };
 
-export const SOURCE_STATUSES = ['connected', 'disconnected', 'syncing', 'error'] as const;
+export const SOURCE_STATUSES = ['connected', 'disconnected', 'syncing', 'error', 'unchecked'] as const;
 export type SourceStatus = (typeof SOURCE_STATUSES)[number];
 
 export const SOURCE_STATUS_LABELS: Record<SourceStatus, string> = {
@@ -20,6 +20,7 @@ export const SOURCE_STATUS_LABELS: Record<SourceStatus, string> = {
   disconnected: 'No conectada',
   syncing: 'Sincronizando',
   error: 'Con error',
+  unchecked: 'Sin comprobar',
 };
 
 /**
@@ -40,6 +41,16 @@ export interface LibrarySource {
   authRef?: string;
   syncEnabled: boolean;
   lastSyncAt?: ISODateString;
+  /** Última comprobación real de la conexión (catálogos OPDS y Calibre). */
+  lastCheckedAt?: ISODateString;
+  /** Título que anuncia el propio catálogo OPDS. */
+  catalogTitle?: string;
+  /** Versión del protocolo detectada al comprobar el catálogo. */
+  catalogVersion?: '1.2' | '2.0';
+  /** True si la fuente tiene contraseña guardada (cifrada o solo en memoria). */
+  hasPassword?: boolean;
+  /** Dónde vive la contraseña: cifrada en la bóveda o solo en memoria hasta cerrar la app. */
+  passwordStorage?: 'vault' | 'memory';
   errorMessage?: string;
   createdAt: ISODateString;
   updatedAt: ISODateString;

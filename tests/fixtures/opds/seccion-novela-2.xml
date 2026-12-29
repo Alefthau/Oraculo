@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/terms/" xmlns:opds="http://opds-spec.org/2010/catalog">
+  <id>urn:faros:novela</id>
+  <title>Novela</title>
+  <updated>2026-12-01T10:00:00Z</updated>
+  <link rel="self" href="https://opds.example.test/opds/seccion-novela-2.xml" type="application/atom+xml"/>
+  <link rel="up" href="https://opds.example.test/opds/catalogo.xml" type="application/atom+xml"/>
+  <entry>
+    <id>urn:faros:libro:el-faro-de-hierro</id>
+    <title>El faro de hierro</title>
+    <author>
+      <name>Clara Méndez</name>
+    </author>
+    <updated>2026-11-05T09:00:00Z</updated>
+    <dc:language>es</dc:language>
+    <summary>Una novela de misterio en un faro automático del norte.</summary>
+    <link rel="http://opds-spec.org/acquisition/open-access" href="libros/el-faro-de-hierro.epub" type="application/epub+zip" length="16568"/>
+  </entry>
+</feed>

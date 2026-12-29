@@ -174,6 +174,12 @@ export interface PdfImportOptions {
   /** Biblioteca ya cargada, para no releerla en cada archivo. */
   existingBooks?: Book[];
   existingAuthors?: Author[];
+  /** Fuente de origen (por defecto, la biblioteca local). */
+  sourceId?: string;
+  /** URL desde la que se descargó el archivo (catálogos OPDS). */
+  originUrl?: string;
+  /** Nombre del catálogo o fuente de origen. */
+  originLabel?: string;
 }
 
 function failure(fileName: string, error: unknown): ImportResult {
@@ -267,12 +273,16 @@ export async function importPdfFile(file: File, options: PdfImportOptions = {}):
       fileRef: fileId,
       fileSize: file.size,
       checksum,
-      sourceId: LOCAL_SOURCE_ID,
+      sourceId: options.sourceId ?? LOCAL_SOURCE_ID,
       addedAt: now,
       updatedAt: now,
       readingStatus: 'unread',
       favorite: false,
-      metadata: { pageCount: inspection.pageCount },
+      metadata: {
+        pageCount: inspection.pageCount,
+        ...(options.originUrl ? { sourceUrl: options.originUrl } : {}),
+        ...(options.originLabel ? { sourceName: options.originLabel } : {}),
+      },
     };
 
     try {

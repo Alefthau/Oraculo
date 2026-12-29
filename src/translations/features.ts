@@ -34,12 +34,11 @@ export const FEATURES: Record<FeatureId, FeatureCopy> = {
     title: 'Importar libros',
     phase: 5,
     summary:
-      '«Añadir libros» importa de verdad EPUB, PDF, TXT, Markdown, FB2, cómics CBZ/CBR, DOCX y RTF: lee el archivo, extrae la portada y los metadatos y lo guarda en tu biblioteca. Los formatos reflowables se convierten a un EPUB 3 interno conservando el original intacto; MOBI y AZW3 siguen pendientes porque no hay un conversor abierto fiable.',
+      '«Añadir libros» importa de verdad EPUB, PDF, TXT, Markdown, FB2, cómics CBZ/CBR, DOCX y RTF: lee el archivo, extrae la portada y los metadatos y lo guarda en tu biblioteca. Los formatos reflowables se convierten a un EPUB 3 interno conservando el original intacto. Cualquier otro archivo se rechaza con un aviso claro.',
     bullets: [
       'EPUB y PDF nativos, sin conversión',
       'TXT, Markdown, FB2, DOCX y RTF convertidos a EPUB 3 interno, con el archivo original guardado aparte',
       'Cómics CBZ y CBR con ComicInfo.xml, orden natural de páginas y portada de la primera página',
-      'MOBI y AZW3: «Próximamente», sin conversor abierto fiable (conviértelos a EPUB)',
       'Detección de duplicados y de archivos dañados, con errores por archivo',
     ],
   },
@@ -133,7 +132,7 @@ export const FEATURES: Record<FeatureId, FeatureCopy> = {
     title: 'Catálogos OPDS',
     phase: 9,
     summary:
-      'La navegación por catálogos OPDS 1.2 y 2.0 llegará en la Fase 9. Podrás añadir la URL de una biblioteca o tienda sin DRM y descargar sus publicaciones.',
+      'Ya disponible en Fuentes: añade la URL de un catálogo OPDS 1.2 (Atom/XML) o 2.0 (JSON) y explora sus secciones, busca si publica plantilla OpenSearch y descarga EPUB o PDF a tu biblioteca local.',
     bullets: ['Validar la URL del catálogo', 'Navegar por secciones y buscar', 'Descargar publicaciones autorizadas'],
   },
   calibre: {
@@ -141,7 +140,7 @@ export const FEATURES: Record<FeatureId, FeatureCopy> = {
     title: 'Calibre / servidor compatible',
     phase: 9,
     summary:
-      'Calibre-Web y otros servidores compatibles publican catálogos OPDS; se añadirán como fuente opcional en la Fase 9.',
+      'Ya disponible en Fuentes: Calibre-Web (/opds) y Calibre Content Server (/opds) publican catálogos OPDS. Añade la URL del servidor, con usuario y contraseña si lo protege.',
     bullets: ['Añadir la URL del servidor', 'Explorar y buscar su catálogo', 'Descargar libros'],
   },
   openrouter: {

@@ -390,7 +390,10 @@ def test_desktop(browser: Any) -> None:
     page.wait_for_selector(".library-empty__copy, .book-card", timeout=15000)
     csp = page.locator('meta[http-equiv="Content-Security-Policy"]').get_attribute("content") or ""
     check("default-src 'self'" in csp and "connect-src 'self'" in csp, "La CSP de producción está presente en la página")
-    check("https://openrouter.ai" in csp and "'unsafe-eval'" not in csp, "La CSP solo permite conexiones externas a openrouter.ai y no permite eval")
+    check(
+        "connect-src 'self' blob: data: https: http:" in csp and "script-src 'self'" in csp and "'unsafe-eval'" not in csp,
+        "La CSP permite catálogos OPDS por https/http, solo scripts propios y no permite eval",
+    )
     check(page.locator("script:not([src])").count() == 0, "No hay scripts en línea (el tema se aplica desde theme-init.js)")
     check(page.locator('script[src*="theme-init.js"]').count() == 1, "theme-init.js se carga como archivo propio")
 

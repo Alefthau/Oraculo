@@ -1,0 +1,27 @@
+{
+  "metadata": {
+    "title": "Ensayo",
+    "identifier": "urn:faros:json:ensayo"
+  },
+  "links": [
+    { "rel": "self", "href": "https://opds.example.test/json/seccion-ensayo.json", "type": "application/opds+json" }
+  ],
+  "publications": [
+    {
+      "metadata": {
+        "identifier": "urn:faros:json:ensayo-faros",
+        "title": "Ensayo sobre faros",
+        "author": [{ "name": "Nuria Vela" }],
+        "language": ["es"],
+        "description": "Un ensayo breve sobre la luz y la costa."
+      },
+      "links": [
+        {
+          "rel": "http://opds-spec.org/acquisition",
+          "href": "https://opds.example.test/opds/libros/cuaderno-de-faros.epub",
+          "type": "application/epub+zip"
+        }
+      ]
+    }
+  ]
+}

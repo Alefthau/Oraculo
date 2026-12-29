@@ -59,7 +59,7 @@ export const SOURCE_PROVIDERS_INFO: Record<SourceProvider, SourceProviderInfo> =
     description:
       'Añade direcciones de catálogos OPDS 1.2 y 2.0 (bibliotecas públicas, tiendas sin DRM, catálogos propios) para explorarlos, buscarlos y descargar sus publicaciones.',
     phase: 9,
-    available: false,
+    available: true,
     capabilities: ['Validar la URL del catálogo', 'Navegar por secciones', 'Buscar', 'Descargar publicaciones'],
     oauth: false,
   },
@@ -68,9 +68,9 @@ export const SOURCE_PROVIDERS_INFO: Record<SourceProvider, SourceProviderInfo> =
     name: 'Calibre / servidor compatible',
     tagline: 'Servidor propio',
     description:
-      'Calibre-Web y otros servidores compatibles publican un catálogo OPDS. Se añadirá como fuente opcional, nunca como dependencia obligatoria.',
+      'Calibre-Web y Calibre Content Server publican su catálogo en /opds. Añade la URL del servidor, con usuario y contraseña si lo protege.',
     phase: 9,
-    available: false,
+    available: true,
     capabilities: ['Catálogo OPDS', 'Búsqueda', 'Descarga'],
     oauth: false,
   },

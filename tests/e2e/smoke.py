@@ -185,8 +185,19 @@ def test_desktop(browser) -> None:
     # 7. Fuentes.
     go(page, "#/sources", ".sources-page")
     check(page.locator(".source-card--active").count() >= 1, "La biblioteca local figura como fuente activa")
-    check(page.locator(".source-card--upcoming").count() >= 4, "Los conectores futuros aparecen como próximos")
+    check(page.locator(".source-card--upcoming").count() == 2, "Solo Google Drive y Box siguen como pendientes de conectar")
+    sources_text = page.locator(".sources-page").inner_text()
+    check("Pendiente de conectar con tu cuenta" in sources_text, "Drive y Box se muestran como pendientes de conectar con la cuenta")
     shot(page, "05-fuentes.png")
+    page.get_by_role("button", name="Añadir nueva fuente").click()
+    add_dialog = page.get_by_role("dialog", name="Añadir nueva fuente")
+    add_dialog.wait_for(timeout=6000)
+    add_text = add_dialog.inner_text()
+    check(add_dialog.locator(".source-option").count() == 2, "Añadir fuente ofrece dos tipos de catálogo")
+    check("Catálogo OPDS" in add_text and "Servidor Calibre" in add_text, "Fuentes ofrece catálogo OPDS y servidor Calibre")
+    check("OAuth" in add_text, "Drive y Box se explican como pendientes de OAuth")
+    add_dialog.get_by_role("button", name="Entendido").click()
+    add_dialog.wait_for(state="detached", timeout=5000)
 
     # 8. Búsqueda.
     go(page, "#/search?q=quijote", ".search-page, .book-card, .book-row, .empty")

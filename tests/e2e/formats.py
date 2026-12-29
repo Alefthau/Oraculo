@@ -5,8 +5,8 @@ Importa por la interfaz real de «Añadir libros» los fixtures de `tests/fixtur
 (generados con make_formats.py) y recorre la aplicación con Chromium
 (Playwright para Python):
 
-  * diálogo «Añadir libros» con los formatos disponibles y MOBI/AZW3 como
-    «Próximamente»;
+  * diálogo «Añadir libros» con los formatos disponibles, sin MOBI ni AZW3:
+    los archivos .mobi y .azw3 se rechazan como formato no admitido;
   * importación en lote de TXT (UTF-8, Windows-1252 y UTF-16), Markdown, FB2,
     CBZ, CBR, DOCX y RTF, más dos archivos dañados (FB2 y CBZ) que se explican
     en la cola sin detener el resto;
@@ -308,12 +308,33 @@ def desktop(browser: Browser) -> None:
     # 1. Diálogo «Añadir libros» con los formatos disponibles
     open_add_dialog(page)
     dialog_text = page.locator("[role=dialog]").inner_text()
-    check("Disponible ahora" in dialog_text and "Próximamente" in dialog_text, "El diálogo separa formatos disponibles y próximamente")
-    for label in ["TXT", "Markdown", "FB2", "DOCX", "RTF", "MOBI", "AZW3"]:
+    check("Disponible ahora" in dialog_text and "Próximamente" not in dialog_text, "El diálogo ofrece los formatos disponibles sin apartados de «Próximamente»")
+    for label in ["EPUB", "PDF", "TXT", "Markdown", "FB2", "DOCX", "RTF", "CBZ", "CBR"]:
         check(label in dialog_text, f"El diálogo menciona {label}")
+    dialog_upper = dialog_text.upper()
+    check("MOBI" not in dialog_upper and "AZW3" not in dialog_upper, "El diálogo no menciona MOBI ni AZW3")
+    check(".mobi" not in dialog_text.lower() and ".azw3" not in dialog_text.lower(), "El diálogo no lista las extensiones .mobi ni .azw3")
     check("CBZ" in dialog_text and "CBR" in dialog_text, "El diálogo menciona CBZ y CBR")
     check(".txt" in dialog_text or "TXT" in dialog_text, "El diálogo lista extensiones TXT")
     shot(page, "150-anadir-libros-formatos.png")
+    # 1b. Formatos retirados: .mobi y .azw3 se rechazan con un aviso breve y claro.
+    page.locator("[role=dialog] input[type=file]").set_input_files(
+        [
+            {"name": "antiguo.mobi", "mimeType": "application/x-mobipocket-ebook", "buffer": b"BOOKMOBI" + b"\0" * 96},
+            {"name": "antiguo.azw3", "mimeType": "application/octet-stream", "buffer": b"BOOKMOBI" + b"\0" * 96},
+        ]
+    )
+    page.wait_for_function("() => document.querySelectorAll('.import-queue__item.is-error').length === 2", timeout=20000)
+    page.wait_for_timeout(400)
+    reject_text = page.locator(".import-queue").inner_text()
+    check("antiguo.mobi" in reject_text and "antiguo.azw3" in reject_text, "La cola nombra los archivos .mobi y .azw3 rechazados")
+    check(reject_text.count("no es un formato admitido") == 2, "Los dos archivos se rechazan como formato no admitido")
+    check("próximamente" not in reject_text.lower() and "calibre" not in reject_text.lower(), "El rechazo no habla de «próximamente» ni de Calibre")
+    check(len(library_titles(page)) == 0, "Los formatos rechazados no añaden libros a la biblioteca")
+    shot(page, "175-anadir-libros-sin-mobi.png")
+    close_dialog(page)
+    settle(page)
+    open_add_dialog(page)
 
     # 2. Importación en lote (9 válidos + 2 dañados)
     page.locator("[role=dialog] input[type=file]").set_input_files([str(FIX / f) for f in BATCH])

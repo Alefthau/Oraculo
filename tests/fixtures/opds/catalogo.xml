@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/terms/" xmlns:opds="http://opds-spec.org/2010/catalog">
+  <id>urn:faros:catalogo</id>
+  <title>Biblioteca de Faros</title>
+  <subtitle>Catálogo de prueba para Pliego</subtitle>
+  <updated>2026-12-01T10:00:00Z</updated>
+  <author>
+    <name>Biblioteca de Faros</name>
+  </author>
+  <link rel="self" href="https://opds.example.test/opds/catalogo.xml" type="application/atom+xml"/>
+  <link rel="start" href="https://opds.example.test/opds/catalogo.xml" type="application/atom+xml"/>
+  <link rel="search" href="https://opds.example.test/opds/osd.xml" type="application/opensearchdescription+xml" title="Buscar en el catálogo"/>
+  <entry>
+    <id>urn:faros:seccion:novela</id>
+    <title>Novela</title>
+    <updated>2026-12-01T10:00:00Z</updated>
+    <summary>Novelas y relatos disponibles en EPUB y PDF.</summary>
+    <link rel="subsection" href="seccion-novela.xml" type="application/atom+xml;profile=opds-catalog;kind=acquisition"/>
+  </entry>
+  <entry>
+    <id>urn:faros:seccion:manuales</id>
+    <title>Manuales</title>
+    <updated>2026-12-01T10:00:00Z</updated>
+    <summary>Manuales técnicos en PDF.</summary>
+    <link rel="subsection" href="seccion-manuales.xml" type="application/atom+xml;profile=opds-catalog;kind=acquisition"/>
+  </entry>
+</feed>

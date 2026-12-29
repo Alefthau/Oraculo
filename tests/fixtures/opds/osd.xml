@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/">
+  <ShortName>Biblioteca de Faros</ShortName>
+  <Description>Busca libros en la Biblioteca de Faros</Description>
+  <InputEncoding>UTF-8</InputEncoding>
+  <Url type="text/html" template="https://opds.example.test/opds/buscar?formato=html&amp;q={searchTerms}"/>
+  <Url type="application/atom+xml" template="https://opds.example.test/opds/buscar?q={searchTerms}"/>
+</OpenSearchDescription>
