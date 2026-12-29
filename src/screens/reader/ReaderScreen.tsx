@@ -2,14 +2,17 @@ import { useMemo } from 'react';
 import { useParams } from 'react-router-dom';
 import { LoaderCircle } from 'lucide-react';
 import { useLibrary } from '@/library/LibraryContext';
+import { ComicReaderScreen } from './ComicReaderScreen';
 import { EpubReaderScreen } from './EpubReaderScreen';
 import { PdfReaderScreen } from './PdfReaderScreen';
 
 /**
  * Punto de entrada de la lectura. Decide qué lector usar según el formato del
- * libro guardado: PDF (motor PDF.js) o EPUB (motor epubjs). El EPUB gestiona
- * por sí mismo el caso de libro inexistente, por lo que solo esperamos a que
- * la biblioteca termine de cargar antes de elegir.
+ * libro guardado: PDF (PDF.js), cómic CBZ/CBR (visor de páginas) o texto
+ * reflowable (EPUB.js, también para TXT, Markdown, FB2, DOCX y RTF con su
+ * copia convertida a EPUB). Los lectores gestionan por sí mismos el caso de
+ * libro inexistente, por lo que solo esperamos a que la biblioteca termine de
+ * cargar antes de elegir.
  */
 export function ReaderScreen() {
   const { bookId = '' } = useParams();
@@ -18,6 +21,9 @@ export function ReaderScreen() {
 
   if (book?.format === 'pdf') {
     return <PdfReaderScreen />;
+  }
+  if (book?.format === 'cbz' || book?.format === 'cbr') {
+    return <ComicReaderScreen />;
   }
 
   if (status === 'loading') {

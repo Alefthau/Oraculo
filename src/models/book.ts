@@ -89,6 +89,29 @@ export interface BookMetadata {
   pageCount?: number;
   wordCount?: number;
   edition?: string;
+  /** Formato original cuando el libro se abre a partir de una conversión interna (DOCX, RTF, TXT, Markdown o FB2 → EPUB). */
+  convertedFrom?: BookFormat;
+  /** Archivo convertido (EPUB 3 interno) guardado en la tabla `files`, separado del original intacto. */
+  convertedFileRef?: string;
+  /** Serie o colección editorial del cómic (ComicInfo.xml o nombre del archivo). */
+  seriesName?: string;
+  /** Número o volumen dentro de la serie del cómic. */
+  seriesNumber?: number;
+}
+
+/** Cómics por páginas: se abren con el visor de cómics, no con el lector de texto. */
+export const COMIC_FORMATS: readonly BookFormat[] = ['cbz', 'cbr'];
+/** Formatos de texto que se convierten a un EPUB 3 interno al importarlos. */
+export const CONVERTIBLE_TEXT_FORMATS: readonly BookFormat[] = ['txt', 'markdown', 'fb2', 'docx', 'rtf'];
+/** Formatos que el lector integrado puede abrir hoy. */
+export const READER_FORMATS: readonly BookFormat[] = ['epub', 'pdf', ...COMIC_FORMATS, ...CONVERTIBLE_TEXT_FORMATS];
+
+export function isComicFormat(format: BookFormat): boolean {
+  return COMIC_FORMATS.includes(format);
+}
+
+export function isReadableFormat(format: BookFormat): boolean {
+  return READER_FORMATS.includes(format);
 }
 
 /** Datos mínimos para crear un libro; el resto se completa con valores por defecto. */

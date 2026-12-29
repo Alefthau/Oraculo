@@ -44,9 +44,11 @@ function summarize(results: ImportResult[]): string {
 }
 
 /**
- * «Añadir libros»: importador local real de EPUB y PDF. Lee cada archivo,
- * extrae portada y metadatos, lo guarda en IndexedDB y lo añade a la biblioteca.
- * Los demás formatos se listan con la fase en la que llegarán.
+ * «Añadir libros»: importador local real. Lee cada archivo, extrae portada y
+ * metadatos, lo guarda en IndexedDB y lo añade a la biblioteca. Los formatos
+ * disponibles se importan de verdad (EPUB, PDF, TXT, Markdown, FB2, cómics
+ * CBZ/CBR, DOCX y RTF); MOBI y AZW3 se listan como «Próximamente» con el
+ * motivo real.
  */
 export function AddBooksDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const navigate = useNavigate();
@@ -131,8 +133,7 @@ export function AddBooksDialog({ open, onClose }: { open: boolean; onClose: () =
     void importFiles(event.dataTransfer.files);
   };
 
-  // EPUB (Fase 4) y PDF (Fase 5) se importan ya; el resto de formatos sigue como «Próximamente».
-  const isActive = (format: ImportFormatInfo) => format.format === 'epub' || format.format === 'pdf';
+  const isActive = (format: ImportFormatInfo) => format.available;
   const groups = IMPORT_FORMATS_BY_PHASE.map((group) => ({
     phase: group.phase,
     available: group.formats.filter(isActive),
@@ -150,7 +151,7 @@ export function AddBooksDialog({ open, onClose }: { open: boolean; onClose: () =
       open={open}
       onClose={handleClose}
       title="Añadir libros"
-      description="Importación local · EPUB y PDF"
+      description="Importación local · EPUB, PDF, TXT, Markdown, FB2, cómics, DOCX y RTF"
       icon={<BookPlus size={20} />}
       size="md"
       footer={
@@ -198,9 +199,10 @@ export function AddBooksDialog({ open, onClose }: { open: boolean; onClose: () =
         <span className="import-drop__icon" aria-hidden="true">
           {running ? <LoaderCircle size={26} className="spin" /> : <Upload size={26} strokeWidth={1.7} />}
         </span>
-        <p className="import-drop__title">Arrastra aquí tus archivos EPUB o PDF</p>
+        <p className="import-drop__title">Arrastra aquí tus libros o cómics</p>
         <p className="import-drop__text">
-          Se guardan solo en este dispositivo, con su portada y sus metadatos. Pliego detecta duplicados y archivos dañados.
+          EPUB, PDF, TXT, Markdown, FB2, DOCX, RTF y cómics CBZ/CBR. Se guardan solo en este dispositivo, con su portada y
+          sus metadatos; Pliego detecta duplicados y archivos dañados.
         </p>
         <label htmlFor={inputId} className={cn('btn btn--secondary btn--sm', running && 'is-disabled')} aria-disabled={running}>
           <Upload size={16} aria-hidden="true" />

@@ -15,6 +15,10 @@ const CREDITS = [
   { title: 'Tipografías', text: 'Literata e Inter, autoalojadas, bajo SIL Open Font License 1.1.' },
   { title: 'Iconos', text: 'Lucide, bajo licencia ISC.' },
   {
+    title: 'Cómics CBR y EPUB interno',
+    text: 'libarchive.js (MIT) con libarchive (BSD de dos cláusulas) en WebAssembly para leer CBR en el dispositivo, y JSZip (MIT) para abrir CBZ y construir los EPUB convertidos. Ninguno envía datos fuera del dispositivo.',
+  },
+  {
     title: 'Datos de demostración',
     text: 'Obras de dominio público de Cervantes, Clarín, Galdós, Bécquer, Zorrilla, Calderón de la Barca, Unamuno, Valera, Washington Irving, Lazarillo de Tormes y Emilia Pardo Bazán.',
   },

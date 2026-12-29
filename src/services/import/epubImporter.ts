@@ -158,7 +158,7 @@ export function parseCreators(value: unknown): string[] {
 }
 
 /** Convierte la portada en una imagen pequeña (data URL JPEG) para la biblioteca. */
-async function coverToDataUrl(blob: Blob): Promise<string | undefined> {
+export async function coverToDataUrl(blob: Blob): Promise<string | undefined> {
   try {
     const bitmap = await createImageBitmap(blob);
     const scale = Math.min(1, MAX_COVER_SIDE / Math.max(bitmap.width, bitmap.height));

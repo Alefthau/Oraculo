@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -93,6 +94,10 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const [books, setBooks] = useState<Book[]>([]);
   const [authors, setAuthors] = useState<Author[]>([]);
   const [collections, setCollections] = useState<Collection[]>([]);
+  // Espejo síncrono de las colecciones: createCollection y addToCollection pueden
+  // encadenarse en el mismo evento (crear y añadir) antes de que React re-renderice.
+  const collectionsRef = useRef<Collection[]>([]);
+  collectionsRef.current = collections;
   const [tags, setTags] = useState<Tag[]>([]);
   const [sources, setSources] = useState<LibrarySource[]>([]);
   const [progress, setProgress] = useState<ReadingProgress[]>([]);
@@ -209,42 +214,47 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
 
   const addToCollection = useCallback(
     async (collectionId: string, bookId: string) => {
-      const collection = collections.find((item) => item.id === collectionId);
+      const collection = collectionsRef.current.find((item) => item.id === collectionId);
       if (!collection) throw new Error('La colección ya no existe.');
       const updated = await libraryService.addBookToCollection(collection, bookId);
+      collectionsRef.current = collectionsRef.current.map((item) => (item.id === updated.id ? updated : item));
       setCollections((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
     },
-    [collections],
+    [],
   );
 
   const removeFromCollection = useCallback(
     async (collectionId: string, bookId: string) => {
-      const collection = collections.find((item) => item.id === collectionId);
+      const collection = collectionsRef.current.find((item) => item.id === collectionId);
       if (!collection) throw new Error('La colección ya no existe.');
       const updated = await libraryService.removeBookFromCollection(collection, bookId);
+      collectionsRef.current = collectionsRef.current.map((item) => (item.id === updated.id ? updated : item));
       setCollections((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
     },
-    [collections],
+    [],
   );
 
   const createCollection = useCallback(async (input: { name: string; description?: string }) => {
     const collection = await libraryService.createCollection(input);
+    collectionsRef.current = [...collectionsRef.current, collection];
     setCollections((prev) => [...prev, collection]);
     return collection;
   }, []);
 
   const renameCollection = useCallback(
     async (collectionId: string, name: string) => {
-      const collection = collections.find((item) => item.id === collectionId);
+      const collection = collectionsRef.current.find((item) => item.id === collectionId);
       if (!collection) throw new Error('La colección ya no existe.');
       const updated = await libraryService.renameCollection(collection, name);
+      collectionsRef.current = collectionsRef.current.map((item) => (item.id === updated.id ? updated : item));
       setCollections((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
     },
-    [collections],
+    [],
   );
 
   const deleteCollection = useCallback(async (collectionId: string) => {
     await libraryService.deleteCollection(collectionId);
+    collectionsRef.current = collectionsRef.current.filter((item) => item.id !== collectionId);
     setCollections((prev) => prev.filter((item) => item.id !== collectionId));
   }, []);
 

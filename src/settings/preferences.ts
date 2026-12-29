@@ -1,9 +1,14 @@
 import type { CSSProperties } from 'react';
 import {
+  COMIC_DIRECTIONS,
+  COMIC_FITS,
   LIBRARY_FILTERS,
   LIBRARY_SORTS,
   LIBRARY_VIEWS,
   THEMES,
+  type ComicDirection,
+  type ComicFit,
+  type ComicPreferences,
   type LibraryFilter,
   type LibrarySort,
   type LibraryView,
@@ -38,6 +43,12 @@ export const DEFAULT_TRANSLATION_PREFERENCES: TranslationPreferences = {
   retries: 2,
 };
 
+export const DEFAULT_COMIC_PREFERENCES: ComicPreferences = {
+  fit: 'width',
+  doublePage: true,
+  direction: 'ltr',
+};
+
 export const DEFAULT_PREFERENCES: Preferences = {
   theme: 'light',
   reducedMotion: false,
@@ -46,6 +57,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   showProgress: true,
   reading: { ...DEFAULT_READING_PREFERENCES },
   translation: { ...DEFAULT_TRANSLATION_PREFERENCES },
+  comic: { ...DEFAULT_COMIC_PREFERENCES },
 };
 
 /** Color de la barra del navegador en cada tema. */
@@ -172,6 +184,23 @@ function isTranslationStyle(value: unknown): value is TranslationStyle {
   return typeof value === 'string' && TRANSLATION_STYLE_OPTIONS.some((option) => option.value === value);
 }
 
+function isComicFit(value: unknown): value is ComicFit {
+  return typeof value === 'string' && (COMIC_FITS as readonly string[]).includes(value);
+}
+
+function isComicDirection(value: unknown): value is ComicDirection {
+  return typeof value === 'string' && (COMIC_DIRECTIONS as readonly string[]).includes(value);
+}
+
+function normalizeComic(input: unknown): ComicPreferences {
+  const raw = (input && typeof input === 'object' ? input : {}) as Partial<ComicPreferences>;
+  return {
+    fit: isComicFit(raw.fit) ? raw.fit : DEFAULT_COMIC_PREFERENCES.fit,
+    doublePage: typeof raw.doublePage === 'boolean' ? raw.doublePage : DEFAULT_COMIC_PREFERENCES.doublePage,
+    direction: isComicDirection(raw.direction) ? raw.direction : DEFAULT_COMIC_PREFERENCES.direction,
+  };
+}
+
 function normalizeTranslation(input: unknown, legacyTargetLanguage: unknown): TranslationPreferences {
   const raw = (input && typeof input === 'object' ? input : {}) as Partial<TranslationPreferences>;
   const targetSource = raw.targetLanguage ?? legacyTargetLanguage;
@@ -263,6 +292,7 @@ export function normalizePreferences(input: unknown): Preferences {
       layout: isReadingLayout(reading.layout) ? reading.layout : DEFAULT_PREFERENCES.reading.layout,
     },
     translation: normalizeTranslation(raw.translation, raw.translationTargetLanguage),
+    comic: normalizeComic(raw.comic),
   };
 }
 

@@ -8,3 +8,5 @@ __pycache__/
 
 # Recursos de PDF.js copiados por scripts/copy-pdfjs-assets.mjs
 public/pdfjs/
+# Recursos de libarchive.js copiados por scripts/copy-libarchive-assets.mjs
+public/libarchive/

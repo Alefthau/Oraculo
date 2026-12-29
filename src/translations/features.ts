@@ -34,12 +34,13 @@ export const FEATURES: Record<FeatureId, FeatureCopy> = {
     title: 'Importar libros',
     phase: 5,
     summary:
-      'La importación de EPUB y PDF ya está disponible en «Añadir libros»: Pliego lee el archivo, extrae la portada y los metadatos y lo guarda en tu biblioteca. TXT, Markdown y FB2 llegarán más adelante.',
+      '«Añadir libros» importa de verdad EPUB, PDF, TXT, Markdown, FB2, cómics CBZ/CBR, DOCX y RTF: lee el archivo, extrae la portada y los metadatos y lo guarda en tu biblioteca. Los formatos reflowables se convierten a un EPUB 3 interno conservando el original intacto; MOBI y AZW3 siguen pendientes porque no hay un conversor abierto fiable.',
     bullets: [
-      'EPUB y PDF disponibles ahora, con portada y metadatos',
-      'TXT, Markdown y FB2 en fases posteriores',
-      'Detección de duplicados y de archivos dañados',
-      'Errores recuperables sin bloquear el resto de importación',
+      'EPUB y PDF nativos, sin conversión',
+      'TXT, Markdown, FB2, DOCX y RTF convertidos a EPUB 3 interno, con el archivo original guardado aparte',
+      'Cómics CBZ y CBR con ComicInfo.xml, orden natural de páginas y portada de la primera página',
+      'MOBI y AZW3: «Próximamente», sin conversor abierto fiable (conviértelos a EPUB)',
+      'Detección de duplicados y de archivos dañados, con errores por archivo',
     ],
   },
   reader: {
@@ -47,12 +48,13 @@ export const FEATURES: Record<FeatureId, FeatureCopy> = {
     title: 'Lector integrado',
     phase: 4,
     summary:
-      'El lector integrado ya abre cualquier EPUB o PDF importado: los EPUB con paginación o desplazamiento vertical, y los PDF con zoom, rotación, página individual o continua, miniaturas, índice interno, búsqueda, marcadores y guardado automático de la página.',
+      'El lector integrado abre EPUB, PDF y los formatos de texto convertidos a EPUB (TXT, Markdown, FB2, DOCX y RTF): EPUB con paginación o desplazamiento vertical y tipografía y temas propios; PDF con zoom, rotación, página individual o continua, miniaturas, índice interno y búsqueda. Los cómics CBZ/CBR tienen un visor de páginas con ajuste a ancho, página o tamaño original, doble página, sentido LTR/RTL, zoom, miniaturas, marcadores y progreso por página.',
     bullets: [
-      'EPUB: paginación o desplazamiento vertical',
+      'EPUB: paginación o desplazamiento vertical, tipografía y temas',
       'PDF: zoom, rotación, página individual o continua y miniaturas',
-      'Índice, búsqueda y enlaces internos en ambos formatos',
-      'Tipografía y temas en EPUB; marcadores y progreso persistentes',
+      'Cómics: doble página, sentido de lectura, zoom, miniaturas y marcadores',
+      'Búsqueda, índice y anotaciones en texto; en cómics solo lo que aplica a imágenes',
+      'Progreso persistente y restauración de la posición en todos los formatos',
     ],
   },
   metadata: {
@@ -97,9 +99,9 @@ export const FEATURES: Record<FeatureId, FeatureCopy> = {
     title: 'Marcadores, notas y resaltados',
     phase: 6,
     summary:
-      'Ya disponibles en los lectores EPUB y PDF: marcadores, resaltados y subrayados con color, notas asociadas a un fragmento o a una página y exportación a Markdown desde la ficha.',
+      'Ya disponibles en los lectores EPUB y PDF: marcadores, resaltados y subrayados con color, notas asociadas a un fragmento o a una página y exportación a Markdown desde la ficha. Los cómics guardan marcadores por página.',
     bullets: [
-      'Marcadores de lectura en EPUB y PDF',
+      'Marcadores de lectura en EPUB, PDF y cómics',
       'Resaltados y subrayados con color',
       'Notas de texto y panel «Notas y anotaciones»',
       'Exportación a Markdown desde la ficha',

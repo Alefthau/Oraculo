@@ -298,6 +298,12 @@ export async function removeBook(bookId: string): Promise<void> {
   if (book?.fileRef) {
     await filesRepository.remove(book.fileRef);
   }
+  // Los libros convertidos (TXT, Markdown, FB2, DOCX, RTF) tienen además un
+  // EPUB interno enlazado desde la ficha; se borra con el original.
+  const convertedFileRef = book?.metadata?.convertedFileRef;
+  if (convertedFileRef && convertedFileRef !== book?.fileRef) {
+    await filesRepository.remove(convertedFileRef);
+  }
   await progressRepository.remove(bookId);
   await booksRepository.remove(bookId);
 }

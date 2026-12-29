@@ -135,12 +135,17 @@ export function useEpubReader(bookId: string, handlers?: ReaderHandlers): UseEpu
       }
       const book = booksRef.current.find((item) => item.id === bookId);
       if (!book) throw new ReaderError('book-not-found');
-      if (book.format !== 'epub') throw new ReaderError('unsupported');
-      if (book.isDemo || !book.fileRef) throw new ReaderError('file-missing');
-
+      // El motor EPUB abre EPUB nativos y también los formatos reflowables que
+      // se convirtieron a EPUB al importarlos (TXT, Markdown, FB2, DOCX, RTF):
+      // en esos casos se lee la copia convertida y el original queda intacto.
+      const convertedRef = book.metadata?.convertedFileRef;
+      const readable = book.format === 'epub' || Boolean(convertedRef);
+      if (!readable) throw new ReaderError('unsupported');
+      const fileRef = book.format === 'epub' ? book.fileRef : convertedRef;
+      if (book.isDemo || !fileRef) throw new ReaderError('file-missing');
       let file: Awaited<ReturnType<typeof filesRepository.get>>;
       try {
-        file = await filesRepository.get(book.fileRef);
+        file = await filesRepository.get(fileRef);
       } catch (cause) {
         throw new ReaderError('file-missing', undefined, { cause });
       }

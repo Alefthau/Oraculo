@@ -89,4 +89,32 @@ export interface Preferences {
   reading: ReadingPreferences;
   /** Idioma de destino, modelo y parámetros de la traducción con OpenRouter. */
   translation: TranslationPreferences;
+  /** Ajustes del visor de cómics (CBZ/CBR). */
+  comic: ComicPreferences;
+}
+
+/** Encaje de la página del cómic en la pantalla. */
+export const COMIC_FITS = ['width', 'page', 'original'] as const;
+export type ComicFit = (typeof COMIC_FITS)[number];
+
+export const COMIC_FIT_LABELS: Record<ComicFit, string> = {
+  width: 'Ajustar al ancho',
+  page: 'Página completa',
+  original: 'Tamaño original',
+};
+
+/** Sentido de lectura del cómic: occidental (izquierda→derecha) o japonés (derecha→izquierda). */
+export const COMIC_DIRECTIONS = ['ltr', 'rtl'] as const;
+export type ComicDirection = (typeof COMIC_DIRECTIONS)[number];
+
+export const COMIC_DIRECTION_LABELS: Record<ComicDirection, string> = {
+  ltr: 'Izquierda → derecha',
+  rtl: 'Derecha → izquierda',
+};
+
+export interface ComicPreferences {
+  fit: ComicFit;
+  /** Mostrar dos páginas a la vez cuando la pantalla es lo bastante ancha. */
+  doublePage: boolean;
+  direction: ComicDirection;
 }

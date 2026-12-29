@@ -12,10 +12,12 @@ export interface PdfBookmarksPanelProps {
   currentPage: number;
   pageCount: number;
   onJump: (page: number) => void;
+  /** Nombre del formato para los textos («PDF» por defecto, «cómic» en CBZ/CBR). */
+  kindLabel?: string;
 }
 
-/** Marcadores persistentes del PDF: añadir en la página actual, ir, renombrar y eliminar. */
-export function PdfBookmarksPanel({ bookId, currentPage, pageCount, onJump }: PdfBookmarksPanelProps) {
+/** Marcadores persistentes por página (PDF y cómics): añadir, ir, renombrar y eliminar. */
+export function PdfBookmarksPanel({ bookId, currentPage, pageCount, onJump, kindLabel = 'PDF' }: PdfBookmarksPanelProps) {
   const { annotations, addAnnotation, updateAnnotation, removeAnnotation } = useLibrary();
   const { toast } = useToast();
   const [title, setTitle] = useState('');
@@ -109,7 +111,7 @@ export function PdfBookmarksPanel({ bookId, currentPage, pageCount, onJump }: Pd
       </form>
       {bookmarks.length === 0 ? (
         <p className="reader-empty">
-          Aún no hay marcadores en este PDF. Añade uno en la página en la que estás para volver a ella cuando quieras.
+          Aún no hay marcadores en este {kindLabel}. Añade uno en la página en la que estás para volver a ella cuando quieras.
         </p>
       ) : (
         <ul className="reader-bm-list">

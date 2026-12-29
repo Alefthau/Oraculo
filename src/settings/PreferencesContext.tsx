@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Preferences, ReadingPreferences, TranslationPreferences } from '@/models';
+import type { ComicPreferences, Preferences, ReadingPreferences, TranslationPreferences } from '@/models';
 import { getSetting, setSetting, SETTING_KEYS } from '@/storage/settingsStorage';
 import { DEFAULT_PREFERENCES, applyPreferencesToDocument, normalizePreferences } from './preferences';
 
@@ -10,6 +10,7 @@ interface PreferencesContextValue {
   updatePreferences: (patch: Partial<Preferences>) => Promise<void>;
   updateReading: (patch: Partial<ReadingPreferences>) => Promise<void>;
   updateTranslation: (patch: Partial<TranslationPreferences>) => Promise<void>;
+  updateComic: (patch: Partial<ComicPreferences>) => Promise<void>;
   resetPreferences: () => Promise<void>;
 }
 
@@ -83,17 +84,25 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     [commit],
   );
 
+  const updateComic = useCallback(
+    async (patch: Partial<ComicPreferences>) => {
+      await commit(normalizePreferences({ ...currentRef.current, comic: { ...currentRef.current.comic, ...patch } }));
+    },
+    [commit],
+  );
+
   const resetPreferences = useCallback(async () => {
     await commit({
       ...DEFAULT_PREFERENCES,
       reading: { ...DEFAULT_PREFERENCES.reading },
       translation: { ...DEFAULT_PREFERENCES.translation },
+      comic: { ...DEFAULT_PREFERENCES.comic },
     });
   }, [commit]);
 
   const value = useMemo<PreferencesContextValue>(
-    () => ({ preferences, isLoaded, updatePreferences, updateReading, updateTranslation, resetPreferences }),
-    [preferences, isLoaded, updatePreferences, updateReading, updateTranslation, resetPreferences],
+    () => ({ preferences, isLoaded, updatePreferences, updateReading, updateTranslation, updateComic, resetPreferences }),
+    [preferences, isLoaded, updatePreferences, updateReading, updateTranslation, updateComic, resetPreferences],
   );
 
   return <PreferencesContext.Provider value={value}>{children}</PreferencesContext.Provider>;

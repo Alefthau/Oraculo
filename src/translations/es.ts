@@ -11,9 +11,9 @@ export const es = {
     tagline: 'Biblioteca personal',
     description:
       'Tu biblioteca digital personal: ordena tus libros, sigue tu lectura y, muy pronto, traduce y escucha.',
-    version: '0.6.0',
+    version: '0.7.0',
     phase: 12,
-    phaseTitle: 'Traducción completa de libros: cola persistente y EPUB traducido',
+    phaseTitle: 'Formatos completos (Fase 5) y traducción completa de libros',
     totalPhases: 15,
   },
   nav: {

@@ -156,6 +156,20 @@ describe('utilidades de preferencias', () => {
     expect(isLibraryFilter(undefined)).toBe(false);
   });
 
+  it('normaliza las preferencias de cómic y descarta valores desconocidos', () => {
+    expect(DEFAULT_PREFERENCES.comic).toEqual({ fit: 'width', doublePage: true, direction: 'ltr' });
+    expect(normalizePreferences({ comic: { fit: 'page', doublePage: false, direction: 'rtl' } }).comic).toEqual({
+      fit: 'page',
+      doublePage: false,
+      direction: 'rtl',
+    });
+    expect(normalizePreferences({ comic: { fit: 'gigante', doublePage: 'sí', direction: 'diagonal' } }).comic).toEqual({
+      fit: 'width',
+      doublePage: true,
+      direction: 'ltr',
+    });
+    expect(normalizePreferences({ comic: null }).comic).toEqual(DEFAULT_PREFERENCES.comic);
+  });
   it('readingStyle aplica tipografía, tamaño, interlineado y márgenes', () => {
     const serif = readingStyle({ font: 'serif', fontSize: 18, lineHeight: 1.6, margin: 'medium', justify: true });
     expect(serif.fontFamily).toContain('Literata');

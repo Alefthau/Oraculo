@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">
+  <description><title-info><book-title>Cuentos sin final</book-title>
+  <author><first-name>Ana</first-name><last-name>Ruiz</last-name></author>
+  <section><title><p>Capítulo roto</p></title><p>Esto se corta a mitad

@@ -1,0 +1,159 @@
+/* ==========================================================================
+   Lector de cómics (CBZ/CBR) — Fase 5
+   Se apoya en las variables --reader-* del tema activo y en los estilos
+   comunes del lector (barras, hojas, marcadores, ajustes).
+   ========================================================================== */
+.comic-viewport {
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+  box-sizing: border-box;
+  padding: calc(56px + env(safe-area-inset-top)) 10px calc(104px + env(safe-area-inset-bottom));
+  background: color-mix(in srgb, var(--reader-paper) 80%, #000);
+  outline: none;
+  cursor: pointer;
+  scrollbar-gutter: stable;
+}
+.comic-viewport:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+@media (min-width: 640px) {
+  .comic-viewport {
+    padding: calc(64px + env(safe-area-inset-top)) 24px calc(108px + env(safe-area-inset-bottom));
+  }
+}
+.comic-reader[data-immersive='true'] .comic-viewport {
+  padding-top: calc(10px + env(safe-area-inset-top));
+  padding-bottom: calc(14px + env(safe-area-inset-bottom));
+  scrollbar-gutter: auto;
+}
+/* ---------- Pliego (una o dos páginas) ---------- */
+.comic-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: max-content;
+  min-width: 100%;
+  min-height: 100%;
+}
+.comic-page {
+  display: flex;
+  flex: 0 0 auto;
+  margin: 0;
+  align-items: center;
+  justify-content: center;
+}
+.comic-page__img {
+  display: block;
+  max-width: none;
+  background: #fff;
+  border-radius: 2px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 28px rgba(0, 0, 0, 0.35);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+.comic-page__placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--reader-paper) 70%, #000);
+  color: color-mix(in srgb, var(--reader-ink) 70%, transparent);
+  font-size: 0.8rem;
+  letter-spacing: 0.01em;
+}
+/* ---------- Miniaturas ---------- */
+.comic-thumbs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
+  gap: 12px;
+  justify-items: center;
+  padding-bottom: 4px;
+}
+.comic-thumbs__item {
+  width: 100%;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 200px;
+}
+.comic-thumb {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+.comic-thumb:hover {
+  border-color: var(--accent);
+}
+.comic-thumb:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.comic-thumb.is-active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+.comic-thumb__frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  background: color-mix(in srgb, #000 82%, var(--surface));
+  border-radius: 2px;
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+.comic-thumb__img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+.comic-thumb__placeholder {
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, #fff 62%, transparent);
+}
+.comic-thumb__number {
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+}
+.comic-thumb.is-active .comic-thumb__number {
+  color: var(--accent);
+  font-weight: 600;
+}
+/* ---------- Hojas específicas del cómic ---------- */
+.reader-sheet--comic-nav .reader-sheet__body {
+  gap: 10px;
+}
+.reader-sheet--comic-settings .reader-settings {
+  padding-bottom: 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .comic-thumb {
+    transition: none;
+  }
+}

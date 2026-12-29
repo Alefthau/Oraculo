@@ -33,6 +33,8 @@ import {
   BOOK_FORMAT_LABELS,
   READING_STATUSES,
   READING_STATUS_LABELS,
+  isComicFormat,
+  isReadableFormat,
   type Annotation,
   type ReadingStatus,
 } from '@/models';
@@ -185,15 +187,15 @@ export function BookDetailScreen() {
     if (book.isDemo) {
       setPending({
         feature: 'reader',
-        summary: `«${book.title}» es una ficha de demostración: no incluye ningún archivo legible, así que no se puede abrir en el lector. Importa un EPUB o un PDF propio desde «Añadir libros» para leerlo aquí.`,
+        summary: `«${book.title}» es una ficha de demostración: no incluye ningún archivo legible, así que no se puede abrir en el lector. Importa un libro o un cómic propio desde «Añadir libros» para leerlo aquí.`,
       });
       return;
     }
-    if ((book.format === 'epub' || book.format === 'pdf') && book.fileRef) {
+    if (isReadableFormat(book.format) && book.fileRef) {
       navigate(ROUTES.reader(book.id));
       return;
     }
-    if (book.format === 'epub' || book.format === 'pdf') {
+    if (isReadableFormat(book.format)) {
       const label = BOOK_FORMAT_LABELS[book.format];
       setPending({
         feature: 'reader',
@@ -204,15 +206,17 @@ export function BookDetailScreen() {
     setPending({
       feature: 'reader',
       title: `Leer ${BOOK_FORMAT_LABELS[book.format]}`,
-      phase: 5,
-      summary: `El lector integrado ya abre archivos EPUB y PDF. La lectura de ${BOOK_FORMAT_LABELS[book.format]} llegará en fases posteriores; hasta entonces este libro se conserva en tu biblioteca sin abrirse.`,
+      summary:
+        book.format === 'mobi' || book.format === 'azw3'
+          ? `El lector integrado abre EPUB, PDF, TXT, Markdown, FB2, cómics CBZ/CBR, DOCX y RTF. ${BOOK_FORMAT_LABELS[book.format]} todavía no tiene un conversor abierto fiable; conviértelo a EPUB con Calibre u otra herramienta y vuelve a importarlo.`
+          : `El lector integrado no abre archivos ${BOOK_FORMAT_LABELS[book.format]}. Formatos admitidos: EPUB, PDF, TXT, Markdown, FB2, cómics CBZ/CBR, DOCX y RTF.`,
     });
   };
-
   const readLabel = percent >= 100 ? 'Volver a leer' : percent > 0 ? 'Seguir leyendo' : 'Leer';
-
-  const canOpenReader = !book.isDemo && (book.format === 'epub' || book.format === 'pdf') && Boolean(book.fileRef);
+  const canOpenReader = !book.isDemo && isReadableFormat(book.format) && Boolean(book.fileRef);
+  // La traducción del libro completo sigue reservada a EPUB y PDF: los cómics no tienen texto y los formatos convertidos aún no la ofrecen.
   const canTranslate = !book.isDemo && (book.format === 'epub' || book.format === 'pdf') && Boolean(book.fileRef);
+  const convertedFrom = book.metadata?.convertedFrom;
 
   const handleExportAnnotations = () => {
     try {
@@ -273,7 +277,24 @@ export function BookDetailScreen() {
     { label: 'Añadido', value: formatDate(book.addedAt) },
     { label: 'Origen', value: source?.displayName ?? 'Biblioteca local' },
   ];
-  if (book.metadata?.pageCount) detailRows.push({ label: 'Páginas', value: String(book.metadata.pageCount) });
+  if (convertedFrom) {
+    detailRows.push({
+      label: 'Convertido desde',
+      value: `${BOOK_FORMAT_LABELS[convertedFrom]} → EPUB interno (el archivo original se conserva intacto)`,
+    });
+  }
+  if (book.metadata?.seriesName) {
+    const number = book.metadata.seriesNumber;
+    detailRows.push({
+      label: 'Serie',
+      value: number != null ? `${book.metadata.seriesName} · n.º ${number}` : book.metadata.seriesName,
+    });
+  } else if (book.metadata?.seriesNumber != null) {
+    detailRows.push({ label: 'Serie', value: `n.º ${book.metadata.seriesNumber}` });
+  }
+  if (book.metadata?.pageCount) {
+    detailRows.push({ label: isComicFormat(book.format) ? 'Páginas del cómic' : 'Páginas', value: String(book.metadata.pageCount) });
+  }
   if (book.fileSize != null) detailRows.push({ label: 'Tamaño', value: formatBytes(book.fileSize) });
   if (book.originalBookId) {
     detailRows.push({ label: 'Traducción de', value: translatedFrom ? `«${translatedFrom.title}»` : 'Libro original no disponible' });
@@ -321,6 +342,7 @@ export function BookDetailScreen() {
         <div className="detail__info">
           <div className="detail__eyebrow">
             <Badge tone="outline">{BOOK_FORMAT_LABELS[book.format]}</Badge>
+            {convertedFrom && <Badge tone="accent">Convertido desde {BOOK_FORMAT_LABELS[convertedFrom]}</Badge>}
             {book.isDemo && <Badge tone="brass">Demostración</Badge>}
             {book.originalBookId && <Badge tone="accent">Traducción</Badge>}
             {runningJob && <Badge tone="brass">Traduciendo…</Badge>}
@@ -374,7 +396,11 @@ export function BookDetailScreen() {
                 setPending({
                   feature: 'translate',
                   title: 'Traducir libro…',
-                  summary: `La traducción completa necesita el archivo EPUB o PDF del libro guardado en este dispositivo. «${book.title}» no lo tiene (o es una ficha de demostración). Importa el archivo desde «Añadir libros» y vuelve a abrirlo. La traducción breve de selección o párrafo sigue disponible en el lector.`,
+                  summary: isComicFormat(book.format)
+                    ? `La traducción no se aplica a los cómics: «${book.title}» es una colección de páginas de imagen sin texto seleccionable.`
+                    : convertedFrom
+                      ? `La traducción del libro completo está disponible para EPUB y PDF. «${book.title}» se convirtió desde ${BOOK_FORMAT_LABELS[convertedFrom]} a EPUB para leerlo, así que aún no puede traducirse entero; dentro del lector sí puedes traducir una selección o un párrafo.`
+                      : `La traducción completa necesita el archivo EPUB o PDF del libro guardado en este dispositivo. «${book.title}» no lo tiene (o es una ficha de demostración). Importa el archivo desde «Añadir libros» y vuelve a abrirlo. La traducción breve de selección o párrafo sigue disponible en el lector.`,
                 });
               }}
             >
@@ -622,9 +648,9 @@ export function BookDetailScreen() {
                   <p className="progress-card__opened">Última actividad: {formatRelativeDate(progress.lastOpenedAt)}</p>
                 )}
                 <p className="progress-card__note">
-                  {(book.format === 'epub' || book.format === 'pdf') && !book.isDemo && book.fileRef
+                  {canOpenReader
                     ? 'El lector guarda tu posición automáticamente mientras lees.'
-                    : 'Abre un EPUB o un PDF importado para que el lector registre tu posición automáticamente.'}
+                    : 'Abre un libro o un cómic importado para que el lector registre tu posición automáticamente.'}
                 </p>
               </section>
 

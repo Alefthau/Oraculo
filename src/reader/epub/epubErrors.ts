@@ -66,7 +66,7 @@ const INFO: Record<ReaderErrorCode, ReaderErrorInfo> = {
   },
   unsupported: {
     title: 'Formato no admitido por el lector',
-    message: 'El lector EPUB solo abre archivos EPUB. Los PDF se abren con el lector PDF y el resto de formatos llegará en fases posteriores.',
+    message: 'Este formato no se abre con el lector de texto. Los PDF y los cómics tienen su propio lector; los formatos reflowables (TXT, Markdown, FB2, DOCX, RTF) se leen con su copia convertida a EPUB.',
     canRetry: false,
   },
   persistence: {

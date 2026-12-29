@@ -29,12 +29,31 @@ import {
   type LibrarySort,
   type LibraryView,
 } from '@/models';
+import { isComicFormat, type Book } from '@/models/book';
 import { ROUTES } from '@/navigation/routes';
 import { usePreferences } from '@/settings/PreferencesContext';
 import { copy } from '@/translations';
 
 function plural(count: number, singular: string, pluralForm: string): string {
   return `${count} ${count === 1 ? singular : pluralForm}`;
+}
+/** Filtro por formato de la biblioteca; los cómics agrupan CBZ y CBR. */
+type FormatFilter = 'all' | 'epub' | 'pdf' | 'txt' | 'markdown' | 'fb2' | 'comic' | 'docx' | 'rtf';
+const FORMAT_FILTER_OPTIONS: Array<{ value: FormatFilter; label: string }> = [
+  { value: 'all', label: 'Todos los formatos' },
+  { value: 'epub', label: 'EPUB' },
+  { value: 'pdf', label: 'PDF' },
+  { value: 'txt', label: 'TXT' },
+  { value: 'markdown', label: 'Markdown' },
+  { value: 'fb2', label: 'FB2' },
+  { value: 'comic', label: 'Cómics (CBZ/CBR)' },
+  { value: 'docx', label: 'DOCX' },
+  { value: 'rtf', label: 'RTF' },
+];
+function matchesFormatFilter(book: Book, format: FormatFilter): boolean {
+  if (format === 'all') return true;
+  if (format === 'comic') return isComicFormat(book.format);
+  return book.format === format;
 }
 
 function LibrarySkeleton() {
@@ -69,6 +88,7 @@ export function LibraryScreen() {
   const { toast } = useToast();
   const navigate = useNavigate();
   const [filter, setFilter] = useState<LibraryFilter>('all');
+  const [formatFilter, setFormatFilter] = useState<FormatFilter>('all');
   const [addOpen, setAddOpen] = useState(false);
   const [busyDemo, setBusyDemo] = useState(false);
 
@@ -86,7 +106,10 @@ export function LibraryScreen() {
     for (const key of LIBRARY_FILTERS) counts[key] = filterBooks(books, key, progressByBookId).length;
     return counts;
   }, [books, progressByBookId]);
-  const visibleBooks = useMemo(() => filterBooks(sorted, filter, progressByBookId), [sorted, filter, progressByBookId]);
+  const visibleBooks = useMemo(
+    () => filterBooks(sorted, filter, progressByBookId).filter((book) => matchesFormatFilter(book, formatFilter)),
+    [sorted, filter, progressByBookId, formatFilter],
+  );
 
   const handleLoadDemo = async () => {
     setBusyDemo(true);
@@ -256,6 +279,13 @@ export function LibraryScreen() {
           </div>
           <div className="library-toolbar__controls">
             <Select
+              ariaLabel="Filtrar por formato"
+              size="sm"
+              value={formatFilter}
+              options={FORMAT_FILTER_OPTIONS}
+              onChange={(value) => setFormatFilter(value as FormatFilter)}
+            />
+            <Select
               ariaLabel="Ordenar la biblioteca"
               size="sm"
               value={preferences.librarySort}
@@ -278,7 +308,13 @@ export function LibraryScreen() {
             title="Ningún libro con este filtro"
             text="Prueba con otro filtro o vuelve a mostrar toda la biblioteca."
             actions={
-              <Button variant="secondary" onClick={() => setFilter('all')}>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setFilter('all');
+                  setFormatFilter('all');
+                }}
+              >
                 Ver todos
               </Button>
             }
