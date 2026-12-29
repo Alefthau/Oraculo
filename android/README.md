@@ -1,0 +1,118 @@
+# Pliego para Android (APK)
+
+La app Android de Pliego es un **contenedor WebView** de la misma PWA que se publica en GitHub Pages: no reescribe la app ni duplica funciones, solo la empaqueta como aplicación nativa instalable. Se compila **sin Gradle**, con las herramientas del Android SDK (`aapt2` → `javac` → `d8` → `zipalign` → `apksigner`), y se genera automáticamente en GitHub Actions con cada cambio en `main`.
+
+- **Descarga fija**: <https://github.com/Alefthau/Oraculo/releases/latest/download/Pliego.apk>
+- **Aplicación**: `com.alefthau.pliego` · nombre visible «Pliego»
+- **Requisitos**: Android 8.0 (API 26) o superior · `targetSdk` 35
+- **Versión**: `versionName` y `versionCode` salen de `package.json` (`0.5.0` → código `500`; fórmula `mayor×10000 + menor×100 + parche`)
+
+## Cómo instalar en el móvil
+
+1. Abre la URL de descarga en el móvil y guarda `Pliego.apk`.
+2. Ábrelo desde la notificación o desde Archivos. Android pedirá permiso para instalar apps de esa fuente (Ajustes › Apps › Acceso especial › Instalar apps desconocidas); se concede solo para el navegador o el gestor de archivos que uses.
+3. Confirma la instalación. Si ya tenías una versión anterior de Pliego, se instala **encima** y conserva la biblioteca (los datos viven en el almacenamiento de la app y la firma es la misma).
+4. Al abrirla por primera vez, Pliego pide permiso de red normal (ya declarado); no pide ninguna cuenta ni permiso de archivos: los libros se eligen con el selector del sistema.
+
+## Qué hace el contenedor
+
+Todo el código nativo está en `src/com/alefthau/pliego/`:
+
+- **`MainActivity.java`**: WebView a pantalla completa que sirve la web compilada (`assets/www`) desde un **origen seguro propio**, `https://appassets.androidplatform.net/`, interceptando las peticiones en `shouldInterceptRequest` y leyendo los archivos de los assets. Ese origen HTTPS es lo que permite que funcionen IndexedDB, Web Crypto (`crypto.subtle`), `Blob`, `fetch` a OpenRouter y la CSP de producción sin tocar la app.
+- **`AssetMap.java`**: mapa de tipos MIME y normalización de rutas de los assets.
+- **Puente `window.PliegoAndroid`**:
+  - `saveFile(nombre, mime, base64)` → guarda las exportaciones (notas en Markdown, glosario JSON/CSV) en **Descargas/Pliego** mediante `MediaStore` (API 29+). En Android 8 y 9 (API 26–28) se guardan en la carpeta de documentos de la app (`Android/data/com.alefthau.pliego/files/Documents`), porque ahí no hace falta permiso de almacenamiento.
+  - `openExternal(url)` → abre enlaces `http(s)`, `mailto:` y `tel:` en el navegador o la app correspondiente.
+  - `setTheme(tema)` → sincroniza las barras del sistema con el tema activo de la web (claro, sepia u oscuro).
+  - `version()` → versión de la app.
+- **Selector de archivos**: `onShowFileChooser` abre el selector del sistema (`ACTION_OPEN_DOCUMENT`) con los tipos que acepta cada campo (`accept`), admite varios archivos y devuelve los `Uri` a la página; se conserva el permiso persistente para releerlos. Es lo que usan «Añadir libros» (EPUB y PDF) e «Importar» del glosario.
+- **Navegación**: los enlaces externos y las descargas `http(s)` salen al navegador; el botón **atrás** recorre el historial de la app (las rutas van tras `#`) y, si no hay a dónde volver, pide una segunda pulsación en 2 segundos para salir.
+- **Apariencia**: sin barra de título; borde a borde con `WindowInsets` (barras del sistema, recorte de pantalla y teclado, que ajusta el diseño con `adjustResize`); zoom desactivado; user agent normal con el sufijo `PliegoAndroid/<versión>`; tema inicial claro u oscuro según el modo noche del sistema; pantalla de arranque con el color del papel.
+- **Service worker desactivado**: en la app Android la web ya está dentro del APK, así que `registerServiceWorker.ts` no lo registra (un service worker sobre el origen virtual interceptaría peticiones que el WebView no sabría servir). Las actualizaciones llegan al instalar un APK nuevo; la web sigue detectando el entorno con `isAndroidApp()` en `src/utils/env.ts` para mostrar «App Android · GitHub Releases» y el modo sin conexión integrado en Ajustes › Información.
+
+Ajustes mínimos en la web (ninguna función nueva): `src/utils/env.ts` (`isAndroidApp`, `androidBridge`, `isStandalone`/`supportsServiceWorker` adaptados), `src/utils/download.ts` (descargas por el puente o por enlace según el entorno), `src/pwa/registerServiceWorker.ts`, `src/services/reading/annotationExport.ts`, `src/screens/settings/translation/GlossaryManager.tsx` y `src/screens/settings/sections/InformacionSection.tsx`.
+
+## Estructura
+
+```
+android/
+├─ AndroidManifest.xml        manifiesto (permisos, actividad, tema, icono)
+├─ build.sh                   compilación sin Gradle (aapt2 → javac → d8 → zipalign → apksigner)
+├─ src/com/alefthau/pliego/   MainActivity.java, AssetMap.java
+├─ res/
+│  ├─ values/, values-night/             colores y tema claro/oscuro
+│  ├─ values-v31/, values-night-v31/     pantalla de arranque (Android 12+)
+│  ├─ mipmap-anydpi-v26/ic_launcher.xml  icono adaptativo (fondo + frente + monotema)
+│  ├─ mipmap-{mdpi..xxxhdpi}/            ic_launcher, ic_launcher_foreground, ic_launcher_monochrome
+│  └─ drawable-nodpi/ic_launcher_fondo.png
+├─ keystore/                  pliego-release.p12 y keystore.properties (firma por defecto)
+└─ assets/www/                copia de dist/ (se genera al compilar; no se versiona)
+```
+
+Los iconos de `res/mipmap-*`, `diseno/icono/pliego-icono-1024.png`, los iconos PWA de `public/icons/` y `public/favicon.svg` se generan todos con el mismo script: `python3 scripts/generate-icons.py`.
+
+## Compilar en local
+
+Requisitos: **JDK 11 o superior**, **Android SDK** con `platforms;android-35` y `build-tools;36.0.0` (vale 34 o 35), y `zip`. El SDK se busca en `$ANDROID_HOME`, `$ANDROID_SDK_ROOT` o `~/android-sdk`.
+
+```bash
+export ANDROID_HOME="$HOME/android-sdk"
+sdkmanager "platforms;android-35" "build-tools;36.0.0"   # solo la primera vez
+npm ci
+VITE_BASE=/ npm run build        # la web del APK se compila con base '/', no '/Oraculo/'
+./android/build.sh               # copia dist/ a android/assets/www y genera android/build/Pliego.apk
+```
+
+`build.sh` acepta `--no-sync` para no volver a copiar `dist/` y variables `PLATFORM` y `BT_VER` para forzar plataforma o build-tools. Al terminar verifica la firma (`apksigner verify`), muestra el `badging` (`aapt2 dump badging`), comprueba que `assets/www/index.html` está dentro del APK e imprime tamaño y SHA-256.
+
+## Firma
+
+Todas las versiones deben firmarse con **la misma clave** para que Android acepte las actualizaciones encima. Por defecto se usa la clave del repositorio:
+
+- `android/keystore/pliego-release.p12` (PKCS12, RSA 2048, alias `pliego`, validez 10.000 días)
+- `android/keystore/keystore.properties` (`storeFile`, `keyAlias`, `storePassword`)
+
+Es una clave de proyecto personal guardada en un repositorio público: sirve para que cualquiera pueda compilar y para que las actualizaciones encajen, no para proteger nada. Si se prefiere no tenerla en el repo, basta con definir en GitHub › Settings › Secrets and variables › Actions:
+
+| Secret | Contenido |
+| --- | --- |
+| `PLIEGO_KEYSTORE_BASE64` | el `.p12` en base64 (`base64 -w0 pliego-release.p12`) |
+| `PLIEGO_KEYSTORE_PASSWORD` | la contraseña del almacén |
+| `PLIEGO_KEY_ALIAS` | el alias de la clave (`pliego`) |
+
+El flujo `android.yml` usa esos secrets si existen; si no, el keystore del repo. **Si se cambia de clave, hay que desinstalar la app antes de instalar la nueva versión** (Android rechaza una actualización firmada con otra clave). `build.sh` también lee `PLIEGO_KEYSTORE_FILE`, `PLIEGO_KEYSTORE_PASSWORD` y `PLIEGO_KEY_ALIAS`, y genera una clave nueva solo si no encuentra ninguna.
+
+## Publicación automática
+
+`.github/workflows/android.yml` se ejecuta con cada push a `main` y a mano («Run workflow»):
+
+1. `npm ci`, `npm run typecheck`, `npm test` y `npm run build` con `VITE_BASE=/`.
+2. Instala Android SDK (plataforma 35 y build-tools 36) y Java 17.
+3. Prepara la firma (secrets o keystore del repo) y ejecuta `./android/build.sh`.
+4. Sube `android/build/Pliego.apk` como artefacto `Pliego-apk` de la ejecución.
+5. Publica la release **`apk-v<versión>`** (p. ej. `apk-v0.5.0`) con el asset `Pliego.apk`, la marca como *latest* y escribe en el resumen el SHA-256 y el tamaño. Si la release ya existe, sustituye el asset.
+
+La URL fija `https://github.com/Alefthau/Oraculo/releases/latest/download/Pliego.apk` apunta siempre al asset de la última release. El flujo de GitHub Pages (`.github/workflows/pages.yml`) no cambia y sigue publicando la web.
+
+Para sacar una versión nueva: subir `version` en `package.json` (por ejemplo `0.5.1` → código `501`), hacer push a `main` y esperar a que termine «App Android (APK)». El tag nuevo pasa a ser la release más reciente.
+
+## Verificación y limitaciones reales
+
+Comprobado en local con la compilación de este repositorio:
+
+- `apksigner verify`: firma v2 y v3 correctas, un firmante.
+- `aapt2 dump badging`: `com.alefthau.pliego`, `versionCode 500`, `versionName 0.5.0`, `minSdkVersion 26`, `targetSdkVersion 35`, etiqueta «Pliego», icono adaptativo `mipmap-anydpi-v26/ic_launcher.xml`, actividad lanzable `MainActivity`.
+- Contenido del APK: `classes.dex`, `resources.arsc`, `AndroidManifest.xml`, iconos de las cinco densidades, `assets/www/index.html` y todos los recursos de la web (unos 4 MB en total).
+- La build web con base `/` se probó en Chromium con un puente `PliegoAndroid` simulado: carga sin errores, no registra service worker, muestra los textos de la app Android en Ajustes › Información, guarda por `saveFile` (probado también con pruebas unitarias) y el código inyectado avisa de los cambios de tema y desvía `window.open`.
+
+Lo que **no** se ha podido probar aquí: la instalación y el uso en un móvil real ni en un emulador (el entorno de compilación no tiene KVM ni imágenes de sistema). Conviene un primer repaso en el móvil: abrir la app, importar un EPUB y un PDF, leer, exportar notas, traducir con OpenRouter y comprobar el botón atrás.
+
+Limitaciones conocidas:
+
+- **Sin service worker**: el modo sin conexión lo da el propio APK (la web va dentro); no hay aviso de «nueva versión» dentro de la app, se actualiza instalando el APK nuevo.
+- **Descargas**: las exportaciones se guardan con el puente nativo en `Descargas/Pliego` (API 29+) o en la carpeta de la app (API 26–28); no se abre el panel de descargas del navegador.
+- **Enlaces**: los enlaces externos (y los de los PDF que usan `window.open`) se abren en el navegador del sistema, no dentro de Pliego.
+- **Archivos**: los libros se eligen con el selector del sistema; no hay acceso a carpetas completas ni sincronización automática con el almacenamiento.
+- **minSdk 26**: la bóveda de OpenRouter necesita Web Crypto (`crypto.subtle`), disponible en WebView con Android 8 o superior; en versiones anteriores la app no se instala.
+- **Firma**: la clave del repositorio es pública; si se rota, hay que desinstalar antes de instalar.
+- **Tamaño**: el APK incluye la web entera (PDF.js incluido), unos 4 MB; no se usa App Bundle ni Play Store.

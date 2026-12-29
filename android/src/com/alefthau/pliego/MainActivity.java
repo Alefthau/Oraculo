@@ -1,0 +1,658 @@
+package com.alefthau.pliego;
+
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ContentResolver;
+import android.content.ContentValues;
+import android.content.Intent;
+import android.content.pm.ApplicationInfo;
+import android.content.res.Configuration;
+import android.graphics.Color;
+import android.graphics.Insets;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Environment;
+import android.os.SystemClock;
+import android.provider.MediaStore;
+import android.util.Base64;
+import android.util.Log;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
+import android.webkit.ConsoleMessage;
+import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebChromeClient.FileChooserParams;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.Toast;
+
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Pliego · contenedor Android.
+ *
+ * Carga la app web (carpeta assets/www, copia de dist/) dentro de un WebView
+ * desde un origen HTTPS virtual (https://appassets.androidplatform.net/)
+ * interceptando las peticiones en shouldInterceptRequest. Así IndexedDB,
+ * Web Crypto y los blob: funcionan como en un origen seguro, sin red.
+ *
+ * Puente con la página (window.PliegoAndroid):
+ *   saveFile(nombre, mime, base64)  guarda una exportación en Descargas/Pliego
+ *   openExternal(url)               abre un enlace http(s)/mailto/tel fuera
+ *   setTheme(tema)                  sincroniza las barras con el tema de la web
+ *   version()                       versión de la app (versionName)
+ */
+public class MainActivity extends Activity {
+
+    private static final String TAG = "Pliego";
+
+    /** Host virtual reservado por Android para servir assets locales por HTTPS. */
+    private static final String HOST = "appassets.androidplatform.net";
+    private static final String START_URL = "https://" + HOST + "/index.html";
+    private static final String ASSET_ROOT = "www";
+
+    private static final int REQ_FILE = 1001;
+    private static final long DOUBLE_BACK_MS = 2000L;
+
+    // Colores de los tres temas de Pliego (src/styles/tokens.css, variable --bg).
+    private static final int COLOR_LIGHT = 0xFFF3EEE4;
+    private static final int COLOR_SEPIA = 0xFFEFE2CB;
+    private static final int COLOR_DARK = 0xFF101413;
+
+    private static final int EDGE_FLAGS =
+            View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
+
+    /** Tipos MIME de las extensiones que aceptan los selectores de archivo de la web. */
+    private static final Map<String, String> EXT_MIME = new HashMap<String, String>();
+
+    static {
+        EXT_MIME.put(".epub", "application/epub+zip");
+        EXT_MIME.put(".pdf", "application/pdf");
+        EXT_MIME.put(".json", "application/json");
+        EXT_MIME.put(".csv", "text/csv");
+        EXT_MIME.put(".txt", "text/plain");
+        EXT_MIME.put(".md", "text/markdown");
+        EXT_MIME.put(".markdown", "text/markdown");
+        EXT_MIME.put(".png", "image/png");
+        EXT_MIME.put(".jpg", "image/jpeg");
+        EXT_MIME.put(".jpeg", "image/jpeg");
+        EXT_MIME.put(".webp", "image/webp");
+    }
+
+    private FrameLayout root;
+    private WebView webView;
+    private ValueCallback<Uri[]> fileCallback;
+    private long lastBackPress = 0L;
+    private String versionName = "0.5.0";
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        try {
+            versionName = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception ignored) {
+            // Se queda la versión de reserva.
+        }
+
+        prepareWindow();
+
+        root = new FrameLayout(this);
+        root.setLayoutParams(new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        webView = new WebView(this);
+        root.addView(webView, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        setContentView(root);
+
+        // Borde a borde: el contenido se aparta de barras, recortes y teclado.
+        root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                int left;
+                int top;
+                int right;
+                int bottom;
+                if (Build.VERSION.SDK_INT >= 30) {
+                    int[] i = Api30.readInsets(insets);
+                    left = i[0];
+                    top = i[1];
+                    right = i[2];
+                    bottom = Math.max(i[3], i[4]);
+                } else {
+                    left = insets.getSystemWindowInsetLeft();
+                    top = insets.getSystemWindowInsetTop();
+                    right = insets.getSystemWindowInsetRight();
+                    bottom = insets.getSystemWindowInsetBottom();
+                }
+                v.setPadding(left, top, right, bottom);
+                return insets;
+            }
+        });
+
+        // Tema inicial: el del sistema, hasta que la web diga el suyo.
+        boolean night = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
+        applyBackground(night ? COLOR_DARK : COLOR_LIGHT, night);
+
+        if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            WebView.setWebContentsDebuggingEnabled(true);
+        }
+
+        configureWebView();
+
+        if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) {
+            webView.loadUrl(START_URL);
+        }
+    }
+
+    /** Prepara la ventana: sin barra de título, transparente y de borde a borde. */
+    private void prepareWindow() {
+        Window window = getWindow();
+        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+        window.setStatusBarColor(Color.TRANSPARENT);
+        window.setNavigationBarColor(Color.TRANSPARENT);
+        if (Build.VERSION.SDK_INT >= 30) {
+            window.setDecorFitsSystemWindows(false);
+        }
+        if (Build.VERSION.SDK_INT >= 29) {
+            window.setStatusBarContrastEnforced(false);
+            window.setNavigationBarContrastEnforced(false);
+        }
+    }
+
+    private void configureWebView() {
+        webView.setBackgroundColor(COLOR_LIGHT);
+        webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+
+        WebSettings s = webView.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(true); // necesario para leer los content:// del selector de archivos
+        s.setJavaScriptCanOpenWindowsAutomatically(false);
+        s.setSupportMultipleWindows(false);
+        s.setMediaPlaybackRequiresUserGesture(true);
+        s.setSupportZoom(false);
+        s.setBuiltInZoomControls(false);
+        s.setDisplayZoomControls(false);
+        s.setTextZoom(100);
+        s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        if (Build.VERSION.SDK_INT >= 26) {
+            s.setSafeBrowsingEnabled(false); // todo se sirve desde el origen virtual local
+        }
+        s.setUserAgentString(s.getUserAgentString() + " PliegoAndroid/" + versionName);
+
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return intercept(request);
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                view.evaluateJavascript(INJECT_JS, null);
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if (uri == null) return true;
+                if (HOST.equals(uri.getHost())) return false;
+                String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
+                if (scheme.equals("http") || scheme.equals("https") || scheme.equals("mailto") || scheme.equals("tel")) {
+                    openExternalUrl(uri.toString());
+                }
+                return true;
+            }
+
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                Log.w(TAG, "El proceso de render del WebView ha terminado; se reinicia la actividad.");
+                if (webView != null) {
+                    root.removeView(webView);
+                    webView.destroy();
+                    webView = null;
+                }
+                recreate();
+                return true;
+            }
+        });
+
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                return openFileChooser(callback, params);
+            }
+
+            @Override
+            public boolean onConsoleMessage(ConsoleMessage message) {
+                Log.d(TAG, "JS " + message.messageLevel() + ": " + message.message()
+                        + " (" + message.sourceId() + ":" + message.lineNumber() + ")");
+                return true;
+            }
+        });
+
+        // Descargas http(s) sueltas: se abren en el navegador. Las exportaciones de la
+        // app (blob:) se guardan con el puente PliegoAndroid.saveFile.
+        webView.setDownloadListener(new android.webkit.DownloadListener() {
+            @Override
+            public void onDownloadStart(String url, String userAgent, String contentDisposition,
+                                        String mimetype, long contentLength) {
+                if (url != null && (url.startsWith("http://") || url.startsWith("https://"))) {
+                    openExternalUrl(url);
+                } else {
+                    Log.w(TAG, "Descarga no soportada por el WebView: " + url);
+                }
+            }
+        });
+
+        webView.addJavascriptInterface(new Bridge(), "PliegoAndroid");
+    }
+
+    /* ---------- assets servidos como https://appassets.androidplatform.net ---------- */
+
+    private WebResourceResponse intercept(WebResourceRequest request) {
+        Uri uri = request.getUrl();
+        if (uri == null || !HOST.equals(uri.getHost())) return null;
+        String method = request.getMethod();
+        if (method != null && !"GET".equals(method) && !"HEAD".equals(method)) {
+            return error(405, "Method Not Allowed");
+        }
+        String path = AssetMap.normalizePath(uri.getPath());
+        if (path == null) return error(404, "Not Found");
+        try {
+            InputStream in = getAssets().open(ASSET_ROOT + "/" + path);
+            String mime = AssetMap.mimeOf(path);
+            String charset = AssetMap.charsetOf(mime);
+            Map<String, String> headers = new HashMap<String, String>();
+            headers.put("Cache-Control", "no-cache");
+            return new WebResourceResponse(mime, charset, 200, "OK", headers, in);
+        } catch (IOException e) {
+            Log.w(TAG, "404 " + path);
+            return error(404, "Not Found");
+        }
+    }
+
+    private static WebResourceResponse error(int code, String reason) {
+        Map<String, String> headers = new HashMap<String, String>();
+        headers.put("Cache-Control", "no-store");
+        return new WebResourceResponse("text/plain", "utf-8", code, reason, headers,
+                new java.io.ByteArrayInputStream(new byte[0]));
+    }
+
+    /* ---------- selector de archivos (EPUB/PDF/glosario) ---------- */
+
+    private boolean openFileChooser(ValueCallback<Uri[]> callback, FileChooserParams params) {
+        if (fileCallback != null) {
+            fileCallback.onReceiveValue(null);
+        }
+        fileCallback = callback;
+
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        List<String> mimes = acceptMimeTypes(params);
+        if (!mimes.isEmpty()) {
+            // application/octet-stream deja elegir archivos cuyo proveedor no declara
+            // bien el tipo (algunos EPUB llegan así); la web los valida igualmente.
+            if (!mimes.contains("application/octet-stream")) mimes.add("application/octet-stream");
+            intent.putExtra(Intent.EXTRA_MIME_TYPES, mimes.toArray(new String[0]));
+        }
+        if (params != null && params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) {
+            intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        }
+        try {
+            startActivityForResult(intent, REQ_FILE);
+            return true;
+        } catch (ActivityNotFoundException e) {
+            fileCallback = null;
+            callback.onReceiveValue(null);
+            Toast.makeText(this, "No hay un selector de archivos disponible", Toast.LENGTH_SHORT).show();
+            return false;
+        }
+    }
+
+    private static List<String> acceptMimeTypes(FileChooserParams params) {
+        List<String> out = new ArrayList<String>();
+        if (params == null) return out;
+        String[] accepts = params.getAcceptTypes();
+        if (accepts == null) return out;
+        for (String group : accepts) {
+            if (group == null) continue;
+            for (String raw : group.split(",")) {
+                String token = raw.trim().toLowerCase(Locale.ROOT);
+                if (token.isEmpty()) continue;
+                if (token.startsWith(".")) {
+                    String mime = EXT_MIME.get(token);
+                    if (mime != null && !out.contains(mime)) out.add(mime);
+                } else if (token.contains("/")) {
+                    String mime = token.split(";")[0].trim();
+                    if (mime.equals("*/*")) return new ArrayList<String>();
+                    if (!mime.isEmpty() && !out.contains(mime)) out.add(mime);
+                }
+            }
+        }
+        return out;
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode != REQ_FILE) {
+            super.onActivityResult(requestCode, resultCode, data);
+            return;
+        }
+        ValueCallback<Uri[]> callback = fileCallback;
+        fileCallback = null;
+        if (callback == null) return;
+        Uri[] result = null;
+        if (resultCode == RESULT_OK && data != null) {
+            List<Uri> uris = new ArrayList<Uri>();
+            ClipData clip = data.getClipData();
+            if (clip != null) {
+                for (int i = 0; i < clip.getItemCount(); i++) {
+                    Uri uri = clip.getItemAt(i).getUri();
+                    if (uri != null) {
+                        keepReadPermission(uri);
+                        uris.add(uri);
+                    }
+                }
+            } else if (data.getData() != null) {
+                keepReadPermission(data.getData());
+                uris.add(data.getData());
+            }
+            if (!uris.isEmpty()) result = uris.toArray(new Uri[0]);
+        }
+        callback.onReceiveValue(result);
+    }
+
+    private void keepReadPermission(Uri uri) {
+        try {
+            getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } catch (Exception ignored) {
+            // El permiso temporal de la actividad basta para leer el archivo al importarlo.
+        }
+    }
+
+    /* ---------- enlaces externos ---------- */
+
+    private boolean openExternalUrl(final String url) {
+        if (url == null) return false;
+        Uri uri = Uri.parse(url);
+        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
+        if (!(scheme.equals("http") || scheme.equals("https") || scheme.equals("mailto") || scheme.equals("tel"))) {
+            return false;
+        }
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(intent);
+                } catch (Exception e) {
+                    Log.w(TAG, "No se pudo abrir el enlace: " + url, e);
+                }
+            }
+        });
+        return true;
+    }
+
+    /* ---------- tema de las barras del sistema ---------- */
+
+    private void applyBackground(int color, boolean dark) {
+        if (root != null) root.setBackgroundColor(color);
+        if (webView != null) webView.setBackgroundColor(color);
+        Window window = getWindow();
+        window.setStatusBarColor(Color.TRANSPARENT);
+        window.setNavigationBarColor(Color.TRANSPARENT);
+        if (Build.VERSION.SDK_INT >= 30) {
+            Api30.setDarkBars(window, dark);
+        } else {
+            int flags = window.getDecorView().getSystemUiVisibility();
+            flags &= ~(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+            if (!dark) {
+                flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            }
+            flags |= EDGE_FLAGS;
+            window.getDecorView().setSystemUiVisibility(flags);
+        }
+    }
+
+    private void applyWebTheme(String theme) {
+        if ("dark".equals(theme)) {
+            applyBackground(COLOR_DARK, true);
+        } else if ("sepia".equals(theme)) {
+            applyBackground(COLOR_SEPIA, false);
+        } else {
+            applyBackground(COLOR_LIGHT, false);
+        }
+    }
+
+    /**
+     * Código inyectado al terminar de cargar la página: avisa del tema de la web
+     * (para las barras del sistema) y desvía window.open al navegador externo.
+     */
+    private static final String INJECT_JS =
+            "(function(){"
+                    + "function report(){try{var t=document.documentElement.getAttribute('data-theme')||'light';"
+                    + "if(window.PliegoAndroid&&PliegoAndroid.setTheme){PliegoAndroid.setTheme(t);}}catch(e){}}"
+                    + "report();"
+                    + "if(!window.__pliegoThemeWatch){window.__pliegoThemeWatch=true;"
+                    + "try{new MutationObserver(report).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});}catch(e){}}"
+                    + "if(!window.__pliegoOpenWatch){window.__pliegoOpenWatch=true;var originalOpen=window.open;"
+                    + "window.open=function(u){try{if(u&&window.PliegoAndroid&&PliegoAndroid.openExternal"
+                    + "&&PliegoAndroid.openExternal(String(u))){return {};}}catch(e){}"
+                    + "return originalOpen?originalOpen.apply(window,arguments):null;};}"
+                    + "})();";
+
+    /* ---------- botón atrás ---------- */
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        if (webView != null && webView.canGoBack()) {
+            webView.goBack();
+            return;
+        }
+        long now = SystemClock.elapsedRealtime();
+        if (lastBackPress != 0L && now - lastBackPress < DOUBLE_BACK_MS) {
+            lastBackPress = 0L;
+            super.onBackPressed();
+            return;
+        }
+        lastBackPress = now;
+        Toast.makeText(this, R.string.exit_hint, Toast.LENGTH_SHORT).show();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (webView != null) webView.saveState(outState);
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (webView != null) {
+            webView.setWebChromeClient(null);
+            webView.destroy();
+            webView = null;
+        }
+        super.onDestroy();
+    }
+
+    /* ---------- puente con la página (window.PliegoAndroid) ---------- */
+
+    private final class Bridge {
+
+        /** Guarda una exportación (Markdown, JSON, CSV…) en Descargas/Pliego. */
+        @JavascriptInterface
+        public String saveFile(String name, String mime, String base64) {
+            String safe = safeName(name);
+            String type = (mime == null || mime.trim().isEmpty()) ? "application/octet-stream" : mime.trim();
+            try {
+                byte[] bytes = Base64.decode(base64 == null ? "" : base64, Base64.DEFAULT);
+                String where = writeDownload(safe, type, bytes);
+                toast("Guardado en " + where);
+                return "{\"ok\":true,\"name\":" + JSONObject.quote(safe) + "}";
+            } catch (Exception e) {
+                Log.w(TAG, "No se pudo guardar " + safe, e);
+                toast("No se pudo guardar " + safe);
+                return "{\"ok\":false,\"error\":" + JSONObject.quote(String.valueOf(e.getMessage())) + "}";
+            }
+        }
+
+        /** Abre un enlace en el navegador del móvil. */
+        @JavascriptInterface
+        public boolean openExternal(String url) {
+            return openExternalUrl(url);
+        }
+
+        /** La web avisa de su tema (light/dark/sepia) para ajustar las barras. */
+        @JavascriptInterface
+        public void setTheme(final String theme) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    applyWebTheme(theme);
+                }
+            });
+        }
+
+        /** Versión de la app (versionName del APK). */
+        @JavascriptInterface
+        public String version() {
+            return versionName;
+        }
+    }
+
+    private void toast(final String message) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                Toast.makeText(MainActivity.this, message, Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    /** Nombre de archivo seguro: sin rutas ni caracteres problemáticos. */
+    private static String safeName(String raw) {
+        String name = raw == null ? "" : raw.trim();
+        int slash = Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\'));
+        if (slash >= 0) name = name.substring(slash + 1);
+        name = name.replaceAll("[\\p{Cntrl}:*?\"<>|]", "_");
+        if (name.isEmpty() || name.equals(".") || name.equals("..")) name = "pliego";
+        if (name.length() > 120) name = name.substring(0, 120);
+        return name;
+    }
+
+    /** Escribe el archivo en Descargas/Pliego (Android 10+) o en la carpeta de la app (8-9). */
+    private String writeDownload(String name, String mime, byte[] bytes) throws IOException {
+        if (Build.VERSION.SDK_INT >= 29) {
+            return Api29.saveDownload(getContentResolver(), name, mime, bytes);
+        }
+        File base = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+        if (base == null) base = getFilesDir();
+        File dir = new File(base, "Pliego");
+        if (!dir.exists() && !dir.mkdirs()) {
+            throw new IOException("No se pudo crear la carpeta de descargas");
+        }
+        File target = new File(dir, name);
+        FileOutputStream out = new FileOutputStream(target);
+        try {
+            out.write(bytes);
+            out.flush();
+        } finally {
+            try {
+                out.close();
+            } catch (IOException ignored) {
+                // Nada que hacer.
+            }
+        }
+        return target.getAbsolutePath();
+    }
+
+    /** API 29+ (Android 10): MediaStore.Downloads, sin permisos de almacenamiento. */
+    private static final class Api29 {
+        static String saveDownload(ContentResolver resolver, String name, String mime, byte[] bytes) throws IOException {
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.Downloads.DISPLAY_NAME, name);
+            values.put(MediaStore.Downloads.MIME_TYPE, mime);
+            values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Pliego");
+            values.put(MediaStore.Downloads.IS_PENDING, 1);
+            Uri uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+            if (uri == null) throw new IOException("No se pudo crear el archivo en Descargas");
+            try {
+                OutputStream out = resolver.openOutputStream(uri);
+                if (out == null) throw new IOException("No se pudo abrir el archivo en Descargas");
+                try {
+                    out.write(bytes);
+                    out.flush();
+                } finally {
+                    try {
+                        out.close();
+                    } catch (IOException ignored) {
+                        // Nada que hacer.
+                    }
+                }
+                ContentValues done = new ContentValues();
+                done.put(MediaStore.Downloads.IS_PENDING, 0);
+                resolver.update(uri, done, null, null);
+            } catch (IOException e) {
+                try {
+                    resolver.delete(uri, null, null);
+                } catch (Exception ignored) {
+                    // Nada que hacer.
+                }
+                throw e;
+            }
+            return "Descargas/Pliego/" + name;
+        }
+    }
+
+    /** API 30+ (Android 11): borde a borde e insets tipados. */
+    private static final class Api30 {
+        static void setDarkBars(Window window, boolean dark) {
+            WindowInsetsController controller = window.getInsetsController();
+            if (controller == null) return;
+            int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                    | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            controller.setSystemBarsAppearance(dark ? 0 : mask, mask);
+        }
+
+        /** Devuelve {izquierda, arriba, derecha, abajo de barras, abajo del teclado}. */
+        static int[] readInsets(WindowInsets insets) {
+            Insets bars = insets.getInsets(
+                    WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            Insets ime = insets.getInsets(WindowInsets.Type.ime());
+            return new int[] { bars.left, bars.top, bars.right, bars.bottom, ime.bottom };
+        }
+    }
+}

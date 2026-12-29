@@ -1,5 +1,6 @@
 /// <reference types="vite-plugin-pwa/client" />
 import { registerSW } from 'virtual:pwa-register';
+import { isAndroidApp } from '@/utils/env';
 
 export interface NotifyOptions {
   tone?: 'success' | 'error' | 'info';
@@ -19,6 +20,10 @@ type Notify = (message: string, options?: NotifyOptions) => void;
 export function registerFolioServiceWorker(notify: Notify): void {
   if (!import.meta.env.PROD) return;
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+  // En la app Android la web se sirve desde los assets del APK: un service
+  // worker no aportaría nada y podría interceptar peticiones que el WebView
+  // no sabe servir. Las actualizaciones llegan al instalar un APK nuevo.
+  if (isAndroidApp()) return;
 
   try {
     const updateSW = registerSW({

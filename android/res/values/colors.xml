@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tema claro (papel), igual que el fondo de src/styles/tokens.css -->
+    <color name="paper">#F3EEE4</color>
+    <color name="ink">#1E2320</color>
+    <color name="accent">#1E5B54</color>
+    <color name="brass">#D9B373</color>
+    <color name="transparent">#00000000</color>
+</resources>

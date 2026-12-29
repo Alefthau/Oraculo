@@ -1,6 +1,6 @@
 # Pliego
 
-**Biblioteca digital personal, lector y traducción de libros.** Una PWA instalable, en español, con identidad visual propia: portadas protagonistas, tipografía editorial (Literata + Inter), tres temas de lectura y una interfaz tranquila pensada para leer.
+**Biblioteca digital personal, lector y traducción de libros.** Una PWA instalable —también como app Android en APK—, en español, con identidad visual propia: portadas protagonistas, tipografía editorial (Literata + Inter), tres temas de lectura y una interfaz tranquila pensada para leer.
 
 > Estado: **Fase 11 de 15** — sobre la base de la Fase 1 (arquitectura, diseño, almacenamiento, PWA) ya funcionan la **importación real de EPUB y PDF**, los **lectores EPUB (EPUB.js) y PDF (PDF.js)** con índice, búsqueda, marcadores, ajustes, temas, progreso persistente y miniaturas, las **anotaciones** (resaltados, subrayados y notas de texto en ambos lectores, panel «Notas y anotaciones» y exportación a Markdown desde la ficha), la **conexión con OpenRouter** (clave API cifrada en el dispositivo con Web Crypto AES-GCM + PBKDF2, modelo elegible por ID o desde el catálogo real, parámetros de traducción guardados y prueba de conexión real) y la **traducción breve desde el lector**: «Traducir» en el menú de selección de EPUB y PDF, para el fragmento o el párrafo completo, con aviso de privacidad, resultado bilingüe en el panel, **vista bilingüe en el flujo del EPUB**, **glosario gestionable** (añadir, editar, eliminar, importar y exportar JSON/CSV) y **traducciones guardadas** por segmento que se reutilizan sin volver a llamar a la API. La **traducción de libros completos** (cola reanudable y EPUB traducido, Fase 12) sigue marcada como **pendiente** con su fase; ningún botón simula una función.
 
@@ -26,7 +26,7 @@ Dependencias de ejecución: `react`, `react-dom`, `react-router-dom`, `lucide-re
 
 - **Paleta**: papel cálido (`#F4EFE6`), tinta verde profunda (`#1E5B54`), latón (`#D9B373`) y un sepia de pergamino. El tema oscuro usa verde noche (`#111413`) y el sepia papel envejecido (`#EFE2CB`).
 - **Tipografía**: *Literata* para títulos y texto de lectura; *Inter* para la interfaz; *Atkinson Hyperlegible* (OFL) y una monoespaciada del sistema como opciones adicionales del lector. Las fuentes se sirven desde el propio dominio (`public/fonts`).
-- **Marca**: un libro abierto con un punto de luz (latón) sobre un pliegue; iconos PWA generados con `scripts/generate-icons.py`.
+- **Marca**: un **pliego abierto** (una hoja plegada en dos) con un pliegue dorado, un marcapáginas de latón y dos pares de líneas —verdes a la izquierda, de latón a la derecha— que sugieren texto impreso y traducción, sobre un fondo verde petróleo. El maestro opaco de 1024 × 1024 está en `diseno/icono/pliego-icono-1024.png`, y todos los tamaños —iconos PWA (192, 512, maskable, apple-touch), `favicon.svg`, iconos Android por densidad con frente, fondo y versión monotema, y las capturas 120 y 121— se generan con `scripts/generate-icons.py`.
 - **Movimiento**: transiciones suaves (140–420 ms) que respetan `prefers-reduced-motion` y el interruptor «Reducir animaciones» de Ajustes.
 
 ---
@@ -145,8 +145,8 @@ Dependencias de ejecución: `react`, `react-dom`, `react-router-dom`, `lucide-re
 | 11 | Traducción breve | **Hecho**: «Traducir» en el menú de selección de EPUB y PDF (fragmento o párrafo), hoja bilingüe con carga, errores tipados y reintentos, aviso de privacidad, vista bilingüe en el flujo del EPUB, glosario gestionable y caché por segmento (`services/translations/`, `screens/reader/ReaderTranslationPanel.tsx`, `screens/settings/translation/GlossaryManager.tsx`, `reader/epub/epubSelectionMarkup.ts`, `reader/pdf/pdfSelection.ts`, `models/translation.ts`). |
 | 12 | Traducción completa | `models/translation.ts` (`Translation`, estados y cola), `translationsRepository` y el botón «Traducir» de la ficha para libros sin archivo, marcados como pendientes de la Fase 12. |
 | 13 | Sincronización y copias | `models/source.ts`, `sourcesRepository`, sección Sincronización. |
-| 14 | PWA / Android | Base PWA ya incluida (manifest, service worker, instalación). |
-| 15 | Pruebas y publicación | Pruebas unitarias + E2E ya presentes; flujo de publicación en `.github/workflows/pages.yml`. |
+| 14 | PWA / Android | **Hecho el APK**: base PWA (manifest, service worker, instalación) y app Android como contenedor WebView en `android/`, con icono adaptativo y publicación automática en Releases (`.github/workflows/android.yml`). |
+| 15 | Pruebas y publicación | Pruebas unitarias + E2E ya presentes; flujos de publicación en `.github/workflows/pages.yml` (web) y `.github/workflows/android.yml` (APK). |
 
 Cada botón pendiente abre una ficha (`PendingFeatureDialog`) con el nombre de la función, la fase en la que llegará y lo que permitirá. No hay botones decorativos ni resultados simulados.
 
@@ -218,11 +218,22 @@ npm run preview:public   # servidor propio en http://localhost:4173/Oraculo/ (ú
 
 En desarrollo la ruta es `http://localhost:5173/Oraculo/` porque la base de compilación es `/Oraculo/`. Para trabajar en la raíz se puede lanzar `VITE_BASE=/ npm run dev`.
 
+### App Android (APK)
+
+La app Android es un contenedor WebView de esta misma web (ver [`android/README.md`](android/README.md)). Se compila **sin Gradle** con el Android SDK (JDK 11 o superior y `platforms;android-35`):
+
+```bash
+VITE_BASE=/ npm run build   # la web del APK se compila con base '/'
+./android/build.sh          # copia dist/ a los assets, genera android/build/Pliego.apk y verifica la firma
+```
+
+Cada push a `main` la compila y publica en GitHub Releases; la descarga fija es <https://github.com/Alefthau/Oraculo/releases/latest/download/Pliego.apk>.
+
 ### Pruebas
 
 ```bash
 npm run typecheck   # TypeScript estricto, sin errores
-npm test            # 231 pruebas unitarias (Vitest + jsdom + fake-indexeddb)
+npm test            # 234 pruebas unitarias (Vitest + jsdom + fake-indexeddb)
 npm run test:e2e    # humo de Fases 1–6 (tests/e2e/smoke.py, 33 comprobaciones)
 FOLIO_CHROMIUM=/usr/bin/chromium python3 tests/e2e/reader.py     # lector EPUB (113 comprobaciones)
 FOLIO_CHROMIUM=/usr/bin/chromium python3 tests/e2e/pdf_reader.py # lector PDF (133 comprobaciones)
@@ -233,7 +244,7 @@ FOLIO_CHROMIUM=/usr/bin/chromium python3 tests/e2e/translation.py # traducción 
 
 Las pruebas E2E se ejecutan contra la compilación de producción servida en `http://localhost:4173/Oraculo/` (arrancan ellas mismas `scripts/preview-server.mjs` si hace falta). Necesitan `playwright` de Python y un Chromium; en este entorno es `/usr/bin/chromium` y se puede cambiar con la variable `FOLIO_CHROMIUM`.
 
-- **Unitarias** (231): selectores de la biblioteca (filtros, orden, búsqueda, estadísticas), integridad de la biblioteca de demostración (referencias, ids únicos, fechas), preferencias (normalización y límites de los ajustes de lectura, y de los parámetros de traducción: idioma, estilo, tamaño de bloque, reintentos, glosario y migración del idioma antiguo), almacenamiento IndexedDB (altas, bajas, reinicio), servicio de biblioteca (cargar/retirar demostración, favoritos, borrar libro, borrar todo, progreso PDF con página y total, anotaciones con página y rectángulos, actualizar color y nota, borrado de anotaciones y marcadores con el libro y con la demostración), lógica pura del lector PDF (escala y zoom, porcentaje, rotación, posiciones `page:N`, índice interno, extracción de coincidencias de búsqueda, geometría de las anotaciones: inversión de la matriz de página, rectángulos normalizados y saneado), consultas de anotaciones (marcadores excluidos, filtros por tipo y color, búsqueda, orden, agrupación por capítulo o página y extracto), exportación a Markdown (título, capítulos, citas, notas, fechas y nombre `notas-<libro>.md`), colores de anotación, **bóveda de secretos** (guardar en memoria, contraseña corta, que el texto cifrado no contenga la clave, bloqueo y recarga, contraseña incorrecta, reemplazo con IV nuevo, sal distinta entre bóvedas, borrado del verificador al eliminar el último secreto, datos manipulados, `clear`, base64) y **servicio de OpenRouter** (cabeceras Bearer/HTTP-Referer/X-Title, lectura del catálogo, 401/402/429 con `Retry-After`/400 de modelo/404/400 genérico/5xx, fallo de red, cancelación, tiempo de espera con temporizadores simulados, respuesta vacía o no válida, `testConnection` con y sin modelo, textos de error, `translateText` con idioma y glosario, glosario no respetado, respuesta vacía o con comentarios, validación de idioma y longitud, y que no se llama a `console`), **formato de traducción** (limpieza de bloques de código, comillas, preámbulos y comentarios; marcado permitido `em`/`strong`/`a`; pérdida de etiquetas y avisos; texto plano), **glosario** (normalización, claves sin mayúsculas ni tildes, términos relevantes para un texto, importación JSON, CSV y texto, exportación JSON y CSV, límites y fusión), **prompt de traducción** (idioma de origen y destino, reglas, estilo, contexto anterior y siguiente, glosario obligatorio solo con los términos presentes, texto delimitado, truncado de contexto y límite de 6.000 caracteres) y **servicio de traducción** (hash y segmentación, guardado y reutilización de la caché sin llamar a la API, idioma destino, glosario no respetado, reintentos con backoff y `Retry-After` con `fetch` simulado, 401/402/429/5xx/red/tiempo agotado, cancelación, validación de la respuesta y borrado), además del **rango de párrafo del PDF** (agrupa líneas envueltas, corta en huecos de párrafo y en cambios de alto, no arrastra titulares ni párrafos vecinos). Los motores se verifican de extremo a extremo con EPUB y PDF reales, porque su comportamiento depende del motor y del navegador.
+- **Unitarias** (234): selectores de la biblioteca (filtros, orden, búsqueda, estadísticas), integridad de la biblioteca de demostración (referencias, ids únicos, fechas), preferencias (normalización y límites de los ajustes de lectura, y de los parámetros de traducción: idioma, estilo, tamaño de bloque, reintentos, glosario y migración del idioma antiguo), almacenamiento IndexedDB (altas, bajas, reinicio), servicio de biblioteca (cargar/retirar demostración, favoritos, borrar libro, borrar todo, progreso PDF con página y total, anotaciones con página y rectángulos, actualizar color y nota, borrado de anotaciones y marcadores con el libro y con la demostración), lógica pura del lector PDF (escala y zoom, porcentaje, rotación, posiciones `page:N`, índice interno, extracción de coincidencias de búsqueda, geometría de las anotaciones: inversión de la matriz de página, rectángulos normalizados y saneado), consultas de anotaciones (marcadores excluidos, filtros por tipo y color, búsqueda, orden, agrupación por capítulo o página y extracto), exportación a Markdown (título, capítulos, citas, notas, fechas y nombre `notas-<libro>.md`), colores de anotación, **bóveda de secretos** (guardar en memoria, contraseña corta, que el texto cifrado no contenga la clave, bloqueo y recarga, contraseña incorrecta, reemplazo con IV nuevo, sal distinta entre bóvedas, borrado del verificador al eliminar el último secreto, datos manipulados, `clear`, base64) y **servicio de OpenRouter** (cabeceras Bearer/HTTP-Referer/X-Title, lectura del catálogo, 401/402/429 con `Retry-After`/400 de modelo/404/400 genérico/5xx, fallo de red, cancelación, tiempo de espera con temporizadores simulados, respuesta vacía o no válida, `testConnection` con y sin modelo, textos de error, `translateText` con idioma y glosario, glosario no respetado, respuesta vacía o con comentarios, validación de idioma y longitud, y que no se llama a `console`), **formato de traducción** (limpieza de bloques de código, comillas, preámbulos y comentarios; marcado permitido `em`/`strong`/`a`; pérdida de etiquetas y avisos; texto plano), **glosario** (normalización, claves sin mayúsculas ni tildes, términos relevantes para un texto, importación JSON, CSV y texto, exportación JSON y CSV, límites y fusión), **prompt de traducción** (idioma de origen y destino, reglas, estilo, contexto anterior y siguiente, glosario obligatorio solo con los términos presentes, texto delimitado, truncado de contexto y límite de 6.000 caracteres) y **servicio de traducción** (hash y segmentación, guardado y reutilización de la caché sin llamar a la API, idioma destino, glosario no respetado, reintentos con backoff y `Retry-After` con `fetch` simulado, 401/402/429/5xx/red/tiempo agotado, cancelación, validación de la respuesta y borrado), además del **rango de párrafo del PDF** (agrupa líneas envueltas, corta en huecos de párrafo y en cambios de alto, no arrastra titulares ni párrafos vecinos) y de las **descargas** (enlace temporal en el navegador y, en la app Android, guardado con el puente `PliegoAndroid.saveFile` en base64). Los motores se verifican de extremo a extremo con EPUB y PDF reales, porque su comportamiento depende del motor y del navegador.
 - **E2E de humo** (`tests/e2e/smoke.py`, 33 comprobaciones): recorre Biblioteca, Ficha, Colecciones, Fuentes, Búsqueda, Ajustes (9 secciones) y 404; carga la demostración; recarga y comprueba la persistencia; alterna los tres temas; abre los diálogos de funciones pendientes; verifica que no hay errores de consola; y genera las capturas 01–15 y 20–25.
 - **E2E del lector PDF** (`tests/e2e/pdf_reader.py`, 133 comprobaciones, 0 errores de consola): usa los PDF de `tests/fixtures/` (generados con `python3 tests/fixtures/make_pdfs.py`: un manual de 6 páginas con índice anidado, enlaces interno y externo y texto buscable; uno escaneado solo con imágenes; uno protegido con contraseña; y uno dañado); comprueba la importación y sus errores, la ficha con portada y páginas, la apertura en el lector, navegación por botones, campo de página, deslizador, teclado, toques laterales y rueda; zoom por botones, ajustes y rotación; página individual y continuo; enlaces internos; índice interno y miniaturas; búsqueda con resaltado y salto entre coincidencias; marcadores (crear, ir, renombrar, eliminar); progreso persistente tras recargar y su reflejo en ficha y biblioteca; aviso honesto en el PDF escaneado; diálogo de borrado; que el EPUB sigue abriéndose con su lector; la ventana móvil 390×844; y genera las capturas 40–51.
 - **E2E del lector EPUB** (`tests/e2e/reader.py`, 113 comprobaciones, 0 errores de consola): importa los EPUB reales de `tests/fixtures/` (generados con `python3 tests/fixtures/make_epubs.py`: un EPUB 3 con cuatro capítulos y subcapítulo, uno con NCX, uno sin índice, uno sin contenido y uno dañado); comprueba importación, duplicados y errores; abre el libro desde la ficha y desde la biblioteca; lee el texto real renderizado; pasa de página con botones y teclado; navega por el índice; busca y salta a coincidencias; crea, abre y borra marcadores; cambia tipografía, tamaño, interlineado, márgenes, justificado, tema, paginado/vertical; recarga y verifica que se recuperan ajustes, progreso y posición; prueba la ventana móvil 390×844 (hoja inferior, barras ocultables, zonas de toque) y los estados de error; genera las capturas 30–41 y 50–54.
@@ -272,11 +283,24 @@ npm run build && npm run preview:public
 
 ---
 
-## 7. Capacidades reales del entorno de desarrollo
+## 7. App Android (APK)
+
+Además de la PWA, Pliego se puede instalar como **aplicación Android nativa** (`.apk`), empaquetada como contenedor WebView de la misma web: mismas pantallas, mismos datos y ninguna función duplicada.
+
+- **Descarga**: <https://github.com/Alefthau/Oraculo/releases/latest/download/Pliego.apk> (URL fija, siempre la última versión publicada). Requiere Android 8.0 o superior.
+- **Instalar**: abre el enlace en el móvil, guarda el APK y ábrelo; Android pedirá permitir la instalación de apps de esta fuente (solo para el navegador o el gestor de archivos con el que lo abras). Las versiones nuevas se instalan encima y conservan la biblioteca.
+- **Publicación automática**: `.github/workflows/android.yml` compila la web con `VITE_BASE=/`, ejecuta `./android/build.sh` (aapt2 → javac → d8 → zipalign → apksigner, sin Gradle), guarda el APK como artefacto de la ejecución y publica la release `apk-v<versión>` con el asset `Pliego.apk`. `pages.yml` sigue publicando la web igual.
+- **Contenedor** (`android/`): sirve los assets desde el origen seguro `https://appassets.androidplatform.net/` (IndexedDB, Web Crypto, `fetch` a OpenRouter y la CSP funcionan tal cual); selector de archivos del sistema para EPUB, PDF y glosario; exportaciones guardadas en `Descargas/Pliego`; enlaces externos al navegador; botón atrás por historial y doble pulsación para salir; barras del sistema a juego con el tema; sin service worker (la web ya viaja en el APK).
+- **Firma**: por defecto con el keystore del repositorio (`android/keystore/`), o con los secrets `PLIEGO_KEYSTORE_BASE64`, `PLIEGO_KEYSTORE_PASSWORD` y `PLIEGO_KEY_ALIAS` si están definidos. Detalles, compilación local y limitaciones en [`android/README.md`](android/README.md).
+
+---
+
+## 8. Capacidades reales del entorno de desarrollo
 
 - **Node 24.22.1 / npm 11.19.1**, **Python 3.12**, **Chromium** (vía Playwright 1.66) y **PIL**. Se compiló y probó todo aquí mismo; no se usó ninguna plataforma externa de generación de apps.
 - El **service worker y la instalación PWA** requieren HTTPS o `localhost`: ambos disponibles (localhost y el reenvío HTTPS del puerto 4173). En la vista previa pública el service worker se registra correctamente.
 - El proyecto se publica en **GitHub Pages** (`Alefthau/Oraculo`) con el flujo `.github/workflows/pages.yml` en cada subida a `main`.
+- La **app Android** se compila en local con el Android SDK del entorno (JDK 21, `platforms;android-35`, `build-tools 36.0.0`): el APK resultante verifica su firma (v2 y v3), declara `com.alefthau.pliego` 0.5.0 (código 500) con `minSdk 26` y `targetSdk 35`, y contiene la web completa. Este entorno no tiene KVM ni imágenes de sistema, así que no se ha podido probar en un emulador ni en un móvil físico; el flujo `.github/workflows/android.yml` la compila y la publica en GitHub Releases en cada push a `main`.
 - La **vista previa pública temporal** se sirve mediante el reenvío HTTPS del puerto 4173 del entorno; es directa (no requiere reclamación) y deja de existir cuando el entorno se apaga. La publicación permanente es GitHub Pages.
 - Limitaciones reales de esta fase: se pueden importar y leer **EPUB y PDF** (TXT, MD, FB2, cómics y otros formatos del selector siguen como «Próximamente»); los **PDF con contraseña** se detectan al importar y se explican, pero no se abren (hay que quitarla o guardarlos sin contraseña); los **PDF escaneados** se ven y se navegan, pero no tienen texto seleccionable: la búsqueda lo avisa sin hacer OCR y no admiten resaltados ni subrayados (sí notas de página desde el panel); la **traducción de libros completos** todavía no está implementada (Fase 12): la Fase 11 traduce fragmentos y párrafos desde el lector; no hay sincronización; los libros de demostración no tienen archivo y abren la ficha, no el lector. La instalación PWA depende de que el navegador ofrezca el diálogo (Chromium lo permite; en iOS se usa «Añadir a pantalla de inicio» desde el menú Compartir).
 - Limitaciones reales de las anotaciones: en el **PDF**, una selección que cruza de una página a otra se guarda solo con la parte de la página donde empieza; si el PDF no tiene capa de texto fiable no hay resaltados ni subrayados, aunque sí notas de página. En el **EPUB**, las notas nacen siempre de un texto seleccionado (no se pueden crear «al vuelo» sin selección). El enlace «Abrir en el lector» de la ficha (`?ann=<id>`) salta a la posición y marca la anotación, pero no abre su editor. La exportación a Markdown incluye resaltados, subrayados y notas, no los marcadores. Las notas de página del PDF se anclan a la página y se señalan con un distintivo en su margen, sin rectángulos de texto.
@@ -285,7 +309,7 @@ npm run build && npm run preview:public
 
 ---
 
-## 8. Hoja de ruta (15 fases)
+## 9. Hoja de ruta (15 fases)
 
 | # | Fase | Resultado |
 | --- | --- | --- |
@@ -309,7 +333,7 @@ La especificación completa está en `docs/Plan_Maestro.txt` y `docs/Prompt_1.tx
 
 ---
 
-## 9. Privacidad
+## 10. Privacidad
 
 Pliego no tiene servidor propio ni recoge datos. La biblioteca, el progreso y los ajustes se guardan en IndexedDB en este dispositivo.
 
@@ -319,7 +343,7 @@ Pliego no tiene servidor propio ni recoge datos. La biblioteca, el progreso y lo
 
 ---
 
-## 10. Capturas
+## 11. Capturas
 
 En `capturas/` (generadas por las pruebas E2E sobre la compilación de producción; `smoke.py` 33 comprobaciones, `reader.py` 113, `pdf_reader.py` 133, `annotations.py` 98, `openrouter.py` 140 y `translation.py` 108, 0 errores de consola):
 
@@ -334,3 +358,4 @@ En `capturas/` (generadas por las pruebas E2E sobre la compilación de producci�
 - **OpenRouter (Fase 10), móvil 390×844** — `95-movil-openrouter` (clave solo en memoria, catálogo y prueba correcta).
 - **Traducción breve (Fase 11), escritorio 1440×900** — `100-ajustes-glosario` (glosario con dos términos, nota e importar/exportar), `101-lector-menu-traducir` (menú de selección con las ocho acciones, «Traducir» incluida), `102-traducir-consentimiento` (aviso de privacidad antes de enviar), `103-traducir-cargando` («Traduciendo…»), `104-traducir-resultado` (cita original y traducción en el panel), `105-traducir-bilingue` (traducción bajo su párrafo en el flujo del EPUB), `106-traducir-guardada` (traducción reutilizada con el distintivo «Guardada» y la bóveda bloqueada), `107-traducir-reintento` (429 con «Reintentando (1/2)…»), `108-traducir-error-429` («Límite alcanzado (429)» con la espera de `Retry-After`), `109-traducir-pdf` (párrafo reconstruido desde la capa de texto del PDF), `110-traducir-sin-clave` («Sin clave de OpenRouter» y «Abrir Ajustes › Traducción») y `111-ficha-traducciones` (sección «Traducciones guardadas» en la ficha).
 - **Traducción breve (Fase 11), móvil 390×844** — `112-movil-menu-traducir` (menú con ocho objetivos de 44 px) y `113-movil-traduccion` (hoja inferior con el resultado).
+- **Icono de Pliego** (generadas por `scripts/generate-icons.py`) — `120-icono-pliego-tamanos.png` (el maestro de 1024 px reducido a 512, 192, 96 y 48 px, con los recortes redondeado y circular) y `121-icono-pliego-android.png` (icono adaptativo de Android: fondo, frente, versión monotema y cómo lo dibuja el lanzador).

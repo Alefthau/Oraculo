@@ -4,6 +4,7 @@ import { Button, IconButton } from '@/components/ui/Button';
 import { useToast } from '@/components/ui/Toast';
 import { useLibrary } from '@/library/LibraryContext';
 import type { GlossaryEntry } from '@/models';
+import { downloadText } from '@/utils/download';
 import {
   GLOSSARY_LIMITS,
   glossaryKey,
@@ -20,18 +21,6 @@ function formatOfFile(name: string): GlossaryFormat | undefined {
   if (lower.endsWith('.csv')) return 'csv';
   if (lower.endsWith('.txt')) return 'text';
   return undefined;
-}
-
-function downloadText(fileName: string, content: string, type: string): void {
-  const blob = new Blob([content], { type });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = fileName;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
 /**

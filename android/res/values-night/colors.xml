@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tema oscuro del sistema (noche), igual que el fondo de src/styles/tokens.css -->
+    <color name="paper">#101413</color>
+    <color name="ink">#ECE9E0</color>
+    <color name="accent">#7CC6B9</color>
+</resources>

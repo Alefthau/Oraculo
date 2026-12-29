@@ -103,9 +103,11 @@
 
   --logo-tile: #1e5b54;
   --logo-sheet: #fbf8f1;
+  --logo-sheet-2: #f0e8d8;
   --logo-lines: #1e5b54;
   --logo-fold: #d9d1bf;
   --logo-back: #d9b373;
+  --logo-brass: #ad7a3a;
 }
 
 /* ---------- Tema oscuro (noche) ---------- */
@@ -155,9 +157,11 @@
 
   --logo-tile: #2b746b;
   --logo-sheet: #f4f0e6;
+  --logo-sheet-2: #e6dfd0;
   --logo-lines: #1b4c46;
   --logo-fold: #d2c9b4;
   --logo-back: #c99c5c;
+  --logo-brass: #c5964f;
 }
 
 /* ---------- Tema sepia (papel antiguo) ---------- */
@@ -208,7 +212,9 @@
 
   --logo-tile: #7c4a23;
   --logo-sheet: #fbf3e2;
+  --logo-sheet-2: #f1e4cc;
   --logo-lines: #7c4a23;
   --logo-fold: #d8c4a3;
   --logo-back: #c79b5d;
+  --logo-brass: #9c6a2e;
 }

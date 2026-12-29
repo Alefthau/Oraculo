@@ -5,7 +5,12 @@ interface LogoMarkProps {
   className?: string;
 }
 
-/** Marca de Pliego: una hoja con la esquina doblada sobre una segunda hoja. */
+/**
+ * Marca de Pliego: un pliego abierto (hoja plegada por la mitad) con dos líneas
+ * de tinta verde del original, dos de latón de la traducción y un marcapáginas
+ * dorado asomando por el pliegue. Es la misma marca que el icono de la app
+ * (ver scripts/generate-icons.py).
+ */
 export function LogoMark({ size = 34, className }: LogoMarkProps) {
   return (
     <svg
@@ -16,24 +21,37 @@ export function LogoMark({ size = 34, className }: LogoMarkProps) {
       aria-hidden="true"
       focusable="false"
     >
-      <rect width="48" height="48" rx="13" fill="var(--logo-tile)" />
+      <rect width="48" height="48" rx="11.5" fill="var(--logo-tile)" />
       <path
-        d="M21 14h11.2l6.8 6.8V36a3 3 0 0 1-3 3H21a3 3 0 0 1-3-3V17a3 3 0 0 1 3-3Z"
-        fill="var(--logo-back)"
-        opacity="0.92"
-      />
-      <path
-        d="M16.6 9.5h11.6l7.2 7.2V34a3 3 0 0 1-3 3H16.6a3 3 0 0 1-3-3V12.5a3 3 0 0 1 3-3Z"
+        d="M10.3 10.0 C14.6 9.2 19.8 10.2 24 12.6 L24 37.0 C19.8 35.0 14.6 34.3 10.3 34.8 C9.2 34.9 8.6 34.4 8.6 33.4 L8.6 11.4 C8.6 10.5 9.2 10.1 10.3 10.0 Z"
         fill="var(--logo-sheet)"
       />
-      <path d="M28.2 9.5v4.2a3 3 0 0 0 3 3h4.2Z" fill="var(--logo-fold)" />
       <path
-        d="M18.2 22.6h11.2M18.2 27.2h11.2M18.2 31.8h6.8"
-        stroke="var(--logo-lines)"
-        strokeWidth="2.2"
+        d="M37.7 10.0 C33.4 9.2 28.2 10.2 24 12.6 L24 37.0 C28.2 35.0 33.4 34.3 37.7 34.8 C38.8 34.9 39.4 34.4 39.4 33.4 L39.4 11.4 C39.4 10.5 38.8 10.1 37.7 10.0 Z"
+        fill="var(--logo-sheet-2)"
+      />
+      <path
+        d="M24 12.9 L24 36.6"
+        stroke="var(--logo-back)"
+        strokeWidth="0.6"
         strokeLinecap="round"
         fill="none"
       />
+      <path
+        d="M12.2 19.6 H20.6 M12.2 24.0 H17.6"
+        stroke="var(--logo-lines)"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        fill="none"
+      />
+      <path
+        d="M35.8 20.0 H27.4 M35.8 24.4 H30.4"
+        stroke="var(--logo-brass)"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        fill="none"
+      />
+      <path d="M22.4 29.8 L25.6 29.8 L25.6 41.6 L24 39.3 L22.4 41.6 Z" fill="var(--logo-back)" />
     </svg>
   );
 }

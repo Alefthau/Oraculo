@@ -1,0 +1,8 @@
+# Copia generada de la web (se rellena con ../dist al compilar)
+assets/www/
+# Salidas de la compilación
+build/
+*.apk
+*.apk.idsig
+# Archivos locales del SDK
+local.properties

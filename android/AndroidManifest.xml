@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Pliego · contenedor Android (WebView).
+  El package, versionCode y versionName reales los inyecta build.sh con
+  aapt2 link a partir de package.json (aquí quedan como valores de reserva).
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.alefthau.pliego"
+    android:versionCode="500"
+    android:versionName="0.5.0">
+
+    <!-- Android 8.0 (API 26): Web Crypto (AES-GCM/PBKDF2) y WebView moderno asegurados -->
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35" />
+
+    <!-- Solo para OpenRouter (https). La app abre y lee sin conexión. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application
+        android:allowBackup="true"
+        android:hardwareAccelerated="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/PliegoTheme"
+        android:usesCleartextTraffic="false">
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|fontScale"
+            android:enableOnBackInvokedCallback="false"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

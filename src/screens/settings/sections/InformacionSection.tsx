@@ -7,7 +7,7 @@ import { useToast } from '@/components/ui/Toast';
 import { promptInstall } from '@/pwa/installPrompt';
 import { useInstallPrompt } from '@/pwa/useInstallPrompt';
 import { copy } from '@/translations';
-import { isStandalone, supportsIndexedDb, supportsServiceWorker } from '@/utils/env';
+import { isAndroidApp, isStandalone, supportsIndexedDb, supportsServiceWorker } from '@/utils/env';
 import { SettingsBlock } from '../usePreferenceActions';
 
 const CREDITS = [
@@ -26,6 +26,7 @@ export function InformacionSection() {
   const [installing, setInstalling] = useState(false);
 
   const standalone = isStandalone();
+  const androidApp = isAndroidApp();
   const swSupported = supportsServiceWorker();
   const swActive = swSupported && typeof navigator !== 'undefined' ? Boolean(navigator.serviceWorker?.controller) : false;
   const idbSupported = supportsIndexedDb();
@@ -78,7 +79,7 @@ export function InformacionSection() {
           </div>
           <div className="detail-list__row">
             <dt>Publicación</dt>
-            <dd>GitHub Pages · subruta /Oraculo/</dd>
+            <dd>{androidApp ? 'App Android · GitHub Releases' : 'GitHub Pages · subruta /Oraculo/'}</dd>
           </div>
           <div className="detail-list__row">
             <dt>Almacenamiento local</dt>
@@ -91,8 +92,14 @@ export function InformacionSection() {
           <div className="detail-list__row">
             <dt>Modo sin conexión</dt>
             <dd>
-              <StatusPill tone={swActive ? 'success' : swSupported ? 'neutral' : 'danger'}>
-                {swActive ? 'Activo en este dispositivo' : swSupported ? 'Se activa tras la primera visita' : 'No disponible en este navegador'}
+              <StatusPill tone={androidApp ? 'success' : swActive ? 'success' : swSupported ? 'neutral' : 'danger'}>
+                {androidApp
+                  ? 'Integrado en la app: funciona sin conexión'
+                  : swActive
+                    ? 'Activo en este dispositivo'
+                    : swSupported
+                      ? 'Se activa tras la primera visita'
+                      : 'No disponible en este navegador'}
               </StatusPill>
             </dd>
           </div>
@@ -106,7 +113,9 @@ export function InformacionSection() {
         {standalone ? (
           <div className="install-state">
             <StatusPill tone="success">Instalada</StatusPill>
-            <span className="install-state__text">Estás usando Pliego como aplicación instalada.</span>
+            <span className="install-state__text">
+              {androidApp ? 'Estás usando la app Android de Pliego.' : 'Estás usando Pliego como aplicación instalada.'}
+            </span>
           </div>
         ) : installPrompt ? (
           <div className="install-state">

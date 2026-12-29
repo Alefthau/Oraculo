@@ -9,6 +9,7 @@ import {
   type Book,
 } from '@/models';
 import { formatDate, formatShortDate } from '@/utils/format';
+import { downloadText } from '@/utils/download';
 import { normalizeText } from '@/utils/text';
 import {
   groupAnnotationsByPosition,
@@ -129,16 +130,5 @@ export function annotationsFileName(book: Pick<Book, 'title'>): string {
 
 /** Descarga un texto como archivo en el navegador. */
 export function downloadTextFile(filename: string, content: string, mimeType = 'text/markdown;charset=utf-8'): void {
-  if (typeof document === 'undefined') return;
-  const blob = new Blob([content], { type: mimeType });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.rel = 'noopener';
-  anchor.style.display = 'none';
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadText(filename, content, mimeType);
 }

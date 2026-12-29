@@ -55,7 +55,7 @@ export default defineConfig({
         display: 'standalone',
         orientation: 'any',
         background_color: '#F4EFE6',
-        theme_color: '#1F5C55',
+        theme_color: '#1E5B54',
         categories: ['books', 'productivity', 'education'],
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
