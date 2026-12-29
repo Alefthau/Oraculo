@@ -12,6 +12,7 @@
 # definen, de PLIEGO_KEYSTORE_FILE, PLIEGO_KEYSTORE_PASSWORD y PLIEGO_KEY_ALIAS.
 # Si no hay keystore, se genera uno (y sus contraseñas) la primera vez.
 #
+# La fecha de classes.dex se fija para que el APK sea reproducible.
 # Salida: android/build/Pliego.apk
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -129,7 +130,8 @@ javac -encoding UTF-8 --release 11 -Xlint:-options \
 echo "· d8"
 "$BUILD_TOOLS/d8" --release --min-api 26 --lib "$ANDROID_JAR" --output "$BUILD/dex" \
   $(find "$BUILD/classes" -name '*.class')
-(cd "$BUILD/dex" && zip -q -u "$BUILD/base.apk" classes.dex)
+touch -t 198001010000 "$BUILD/dex/classes.dex"
+(cd "$BUILD/dex" && zip -q -u -X "$BUILD/base.apk" classes.dex)
 
 echo "· zipalign"
 "$BUILD_TOOLS/zipalign" -f -p 4 "$BUILD/base.apk" "$BUILD/aligned.apk"
