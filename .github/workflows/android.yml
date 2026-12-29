@@ -44,7 +44,7 @@ jobs:
           cache: npm
 
       - name: Preparar Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
@@ -62,13 +62,23 @@ jobs:
         env:
           VITE_BASE: /
 
+      # El runner ubuntu-latest ya trae el Android SDK en $ANDROID_HOME
+      # (/usr/local/lib/android/sdk). Solo se instala lo que falte.
       - name: Preparar el Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Instalar plataforma y build-tools
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager --install "platforms;android-35" "build-tools;36.0.0"
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          if [ -f "$SDK/platforms/android-35/android.jar" ] && [ -x "$SDK/build-tools/36.0.0/aapt2" ]; then
+            echo "El SDK ya trae platforms;android-35 y build-tools;36.0.0."
+          else
+            SDKM="$(command -v sdkmanager || true)"
+            if [ -z "$SDKM" ]; then SDKM="$(ls "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -1)"; fi
+            echo "Instalando plataforma 35 y build-tools 36 con $SDKM"
+            yes | "$SDKM" --sdk_root="$SDK" --licenses > /dev/null || true
+            "$SDKM" --sdk_root="$SDK" "platforms;android-35" "build-tools;36.0.0"
+          fi
+          ls "$SDK/platforms" "$SDK/build-tools"
 
       - name: Preparar la firma
         env:
