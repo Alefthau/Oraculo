@@ -28,8 +28,13 @@ import type {
 
 const DEFAULT_TIMEOUT_MS = 20_000;
 const DOWNLOAD_TIMEOUT_MS = 120_000;
+// La cabecera Accept de los feeds se mantiene corta (menos de 128 caracteres):
+// con un valor más largo Chromium la considera cabecera no segura, lanza un
+// preflight OPTIONS y un sitio estático (Cloudflare Pages, GitHub Pages)
+// responde 405, con lo que el catálogo no se puede abrir desde la web.
+// Los feeds OPDS 2.0 (JSON) se siguen reconociendo por su Content-Type.
 const FEED_ACCEPT =
-  'application/atom+xml, application/opds+json;q=0.9, application/opensearchdescription+xml;q=0.9, application/xml;q=0.8, application/json;q=0.7, */*;q=0.1';
+  'application/atom+xml, application/opds+json;q=0.9, application/xml;q=0.8, */*;q=0.1';
 const OSD_ACCEPT = 'application/opensearchdescription+xml, application/xml;q=0.9, */*;q=0.1';
 
 /** Cabecera `Authorization: Basic …` a partir de usuario y contraseña (UTF-8). */

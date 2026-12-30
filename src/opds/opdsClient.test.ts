@@ -85,6 +85,8 @@ describe('fetchFeed', () => {
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe('https://opds.example.test/opds/catalogo.xml');
     expect(headerOf(init, 'accept')).toContain('application/atom+xml');
+    // Menos de 128 caracteres: así el navegador no lanza un preflight OPTIONS que un sitio estático rechaza con 405.
+    expect(headerOf(init, 'accept')!.length).toBeLessThan(128);
     expect(headerOf(init, 'authorization')).toBeUndefined();
     expect(init.credentials).toBe('omit');
     expect(init.cache).toBe('no-store');
