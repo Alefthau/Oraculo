@@ -11,6 +11,7 @@ import {
   PlugZap,
   RefreshCw,
   Server,
+  Share2,
   Trash2,
   TriangleAlert,
   type LucideIcon,
@@ -184,7 +185,7 @@ function SourceFormDialog({ open, provider, editing, busy, error, onSubmit, onBa
           <p className="field__hint">
             {isCalibre
               ? 'Si escribes solo el servidor (https://mi-calibre:8081), se usa su ruta /opds.'
-              : 'Copia la dirección del catálogo tal como la publica la biblioteca o la tienda.'}
+              : 'Copia la dirección del catálogo tal como la publica la biblioteca o la tienda. Si alguien te ha compartido una biblioteca de Pliego, pega el enlace de su catálogo (termina en /opds/catalog.xml) o abre su enlace de «Abrir en Pliego».'}
           </p>
         </div>
         <div className="source-form__auth">
@@ -416,9 +417,14 @@ export function SourcesScreen() {
         title="Fuentes"
         subtitle="De dónde vienen tus libros. La biblioteca local guarda lo que descargas; los catálogos OPDS y los servidores Calibre se añaden con su dirección y se comprueban de verdad."
         actions={
-          <Button variant="primary" icon={<PlugZap size={17} />} onClick={openAdd}>
-            Añadir nueva fuente
-          </Button>
+          <>
+            <Button variant="secondary" icon={<Share2 size={17} />} onClick={() => navigate(ROUTES.sharedLibrary)}>
+              Compartir biblioteca
+            </Button>
+            <Button variant="primary" icon={<PlugZap size={17} />} onClick={openAdd}>
+              Añadir nueva fuente
+            </Button>
+          </>
         }
       />
 

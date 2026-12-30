@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { BookPlus, Cloud, Globe, LayoutGrid, List, Plus, Search, Sparkles, X } from 'lucide-react';
+import { BookPlus, Cloud, Globe, LayoutGrid, List, Plus, Search, Share2, Sparkles, X } from 'lucide-react';
 import { Badge, Chip } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Select, SegmentedControl } from '@/components/ui/Controls';
@@ -236,6 +236,9 @@ export function LibraryScreen() {
             <Button variant="secondary" icon={<Search size={17} />} onClick={() => navigate(ROUTES.search)}>
               Buscar
             </Button>
+            <Button variant="secondary" icon={<Share2 size={17} />} onClick={() => navigate(ROUTES.sharedLibrary)}>
+              Compartir biblioteca
+            </Button>
           </>
         }
       />
@@ -394,10 +397,10 @@ export function LibraryScreen() {
       </section>
 
       <div className="library-foot">
-        <Badge tone="outline">Fase 3 · Metadatos y series</Badge>
+        <Badge tone="outline">Fase 3 · Metadatos, series y biblioteca compartida</Badge>
         <span>
-          Biblioteca local, lectura de EPUB y PDF, anotaciones, metadatos y portadas desde Open Library, series con vista propia y
-          traducción completa de libros ya disponibles.
+          Biblioteca local, lectura de EPUB y PDF, anotaciones, metadatos y portadas desde Open Library, series con vista propia,
+          traducción completa de libros ya disponibles y biblioteca compartida como catálogo OPDS estático.
         </span>
       </div>
 

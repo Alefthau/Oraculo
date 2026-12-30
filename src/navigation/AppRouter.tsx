@@ -7,6 +7,8 @@ import { CollectionDetailScreen } from '@/screens/collections/CollectionDetailSc
 import { SeriesScreen } from '@/screens/series/SeriesScreen';
 import { SourcesScreen } from '@/screens/sources/SourcesScreen';
 import { OpdsBrowserScreen } from '@/screens/sources/OpdsBrowserScreen';
+import { SharedLibraryScreen } from '@/screens/shared/SharedLibraryScreen';
+import { OpenCatalogScreen } from '@/screens/shared/OpenCatalogScreen';
 import { TranslationsScreen } from '@/screens/translations/TranslationsScreen';
 import { SettingsScreen } from '@/screens/settings/SettingsScreen';
 import { NotFoundScreen } from '@/screens/not-found/NotFoundScreen';
@@ -29,6 +31,8 @@ export function AppRoutes() {
         <Route path={ROUTE_PATTERNS.series} element={<SeriesScreen />} />
         <Route path={ROUTES.sources} element={<SourcesScreen />} />
         <Route path={ROUTE_PATTERNS.sourceBrowser} element={<OpdsBrowserScreen />} />
+        <Route path={ROUTES.sharedLibrary} element={<SharedLibraryScreen />} />
+        <Route path={ROUTES.openCatalog} element={<OpenCatalogScreen />} />
         <Route path={ROUTES.translations} element={<TranslationsScreen />} />
         <Route path={ROUTES.settings} element={<SettingsScreen />} />
         <Route path={ROUTE_PATTERNS.settingsSection} element={<SettingsScreen />} />

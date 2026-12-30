@@ -108,6 +108,12 @@ export function InformacionSection() {
             </dd>
           </div>
           <div className="detail-list__row">
+            <dt>Biblioteca compartida</dt>
+            <dd>
+              <StatusPill tone="success">Catálogo OPDS 1.2, index.html y LEEME.txt en un ZIP</StatusPill>
+            </dd>
+          </div>
+          <div className="detail-list__row">
             <dt>Modo sin conexión</dt>
             <dd>
               <StatusPill

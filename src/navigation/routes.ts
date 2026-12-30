@@ -7,6 +7,8 @@ export const ROUTES = {
   collections: '/collections',
   collection: (id: string) => `/collections/${encodeURIComponent(id)}`,
   sources: '/sources',
+  sharedLibrary: '/compartir',
+  openCatalog: '/abrir-catalogo',
   sourceBrowser: (id: string) => `/sources/${encodeURIComponent(id)}`,
   translations: '/translations',
   settings: '/settings',

@@ -9,6 +9,7 @@ import './styles/metadata.css';
 import './styles/reader.css';
 import './styles/pdf-reader.css';
 import './styles/comic-reader.css';
+import './styles/shared.css';
 import { App } from './app/App';
 import { initInstallPrompt } from './pwa/installPrompt';
 import { registerEpubReader } from './reader/epub/register';
