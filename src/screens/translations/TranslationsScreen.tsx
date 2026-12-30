@@ -23,7 +23,7 @@ export function TranslationsScreen() {
   return (
     <div className="translations-screen">
       <PageHeader
-        eyebrow="Fase 12 · Traducción completa"
+        eyebrow="Traducción completa"
         title="Traducciones"
         subtitle="Trabajos de libro completo con tu clave de OpenRouter: progreso, pausa, reanudación y EPUB traducido guardado en tu biblioteca."
         actions={

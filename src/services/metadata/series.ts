@@ -192,13 +192,37 @@ export function detectSeriesFromTitle(rawTitle: string): DetectedSeries | null {
  * Chronicle, 1», «Saga X; 2». Devuelve nombre y posición si se reconocen.
  */
 export function parseProviderSeries(raw: string | undefined | null): { name: string; position: number | null } | null {
-  const text = String(raw ?? '').trim();
+  const text = String(raw ?? '').replace(/\s+/g, ' ').trim();
   if (!text) return null;
   if (isOmnibusTitle(text)) return { name: cleanSeriesName(text.replace(OMNIBUS_PATTERN, ' ')), position: null };
+  // «Sharpe's Adventures (8)», «Saga X (#2)», «Saga X (libro 2)»: posición entre paréntesis al final.
+  const paren = text.match(
+    /^(.*?)\s*\(\s*(?:#|n[ºo°]\.?\s*|núm\.?\s*|num\.?\s*|book\s+|libro\s+|vol\.?\s*|volume\s+)?(\d+(?:[.,]\d+)?)\s*\)\s*$/i,
+  );
+  if (paren) {
+    const name = cleanSeriesName(paren[1]);
+    const position = toNumber(paren[2]);
+    if (name.length >= 2 && position != null && position > 0 && position <= 200) return { name, position };
+  }
   const parsed = parsePositionText(text);
-  if (parsed) return { name: parsed.name, position: parsed.position };
+  if (parsed) {
+    const name = cleanSeriesName(parsed.name);
+    if (isPlausibleSeriesName(name)) return { name, position: parsed.position };
+  }
   const name = cleanSeriesName(text);
-  return name ? { name, position: null } : null;
+  return isPlausibleSeriesName(name) ? { name, position: null } : null;
+}
+/**
+ * Descarta nombres que claramente no son una serie sino una colección
+ * editorial numerada o un resto («TEA Due -- 972», «Serie 12»).
+ */
+export function isPlausibleSeriesName(name: string): boolean {
+  const clean = String(name ?? '').trim();
+  if (clean.length < 2) return false;
+  if (/--|—|–/.test(clean) && /\d/.test(clean)) return false;
+  if (/\s\d+\s*$/.test(clean)) return false;
+  if (!/[a-zA-ZÀ-ÿ]/.test(clean)) return false;
+  return true;
 }
 export interface SeriesLabelInput {
   position: number | null;

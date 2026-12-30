@@ -66,6 +66,14 @@ export interface LibraryContextValue {
   createCollection: (input: { name: string; description?: string }) => Promise<Collection>;
   renameCollection: (collectionId: string, name: string) => Promise<void>;
   deleteCollection: (collectionId: string) => Promise<void>;
+  /** Crea (si hace falta) una etiqueta y la asigna al libro; sin duplicados normalizados. */
+  addTagToBook: (bookId: string, name: string) => Promise<{ tag: Tag; created: boolean; duplicate: boolean }>;
+  /** Quita una etiqueta de un libro. */
+  removeTagFromBook: (bookId: string, tagId: string) => Promise<void>;
+  /** Renombra una etiqueta del catálogo (se refleja en todos los libros). */
+  renameTag: (tagId: string, name: string) => Promise<Tag>;
+  /** Elimina una etiqueta del catálogo y de todos los libros. */
+  deleteTag: (tagId: string) => Promise<void>;
   removeBook: (bookId: string) => Promise<void>;
   /** Guarda la posición de lectura (locator, capítulo, porcentaje) y la refleja en el estado. */
   recordProgress: (bookId: string, position: libraryService.ReadingPositionInput) => Promise<ReadingProgress>;
@@ -109,6 +117,11 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const collectionsRef = useRef<Collection[]>([]);
   collectionsRef.current = collections;
   const [tags, setTags] = useState<Tag[]>([]);
+  // Espejos síncronos para encadenar acciones de etiquetas en el mismo evento.
+  const booksRef = useRef<Book[]>([]);
+  booksRef.current = books;
+  const tagsRef = useRef<Tag[]>([]);
+  tagsRef.current = tags;
   const [sources, setSources] = useState<LibrarySource[]>([]);
   const [progress, setProgress] = useState<ReadingProgress[]>([]);
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
@@ -277,6 +290,54 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     setCollections((prev) => prev.filter((item) => item.id !== collectionId));
   }, []);
 
+  const addTagToBook = useCallback(async (bookId: string, name: string) => {
+    const book = booksRef.current.find((item) => item.id === bookId);
+    if (!book) throw new Error('El libro ya no existe.');
+    const result = await libraryService.assignTagToBook(book, name);
+    if (result.book !== book) {
+      booksRef.current = booksRef.current.map((item) => (item.id === bookId ? result.book : item));
+      setBooks((prev) => prev.map((item) => (item.id === bookId ? result.book : item)));
+    }
+    if (result.created) {
+      tagsRef.current = [...tagsRef.current, result.tag];
+      setTags((prev) => [...prev, result.tag]);
+    }
+    return { tag: result.tag, created: result.created, duplicate: result.duplicate };
+  }, []);
+
+  const removeTagFromBook = useCallback(async (bookId: string, tagId: string) => {
+    const book = booksRef.current.find((item) => item.id === bookId);
+    if (!book) throw new Error('El libro ya no existe.');
+    const updated = await libraryService.removeTagFromBook(book, tagId);
+    if (updated !== book) {
+      booksRef.current = booksRef.current.map((item) => (item.id === bookId ? updated : item));
+      setBooks((prev) => prev.map((item) => (item.id === bookId ? updated : item)));
+    }
+  }, []);
+
+  const renameTag = useCallback(async (tagId: string, name: string) => {
+    const tag = tagsRef.current.find((item) => item.id === tagId);
+    if (!tag) throw new Error('La etiqueta ya no existe.');
+    const updated = await libraryService.renameTag(tag, name);
+    tagsRef.current = tagsRef.current.map((item) => (item.id === tagId ? updated : item));
+    setTags((prev) => prev.map((item) => (item.id === tagId ? updated : item)));
+    return updated;
+  }, []);
+
+  const deleteTag = useCallback(async (tagId: string) => {
+    await libraryService.deleteTag(tagId);
+    tagsRef.current = tagsRef.current.filter((item) => item.id !== tagId);
+    setTags((prev) => prev.filter((item) => item.id !== tagId));
+    booksRef.current = booksRef.current.map((book) =>
+      (book.tagIds ?? []).includes(tagId) ? { ...book, tagIds: book.tagIds.filter((id) => id !== tagId) } : book,
+    );
+    setBooks((prev) =>
+      prev.map((book) =>
+        (book.tagIds ?? []).includes(tagId) ? { ...book, tagIds: book.tagIds.filter((id) => id !== tagId) } : book,
+      ),
+    );
+  }, []);
+
   const removeBook = useCallback(async (bookId: string) => {
     await libraryService.removeBook(bookId);
     setBooks((prev) => prev.filter((item) => item.id !== bookId));
@@ -421,6 +482,10 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       createCollection,
       renameCollection,
       deleteCollection,
+      addTagToBook,
+      removeTagFromBook,
+      renameTag,
+      deleteTag,
       removeBook,
       recordProgress,
       addAnnotation,
@@ -463,6 +528,10 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       createCollection,
       renameCollection,
       deleteCollection,
+      addTagToBook,
+      removeTagFromBook,
+      renameTag,
+      deleteTag,
       removeBook,
       recordProgress,
       addAnnotation,

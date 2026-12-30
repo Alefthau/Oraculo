@@ -11,7 +11,7 @@ const ITEMS: Array<{ feature: FeatureId; icon: typeof CloudCog }> = [
   { feature: 'backup', icon: DatabaseBackup },
 ];
 
-/** Sincronización y copias de seguridad: preparadas, llegan en la Fase 13. */
+/** Sincronización y copias de seguridad: próximamente. */
 export function SincronizacionSection() {
   const [pending, setPending] = useState<FeatureId | null>(null);
 
@@ -19,7 +19,7 @@ export function SincronizacionSection() {
     <>
       <SettingsBlock
         title="Sincronización entre dispositivos"
-        description="Tu biblioteca vive en este dispositivo y funciona sin cuenta ni servidor. La sincronización será opcional y llegará más adelante."
+        description="Tu biblioteca vive en este dispositivo y funciona sin cuenta ni servidor. La sincronización será opcional y está pendiente; llegará próximamente."
       >
         <div className="pending-cards">
           {ITEMS.map(({ feature, icon: Icon }) => {
@@ -32,7 +32,7 @@ export function SincronizacionSection() {
                 <div className="pending-card__body">
                   <div className="pending-card__head">
                     <h4 className="pending-card__title">{info.title}</h4>
-                    <Badge tone="brass">Fase {info.phase}</Badge>
+                    <Badge tone="outline">Próximamente</Badge>
                   </div>
                   <p className="pending-card__text">{info.summary}</p>
                 </div>

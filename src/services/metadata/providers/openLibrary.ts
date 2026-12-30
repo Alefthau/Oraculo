@@ -21,6 +21,7 @@ import { providerCacheRepository } from '@/storage/repositories';
 import { ProviderError } from './errors';
 import { isbn13To10, normalizeLanguage, normalizeText, parseFileName, splitTitle, toIsbn13, yearFromDate } from '../normalize';
 import { parseProviderSeries } from '../series';
+import { inferCategoryFromSubjects } from '../categories';
 
 export const OPEN_LIBRARY_ID = 'openlibrary';
 export const OPEN_LIBRARY_NAME = 'Open Library';
@@ -33,7 +34,7 @@ export const OPEN_LIBRARY_RETRY_BASE_MS = 300;
 export const OPEN_LIBRARY_CIRCUIT_THRESHOLD = 5;
 export const OPEN_LIBRARY_CIRCUIT_COOLDOWN_MS = 60_000;
 const SEARCH_FIELDS =
-  'key,title,subtitle,author_name,first_publish_year,cover_i,edition_key,isbn,series,publisher,language,number_of_pages_median';
+  'key,title,subtitle,author_name,first_publish_year,cover_i,edition_key,isbn,series,publisher,language,number_of_pages_median,subject';
 
 export interface ProviderCache {
   get(id: string): Promise<ProviderCacheEntry | undefined>;
@@ -249,6 +250,35 @@ interface SearchDoc {
   publisher?: unknown;
   language?: unknown;
   number_of_pages_median?: unknown;
+  subject?: unknown;
+}
+/**
+ * Deduce la serie de una obra a partir de la lista de sus ediciones
+ * (`/works/{id}/editions.json`): solo acepta un nombre de serie que
+ * compartan al menos dos ediciones (una edición suelta puede ser una
+ * colección editorial numerada) y toma la posición más frecuente.
+ */
+export function inferSeriesFromEditions(entries: unknown): { name: string; position?: number } | undefined {
+  if (!Array.isArray(entries)) return undefined;
+  const byName = new Map<string, { name: string; count: number; positions: Map<number, number> }>();
+  for (const entry of entries) {
+    if (!isRecord(entry)) continue;
+    const parsed = parseProviderSeries(asStringArray(entry.series)[0]);
+    if (!parsed) continue;
+    const key = normalizeText(parsed.name);
+    if (!key) continue;
+    let row = byName.get(key);
+    if (!row) {
+      row = { name: parsed.name, count: 0, positions: new Map() };
+      byName.set(key, row);
+    }
+    row.count += 1;
+    if (parsed.position != null) row.positions.set(parsed.position, (row.positions.get(parsed.position) ?? 0) + 1);
+  }
+  const best = [...byName.values()].sort((a, b) => b.count - a.count)[0];
+  if (!best || best.count < 2) return undefined;
+  const position = [...best.positions.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+  return { name: best.name, position };
 }
 function coverUrlFor(coverId: number | undefined): string | undefined {
   return coverId ? `${OPEN_LIBRARY_COVERS}/b/id/${coverId}-L.jpg?default=false` : undefined;
@@ -281,6 +311,7 @@ function candidateFromDoc(doc: SearchDoc, query: ProviderQuery): CanonicalCandid
     pageCount: asNumber(doc.number_of_pages_median),
     coverId,
     coverUrl: coverUrlFor(coverId),
+    category: inferCategoryFromSubjects(asStringArray(doc.subject)),
     seriesName: series?.name,
     seriesPosition: series?.position ?? undefined,
   };
@@ -337,6 +368,46 @@ async function searchDocs(
 export function createOpenLibraryProvider(depsInput: OpenLibraryDeps = {}): BookProvider & { resetCircuit: () => void } {
   const deps = resolveDeps(depsInput);
   const circuit: CircuitState = { failures: 0, openUntil: 0 };
+
+  /** Ficha de una edición concreta (`/books/{id}.json`); undefined si no existe o falla. */
+  async function fetchEditionRecord(
+    editionKey: string,
+    options: ProviderSearchOptions,
+  ): Promise<Record<string, unknown> | undefined> {
+    try {
+      const data = await requestJson(`${OPEN_LIBRARY_BASE}/books/${editionKey}.json`, deps, circuit, options);
+      return isRecord(data) ? data : undefined;
+    } catch (error) {
+      if (error instanceof ProviderError) return undefined;
+      throw error;
+    }
+  }
+  /** Serie mayoritaria entre las ediciones de una obra; undefined si no hay señal clara. */
+  async function seriesFromWorkEditions(
+    workRef: string,
+    options: ProviderSearchOptions,
+  ): Promise<{ name: string; position?: number } | undefined> {
+    try {
+      const data = await requestJson(`${OPEN_LIBRARY_BASE}${workRef}/editions.json?limit=100`, deps, circuit, options);
+      return isRecord(data) ? inferSeriesFromEditions(data.entries) : undefined;
+    } catch (error) {
+      if (error instanceof ProviderError) return undefined;
+      throw error;
+    }
+  }
+  /** Completa la serie de un candidato de búsqueda mirando su edición y las ediciones de la obra. */
+  async function enrichCandidateSeries(
+    candidate: CanonicalCandidate,
+    options: ProviderSearchOptions,
+  ): Promise<{ name: string; position?: number } | undefined> {
+    if (candidate.editionKey) {
+      const edition = await fetchEditionRecord(candidate.editionKey, options);
+      const parsed = parseProviderSeries(edition ? asStringArray(edition.series)[0] : undefined);
+      if (parsed) return { name: parsed.name, position: parsed.position ?? undefined };
+    }
+    if (candidate.workKey) return seriesFromWorkEditions(candidate.workKey, options);
+    return undefined;
+  }
 
   async function lookupIsbn(isbn: string, options: ProviderSearchOptions = {}): Promise<CanonicalCandidate | null> {
     const isbn13 = toIsbn13(isbn);
@@ -429,6 +500,18 @@ export function createOpenLibraryProvider(depsInput: OpenLibraryDeps = {}): Book
         if (seriesPosition == null && parsed.position != null) seriesPosition = parsed.position;
       }
     }
+    // Si ni la obra ni esta edición traen serie, se mira el resto de ediciones de la obra.
+    if (!seriesName && workRef) {
+      const fromEditions = await seriesFromWorkEditions(workRef, options);
+      if (fromEditions) {
+        seriesName = fromEditions.name;
+        if (seriesPosition == null) seriesPosition = fromEditions.position;
+      }
+    }
+    const category = inferCategoryFromSubjects([
+      ...(work ? asStringArray(work.subjects) : []),
+      ...asStringArray(edition.subjects),
+    ]);
     const covers = Array.isArray(edition.covers) ? edition.covers : [];
     const workCovers = work && Array.isArray(work.covers) ? work.covers : [];
     const coverId =
@@ -455,6 +538,7 @@ export function createOpenLibraryProvider(depsInput: OpenLibraryDeps = {}): Book
       description: descriptionText(edition.description) ?? (work ? descriptionText(work.description) : undefined),
       coverId,
       coverUrl: coverUrlFor(coverId),
+      category,
       seriesName,
       seriesPosition,
     };
@@ -485,7 +569,21 @@ export function createOpenLibraryProvider(depsInput: OpenLibraryDeps = {}): Book
       }
       if (results.length > 0) break;
     }
-    return results.slice(0, limit);
+    const top = results.slice(0, limit);
+    // Los dos primeros candidatos sin serie se completan con la edición o las
+    // ediciones de la obra; un fallo aquí nunca invalida la búsqueda.
+    for (const candidate of top.filter((item) => !item.seriesName).slice(0, 2)) {
+      try {
+        const series = await enrichCandidateSeries(candidate, options);
+        if (series) {
+          candidate.seriesName = series.name;
+          if (candidate.seriesPosition == null) candidate.seriesPosition = series.position;
+        }
+      } catch (error) {
+        if (options.signal?.aborted) throw error;
+      }
+    }
+    return top;
   }
 
   return {

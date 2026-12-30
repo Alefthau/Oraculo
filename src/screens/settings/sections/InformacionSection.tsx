@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Download, Feather, Info, Library, Smartphone } from 'lucide-react';
-import { Badge, StatusPill } from '@/components/ui/Badge';
+import { StatusPill } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { LogoMark } from '@/components/ui/Logo';
 import { useToast } from '@/components/ui/Toast';
@@ -67,10 +67,9 @@ export function InformacionSection() {
           <h3 className="about-card__name">{copy.meta.name}</h3>
           <p className="about-card__tagline">{copy.meta.tagline} · {copy.meta.description}</p>
           <p className="about-card__meta">
-            Versión {version} · Fase {copy.meta.phase} de {copy.meta.totalPhases} · {buildLabel}
+            Versión {version} · {buildLabel}
           </p>
         </div>
-        <Badge tone="accent">Fase {copy.meta.phase} · {copy.meta.phaseTitle}</Badge>
       </div>
 
       <SettingsBlock title="Aplicación" description="Datos de esta instalación de Pliego.">
@@ -80,10 +79,8 @@ export function InformacionSection() {
             <dd>{version}</dd>
           </div>
           <div className="detail-list__row">
-            <dt>Fase de la hoja de ruta</dt>
-            <dd>
-              {copy.meta.phase} de {copy.meta.totalPhases} · {copy.meta.phaseTitle}
-            </dd>
+            <dt>Compilación</dt>
+            <dd>{buildLabel}</dd>
           </div>
           <div className="detail-list__row">
             <dt>Idioma</dt>

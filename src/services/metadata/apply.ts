@@ -27,11 +27,11 @@ import type {
   Work,
   WorkSeries,
 } from '@/models';
-import { METADATA_FIELDS, METADATA_FIELD_LABELS, METADATA_SOURCE_LABELS, toSortName } from '@/models';
+import { METADATA_FIELDS, METADATA_FIELD_LABELS, METADATA_SOURCE_LABELS, matchBookCategory, toSortName } from '@/models';
 import type { StoreName, TransactionContext } from '@/storage/db';
 import { runTransaction } from '@/storage/db';
 import { newId } from '@/utils/id';
-import { normalizeAuthorName, normalizeSeriesName, toIsbn13 } from './normalize';
+import { normalizeAuthorName, normalizeIsbn, normalizeLanguage, normalizeSeriesName, toIsbn13, yearFromDate } from './normalize';
 import { cleanSeriesName, deriveSeriesLabel, detectSeriesFromTitle, formatPosition, isOmnibusTitle, pickSeriesMatch } from './series';
 import { coverFileRef } from './coverRefs';
 
@@ -368,6 +368,11 @@ export async function applyCandidateToBook(
         });
       } else noteSkipped('pageCount');
     }
+    const category = candidate.category ? matchBookCategory(candidate.category) : undefined;
+    if (category) {
+      if (canApply('category')) await mark('category', category, () => (patch.category = category));
+      else noteSkipped('category');
+    }
     if (options.cover?.sha256) {
       if (canApply('cover')) {
         const sha = options.cover.sha256;
@@ -678,6 +683,166 @@ export async function applyPatternSeries(bookId: ID): Promise<ManualSeriesResult
     await tx.put('books', next);
     await writeFieldSource(tx, bookId, 'series', value, 'pattern', undefined, draft.confidence, nowIso);
     return { book: next, series, link, label };
+  });
+}
+/** Campos de la ficha que se pueden editar a mano en la tabla de metadatos. */
+export const MANUAL_EDITABLE_FIELDS: MetadataField[] = [
+  'title',
+  'subtitle',
+  'authors',
+  'publisher',
+  'publicationDate',
+  'language',
+  'isbn',
+  'description',
+  'pageCount',
+  'category',
+];
+export interface ManualFieldResult {
+  book: Book;
+  /** Fila de procedencia guardada; ausente si el campo se ha vaciado. */
+  fieldSource?: FieldSource;
+}
+function splitAuthorNames(raw: string): string[] {
+  return raw
+    .split(/[;\n]+|,\s*/)
+    .map((name) => name.trim().replace(/\s+/g, ' '))
+    .filter(Boolean);
+}
+/**
+ * Guarda a mano un campo de la ficha desde la tabla de metadatos. El campo
+ * queda bloqueado automáticamente para que una búsqueda posterior no lo pise
+ * y su procedencia pasa a «Manual». Con el valor vacío se limpia el campo y su
+ * procedencia (el bloqueo, si lo había, se conserva tal cual).
+ */
+export async function saveManualField(bookId: ID, field: MetadataField, rawValue: string): Promise<ManualFieldResult> {
+  if (!MANUAL_EDITABLE_FIELDS.includes(field)) {
+    throw new MetadataApplyError('invalid', 'Ese campo no se puede editar a mano en la tabla.');
+  }
+  return runTransaction(['books', 'authors', 'fieldSources'], 'readwrite', async (tx) => {
+    const nowIso = isoNow();
+    const book = await tx.get<Book>('books', bookId);
+    if (!book) throw new MetadataApplyError('book_not_found', 'El libro ya no existe en la biblioteca.');
+    const value = String(rawValue ?? '').replace(/\s+/g, ' ').trim();
+    const locked = new Set(book.lockedFields ?? []);
+    const patch: Partial<Book> = {};
+    let stored = value;
+    if (field === 'title' && !value) {
+      throw new MetadataApplyError('invalid', 'El título no puede quedar vacío.');
+    }
+    if (!value) {
+      switch (field) {
+        case 'title':
+          break;
+        case 'subtitle':
+          patch.subtitle = undefined;
+          break;
+        case 'authors':
+          patch.authorIds = [];
+          break;
+        case 'publisher':
+          patch.publisher = undefined;
+          break;
+        case 'publicationDate':
+          patch.publicationDate = undefined;
+          patch.publishYear = undefined;
+          break;
+        case 'language':
+          patch.language = undefined;
+          break;
+        case 'isbn':
+          patch.isbn = undefined;
+          break;
+        case 'description':
+          patch.description = undefined;
+          break;
+        case 'pageCount':
+          patch.metadata = { ...(book.metadata ?? {}), pageCount: undefined };
+          break;
+        case 'category':
+          patch.category = undefined;
+          break;
+        default:
+          break;
+      }
+      const next: Book = { ...book, ...patch, updatedAt: nowIso };
+      await tx.put('books', next);
+      await tx.remove('fieldSources', `${bookId}:${field}`);
+      return { book: next };
+    }
+    switch (field) {
+      case 'title':
+        patch.title = value;
+        break;
+      case 'subtitle':
+        patch.subtitle = value;
+        break;
+      case 'authors': {
+        const names = uniqueStrings(splitAuthorNames(value));
+        const { ids } = await ensureAuthors(tx, names);
+        patch.authorIds = ids;
+        stored = names.join(', ');
+        break;
+      }
+      case 'publisher':
+        patch.publisher = value;
+        break;
+      case 'publicationDate': {
+        const year = yearFromDate(value);
+        patch.publicationDate = value;
+        patch.publishYear = year;
+        stored = String(year ?? value);
+        break;
+      }
+      case 'language': {
+        const language = normalizeLanguage(value);
+        if (!language) throw new MetadataApplyError('invalid', 'Indica un idioma válido (por ejemplo «es» o «español»).');
+        patch.language = language;
+        stored = language;
+        break;
+      }
+      case 'isbn': {
+        const normalized = normalizeIsbn(value);
+        if (!normalized) throw new MetadataApplyError('invalid', 'El ISBN debe tener 10 o 13 dígitos.');
+        const isbn13 = toIsbn13(normalized) ?? normalized;
+        patch.isbn = isbn13;
+        stored = isbn13;
+        break;
+      }
+      case 'description':
+        patch.description = value;
+        break;
+      case 'pageCount': {
+        const pages = Number.parseInt(value.replace(/[^0-9]/g, ''), 10);
+        if (!Number.isFinite(pages) || pages <= 0) {
+          throw new MetadataApplyError('invalid', 'Las páginas deben ser un número mayor que cero.');
+        }
+        patch.metadata = { ...(book.metadata ?? {}), pageCount: pages };
+        stored = String(pages);
+        break;
+      }
+      case 'category': {
+        const category = matchBookCategory(value);
+        if (!category) throw new MetadataApplyError('invalid', 'Elige una categoría de la lista.');
+        patch.category = category;
+        stored = category;
+        break;
+      }
+      default:
+        break;
+    }
+    locked.add(field);
+    const next: Book = {
+      ...book,
+      ...patch,
+      lockedFields: Array.from(locked),
+      metadataStatus: 'matched',
+      updatedAt: nowIso,
+    };
+    await tx.put('books', next);
+    await writeFieldSource(tx, bookId, field, stored, 'manual', undefined, 100, nowIso);
+    const fieldSource = await tx.get<FieldSource>('fieldSources', `${bookId}:${field}`);
+    return { book: next, fieldSource };
   });
 }
 /** Texto legible de la fuente de un campo («Open Library», «Manual»…). */

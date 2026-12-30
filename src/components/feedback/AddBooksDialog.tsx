@@ -7,7 +7,7 @@ import { Dialog } from '@/components/ui/Dialog';
 import { useToast } from '@/components/ui/Toast';
 import { useLibrary } from '@/library/LibraryContext';
 import { SUPPORTED_IMPORT_ACCEPT, importLocalFiles, type ImportResult } from '@/services/import/localImporter';
-import { IMPORT_FORMATS_BY_PHASE, type ImportFormatInfo } from '@/services/library/importFormats';
+import { IMPORT_FORMATS_READY } from '@/services/library/importFormats';
 import { ROUTES } from '@/navigation/routes';
 import { cn } from '@/utils/cn';
 
@@ -152,15 +152,6 @@ export function AddBooksDialog({
     void importFiles(event.dataTransfer.files);
   };
 
-  const isActive = (format: ImportFormatInfo) => format.available;
-  const groups = IMPORT_FORMATS_BY_PHASE.map((group) => ({
-    phase: group.phase,
-    available: group.formats.filter(isActive),
-  }));
-  const available = groups
-    .filter((group) => group.available.length > 0)
-    .map((group) => ({ phase: group.phase, formats: group.available, ready: true }));
-
   return (
     <Dialog
       open={open}
@@ -255,23 +246,21 @@ export function AddBooksDialog({
       )}
 
       <div className="format-groups">
-        {available.map((group) => (
-          <div key={group.phase} className="format-group">
-            <div className="format-group__head">
-              <span className="format-group__title">{group.ready ? 'Disponible ahora' : 'Próximamente'}</span>
-              <Badge tone={group.ready ? 'success' : 'outline'}>Fase {group.phase}</Badge>
-            </div>
-            <ul className="format-list">
-              {group.formats.map((format) => (
-                <li key={format.format} className="format-list__item">
-                  <span className="format-list__label">{format.label}</span>
-                  <span className="format-list__ext">{format.extensions.join(' · ')}</span>
-                  {format.note && <span className="format-list__note">{format.note}</span>}
-                </li>
-              ))}
-            </ul>
+        <div className="format-group">
+          <div className="format-group__head">
+            <span className="format-group__title">Disponible ahora</span>
+            <Badge tone="success">Importación local</Badge>
           </div>
-        ))}
+          <ul className="format-list">
+            {IMPORT_FORMATS_READY.map((format) => (
+              <li key={format.format} className="format-list__item">
+                <span className="format-list__label">{format.label}</span>
+                <span className="format-list__ext">{format.extensions.join(' · ')}</span>
+                {format.note && <span className="format-list__note">{format.note}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
     </Dialog>
   );

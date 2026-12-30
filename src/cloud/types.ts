@@ -3,8 +3,8 @@ import type { BookFormat } from '@/models';
 /**
  * Contratos para los proveedores de nube (Google Drive, Box).
  *
- * La interfaz de la aplicación solo conocerá este contrato; los proveedores
- * reales (OAuth + API) se añadirán en las fases 7 y 8 sin tocar las pantallas.
+ * La interfaz de la aplicación solo conoce este contrato; los proveedores
+ * reales (OAuth + API) se añadirán más adelante sin tocar las pantallas.
  */
 export type CloudProviderId = 'googleDrive' | 'box';
 
@@ -37,12 +37,9 @@ export interface CloudProvider {
 
 export class CloudNotAvailableError extends Error {
   readonly provider: CloudProviderId;
-  readonly phase: number;
-
-  constructor(provider: CloudProviderId, phase: number, message: string) {
+  constructor(provider: CloudProviderId, message: string) {
     super(message);
     this.name = 'CloudNotAvailableError';
     this.provider = provider;
-    this.phase = phase;
   }
 }

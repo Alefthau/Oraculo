@@ -27,6 +27,7 @@ export const METADATA_FIELDS = [
   'isbn',
   'description',
   'pageCount',
+  'category',
   'cover',
   'series',
 ] as const;
@@ -41,6 +42,7 @@ export const METADATA_FIELD_LABELS: Record<MetadataField, string> = {
   isbn: 'ISBN',
   description: 'Sinopsis',
   pageCount: 'Páginas',
+  category: 'Categoría',
   cover: 'Portada',
   series: 'Serie y posición',
 };
@@ -79,6 +81,8 @@ export interface CanonicalCandidate {
   description?: string;
   coverId?: number;
   coverUrl?: string;
+  /** Categoría inferida de las materias del proveedor (vacía si no hay señal). */
+  category?: string;
   seriesName?: string;
   seriesPosition?: number;
   seriesTotal?: number;

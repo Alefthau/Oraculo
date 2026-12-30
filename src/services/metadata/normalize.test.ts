@@ -61,6 +61,8 @@ describe('normalización de texto (ES/EN)', () => {
     expect(normalizeLanguage('en-US')).toBe('en');
     expect(normalizeLanguage('gre')).toBe('el');
     expect(normalizeLanguage('')).toBeUndefined();
+    expect(normalizeLanguage('und')).toBeUndefined();
+    expect(normalizeLanguage('zxx')).toBeUndefined();
     expect(languagesMatch('es', 'spa')).toBe(true);
     expect(languagesMatch('es', 'eng')).toBe(false);
     expect(languagesMatch('es', undefined)).toBe(false);

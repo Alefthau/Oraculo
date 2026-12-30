@@ -11,7 +11,7 @@ export interface DialogProps {
   open: boolean;
   onClose: () => void;
   title: string;
-  /** Línea breve bajo el título (por ejemplo «Fase 4 · Próximamente»). */
+  /** Línea breve bajo el título (por ejemplo «Próximamente»). */
   description?: string;
   icon?: ReactNode;
   children?: ReactNode;

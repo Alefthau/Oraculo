@@ -57,16 +57,16 @@ beforeEach(async () => {
   await deleteDatabase();
 });
 
-describe('migración aditiva de IndexedDB v5 → v6', () => {
+describe('migración aditiva de IndexedDB v5 → v7', () => {
   it('conserva los libros de la versión anterior y añade los almacenes nuevos', async () => {
     await createVersion5Database('El nombre del viento');
     const db = await openDatabase();
-    expect(DB_VERSION).toBe(6);
-    expect(db.version).toBe(6);
+    expect(DB_VERSION).toBe(7);
+    expect(db.version).toBe(7);
     const names = Array.from(db.objectStoreNames);
     for (const store of Object.values(STORES)) expect(names).toContain(store);
     // Los almacenes nuevos existen y están vacíos.
-    for (const store of ['works', 'editions', 'series', 'workSeries', 'coverFiles', 'externalIds', 'fieldSources', 'metadataJobs', 'providerCache']) {
+    for (const store of ['works', 'editions', 'series', 'workSeries', 'coverFiles', 'externalIds', 'fieldSources', 'metadataJobs', 'providerCache', 'diaryEntries']) {
       expect(names).toContain(store);
     }
     const book = await booksRepository.get('book-1');
@@ -74,6 +74,10 @@ describe('migración aditiva de IndexedDB v5 → v6', () => {
     expect(await authorsRepository.getAll()).toHaveLength(1);
     expect(await worksRepository.getAll()).toEqual([]);
     expect(await workSeriesRepository.getAll()).toEqual([]);
+    // El almacén del diario (versión 7) nace vacío y con sus índices.
+    const diaryTx = db.transaction('diaryEntries', 'readonly');
+    expect(Array.from(diaryTx.objectStore('diaryEntries').indexNames).sort()).toEqual(['createdAt', 'updatedAt']);
+    expect(diaryTx.objectStore('diaryEntries').keyPath).toBe('id');
   });
 
   it('los índices nuevos permiten consultar por obra, serie, estado y caducidad', async () => {

@@ -5,6 +5,7 @@ import type {
   BookFile,
   Collection,
   CoverFile,
+  DiaryEntry,
   Edition,
   ExternalId,
   FieldSource,
@@ -72,6 +73,8 @@ export const translationBlocksRepository = {
 };
 /** Glosario global: términos original → traducción preferida. */
 export const glossaryRepository = createRepository<GlossaryEntry>(STORES.glossary);
+/** Entradas del diario personal (versión 7). */
+export const diaryRepository = createRepository<DiaryEntry>(STORES.diaryEntries);
 
 // ---- Metadatos, series y portadas (versión 6) ----
 export const worksRepository = createRepository<Work>(STORES.works);

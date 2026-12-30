@@ -107,6 +107,8 @@ export interface Book {
   fileName?: string;
   /** Año de publicación como número (derivado de publicationDate si falta). */
   publishYear?: number;
+  /** Categoría de clasificación (lista fija de 40 en `BOOK_CATEGORIES`). */
+  category?: string;
 }
 
 export interface BookMetadata {

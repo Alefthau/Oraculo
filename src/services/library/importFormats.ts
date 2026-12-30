@@ -1,30 +1,27 @@
 import type { BookFormat } from '@/models';
 
 /**
- * Formatos de importación de la hoja de ruta. «Añadir libros» lee esta lista:
- * todos los que aparecen se importan y se leen de verdad; `available` se
- * mantiene para distinguir futuros formatos pendientes. Los textos de `note`
- * se muestran tal cual en el diálogo.
+ * Formatos de importación. «Añadir libros» lee esta lista: todos los que
+ * aparecen se importan y se leen de verdad; `available` se mantiene para
+ * distinguir futuros formatos pendientes. Los textos de `note` se muestran tal
+ * cual en el diálogo.
  */
 export interface ImportFormatInfo {
   format: BookFormat;
   label: string;
   extensions: string[];
-  /** Fase de la hoja de ruta en la que se activa. */
-  phase: number;
   /** true si la app ya importa y lee este formato. */
   available: boolean;
   note?: string;
 }
 
 export const IMPORT_FORMATS: ImportFormatInfo[] = [
-  { format: 'epub', label: 'EPUB', extensions: ['.epub'], phase: 4, available: true, note: 'Disponible: se importa y se lee en la app' },
-  { format: 'pdf', label: 'PDF', extensions: ['.pdf'], phase: 5, available: true, note: 'Disponible: se importa y se lee en la app' },
+  { format: 'epub', label: 'EPUB', extensions: ['.epub'], available: true, note: 'Disponible: se importa y se lee en la app' },
+  { format: 'pdf', label: 'PDF', extensions: ['.pdf'], available: true, note: 'Disponible: se importa y se lee en la app' },
   {
     format: 'txt',
     label: 'TXT',
     extensions: ['.txt'],
-    phase: 5,
     available: true,
     note: 'Disponible: texto con detección de codificación; se convierte a EPUB al importar',
   },
@@ -32,7 +29,6 @@ export const IMPORT_FORMATS: ImportFormatInfo[] = [
     format: 'markdown',
     label: 'Markdown',
     extensions: ['.md', '.markdown'],
-    phase: 5,
     available: true,
     note: 'Disponible: se convierte a EPUB al importar (sin ejecutar HTML)',
   },
@@ -40,7 +36,6 @@ export const IMPORT_FORMATS: ImportFormatInfo[] = [
     format: 'fb2',
     label: 'FB2',
     extensions: ['.fb2'],
-    phase: 5,
     available: true,
     note: 'Disponible: se convierte a EPUB al importar, con portada e imágenes',
   },
@@ -48,7 +43,6 @@ export const IMPORT_FORMATS: ImportFormatInfo[] = [
     format: 'cbz',
     label: 'Cómic CBZ',
     extensions: ['.cbz'],
-    phase: 5,
     available: true,
     note: 'Disponible: lector de cómics con página a página, doble página y miniaturas',
   },
@@ -56,7 +50,6 @@ export const IMPORT_FORMATS: ImportFormatInfo[] = [
     format: 'cbr',
     label: 'Cómic CBR',
     extensions: ['.cbr'],
-    phase: 5,
     available: true,
     note: 'Disponible: lector de cómics con motor RAR incluido (libarchive.js, MIT)',
   },
@@ -64,7 +57,6 @@ export const IMPORT_FORMATS: ImportFormatInfo[] = [
     format: 'docx',
     label: 'DOCX',
     extensions: ['.docx'],
-    phase: 5,
     available: true,
     note: 'Disponible: se convierte a EPUB al importar; el DOCX original se conserva',
   },
@@ -72,17 +64,10 @@ export const IMPORT_FORMATS: ImportFormatInfo[] = [
     format: 'rtf',
     label: 'RTF',
     extensions: ['.rtf'],
-    phase: 5,
     available: true,
     note: 'Disponible: conversión básica a EPUB (sin tablas ni imágenes)',
   },
 ];
 
-export const IMPORT_FORMATS_BY_PHASE: Array<{ phase: number; formats: ImportFormatInfo[] }> = IMPORT_FORMATS.reduce<
-  Array<{ phase: number; formats: ImportFormatInfo[] }>
->((groups, item) => {
-  const group = groups.find((entry) => entry.phase === item.phase);
-  if (group) group.formats.push(item);
-  else groups.push({ phase: item.phase, formats: [item] });
-  return groups;
-}, []);
+/** Formatos disponibles ahora mismo, agrupados para el diálogo «Añadir libros». */
+export const IMPORT_FORMATS_READY: ImportFormatInfo[] = IMPORT_FORMATS.filter((item) => item.available);

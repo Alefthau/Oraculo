@@ -84,7 +84,7 @@ export function AppShell() {
             </NavLink>
           </nav>
           <p className="sidebar__version">
-            Pliego {copy.meta.version} · Fase {copy.meta.phase} de {copy.meta.totalPhases}
+            Pliego {copy.meta.version}
           </p>
         </div>
       </aside>

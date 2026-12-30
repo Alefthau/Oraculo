@@ -69,7 +69,7 @@ const INFO: Record<PdfErrorCode, PdfErrorInfo> = {
   },
   unsupported: {
     title: 'Formato no admitido por el lector PDF',
-    message: 'El lector PDF solo abre archivos PDF. El resto de formatos llegará en fases posteriores.',
+    message: 'El lector PDF solo abre archivos PDF. Para otros formatos, abre el libro desde la biblioteca con su lector correspondiente.',
     canRetry: false,
     needsPassword: false,
   },

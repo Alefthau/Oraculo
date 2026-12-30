@@ -4392,3 +4392,115 @@ a.collection-card--compact:hover .cover-stack__item--2 {
     max-width: 16ch;
   }
 }
+
+/* ---------- Etiquetas editables de la ficha (0.12.0) ---------- */
+.tag-editor {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.tag-list--editable {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tag--editable {
+  padding: 3px 5px 3px 12px;
+  gap: 2px;
+  max-width: 100%;
+}
+.tag__name {
+  overflow-wrap: anywhere;
+}
+.tag__action,
+.tag__remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.tag__action:hover,
+.tag__remove:hover {
+  background: var(--surface);
+  color: var(--ink);
+}
+.tag__remove:hover {
+  color: var(--danger);
+}
+.tag__action:focus-visible,
+.tag__remove:focus-visible,
+.tag-suggest__item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.tag__edit {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.tag__input {
+  width: 150px;
+  max-width: 100%;
+}
+.tag-add {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  width: min(100%, 460px);
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+.tag-add__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tag-add__row .input {
+  flex: 1;
+  min-width: 0;
+}
+.tag-suggest {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tag-suggest__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.tag-suggest__item:hover {
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+.tag-add__hint {
+  margin: 0;
+  font-size: var(--text-xs);
+  line-height: 1.45;
+  color: var(--ink-3);
+}

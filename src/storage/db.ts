@@ -8,7 +8,7 @@
  */
 
 export const DB_NAME = 'folio';
-export const DB_VERSION = 6;
+export const DB_VERSION = 7;
 export const STORES = {
   books: 'books',
   files: 'files',
@@ -58,6 +58,9 @@ export const STORES = {
   metadataJobs: 'metadataJobs',
   /** Respuestas JSON brutas de los proveedores, con TTL de 30 días. */
   providerCache: 'providerCache',
+  // ---- Diario personal (versión 7, aditivo) ----
+  /** Entradas del diario: título, HTML saneado, texto plano y fechas. */
+  diaryEntries: 'diaryEntries',
 } as const;
 
 export type StoreName = (typeof STORES)[keyof typeof STORES];
@@ -166,6 +169,12 @@ function upgradeDatabase(db: IDBDatabase): void {
   if (!db.objectStoreNames.contains(STORES.providerCache)) {
     const providerCache = db.createObjectStore(STORES.providerCache, { keyPath: 'id' });
     providerCache.createIndex('expiresAt', 'expiresAt');
+  }
+  // Versión 7 (aditivo): entradas del diario, sin tocar ningún almacén anterior.
+  if (!db.objectStoreNames.contains(STORES.diaryEntries)) {
+    const diary = db.createObjectStore(STORES.diaryEntries, { keyPath: 'id' });
+    diary.createIndex('updatedAt', 'updatedAt');
+    diary.createIndex('createdAt', 'createdAt');
   }
 }
 

@@ -12,6 +12,7 @@ import {
   type LibrarySource,
   type ReadingProgress,
   type ReadingStatus,
+  type Tag,
   type TranslationSegment,
 } from '@/models';
 import {
@@ -45,6 +46,7 @@ import {
 import { removeBookTranslations } from '@/services/translations/translationService';
 import { clearLibraryData } from '@/storage/repositories';
 import { buildDemoLibrary, DEMO_ID_PREFIX } from '@/library/demo/demoLibrary';
+import { cleanTagName, findTagByName, tagKey } from '@/services/library/tags';
 import { newId } from '@/utils/id';
 
 /** Identificador fijo de la biblioteca del propio dispositivo. */
@@ -467,4 +469,69 @@ export async function deleteTranslationSegment(segmentId: string): Promise<void>
 }
 export async function deleteBookTranslations(bookId: string): Promise<void> {
   await removeBookTranslations(bookId);
+}
+
+// -------------------------------------------------------------- etiquetas ---
+export interface AssignTagResult {
+  book: Book;
+  tag: Tag;
+  /** true si la etiqueta se ha creado ahora (no existía). */
+  created: boolean;
+  /** true si el libro ya la tenía y no se ha tocado. */
+  duplicate: boolean;
+}
+
+/**
+ * Añade una etiqueta a un libro. Si ya existe una etiqueta con el mismo nombre
+ * normalizado (sin mayúsculas ni acentos) se reutiliza; si no, se crea. Nunca
+ * duplica la asignación en el libro.
+ */
+export async function assignTagToBook(book: Book, rawName: string): Promise<AssignTagResult> {
+  const name = cleanTagName(rawName);
+  if (!name || !tagKey(name)) throw new Error('La etiqueta necesita un nombre.');
+  const tags = await tagsRepository.getAll();
+  let tag = findTagByName(tags, name);
+  let created = false;
+  if (!tag) {
+    tag = { id: newId('tag'), name };
+    await tagsRepository.save(tag);
+    created = true;
+  }
+  const current = book.tagIds ?? [];
+  if (current.includes(tag.id)) return { book, tag, created, duplicate: true };
+  const updated: Book = { ...book, tagIds: [...current, tag.id], updatedAt: nowIso() };
+  await booksRepository.save(updated);
+  return { book: updated, tag, created, duplicate: false };
+}
+
+/** Quita una etiqueta de un libro (la etiqueta sigue existiendo en el catálogo). */
+export async function removeTagFromBook(book: Book, tagId: string): Promise<Book> {
+  const current = book.tagIds ?? [];
+  if (!current.includes(tagId)) return book;
+  const updated: Book = { ...book, tagIds: current.filter((id) => id !== tagId), updatedAt: nowIso() };
+  await booksRepository.save(updated);
+  return updated;
+}
+
+/** Renombra una etiqueta del catálogo; rechaza nombres que choquen con otra. */
+export async function renameTag(tag: Tag, rawName: string): Promise<Tag> {
+  const name = cleanTagName(rawName);
+  if (!name || !tagKey(name)) throw new Error('La etiqueta necesita un nombre.');
+  const tags = await tagsRepository.getAll();
+  const clash = findTagByName(tags, name);
+  if (clash && clash.id !== tag.id) throw new Error(`Ya existe una etiqueta llamada «${clash.name}».`);
+  const updated: Tag = { ...tag, name };
+  await tagsRepository.save(updated);
+  return updated;
+}
+
+/** Elimina una etiqueta del catálogo y la quita de todos los libros. */
+export async function deleteTag(tagId: string): Promise<void> {
+  const books = await booksRepository.getAll();
+  for (const book of books) {
+    if ((book.tagIds ?? []).includes(tagId)) {
+      await booksRepository.save({ ...book, tagIds: book.tagIds.filter((id) => id !== tagId), updatedAt: nowIso() });
+    }
+  }
+  await tagsRepository.remove(tagId);
 }

@@ -3,7 +3,9 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   Bookmark,
   BookOpen,
+  ChevronDown,
   ChevronLeft,
+  ChevronUp,
   Download,
   FolderPlus,
   Globe,
@@ -21,6 +23,7 @@ import { ProgressRing } from '@/components/ui/Progress';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/States';
 import { useToast } from '@/components/ui/Toast';
 import { BookCover } from '@/components/book/BookCover';
+import { TagEditor } from '@/components/book/TagEditor';
 import { CollectionPickerDialog } from '@/components/feedback/CollectionPickerDialog';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { PendingFeatureDialog } from '@/components/feedback/PendingFeatureDialog';
@@ -31,7 +34,7 @@ import { SeriesEditor } from '@/components/metadata/SeriesEditor';
 import { TranslateBookDialog } from '@/components/translation/TranslateBookDialog';
 import { TranslationJobsPanel } from '@/components/translation/TranslationJobsPanel';
 import { useLibrary } from '@/library/LibraryContext';
-import { getAuthorLine, getBookProgressPercent, getTagNames } from '@/library/selectors';
+import { getAuthorLine, getBookProgressPercent } from '@/library/selectors';
 import {
   ANNOTATION_COLORS,
   ANNOTATION_TYPE_LABELS,
@@ -50,6 +53,8 @@ import { bookTextAnnotations, normalizeAnnotationColor, sortAnnotations } from '
 import type { FeatureId } from '@/translations';
 import { formatBytes, formatDate, formatLanguage, formatPublicationDate, formatRelativeDate } from '@/utils/format';
 import { bookSegments } from '@/services/translations/translationService';
+import { seriesSummaryForBook } from '@/services/metadata/seriesSelectors';
+import { formatPosition } from '@/services/metadata/series';
 import { TRANSLATION_SCOPE_LABELS } from '@/models';
 import { jobIsActive, jobsForBook } from '@/services/translations/book/jobView';
 import { translationQueue } from '@/services/translations/book/queue';
@@ -59,7 +64,6 @@ import { useMetadataQueue } from '@/services/metadata/useMetadataQueue';
 interface PendingState {
   feature: FeatureId;
   title?: string;
-  phase?: number;
   summary?: string;
   bullets?: string[];
 }
@@ -84,6 +88,8 @@ export function BookDetailScreen() {
     removeFromCollection,
     removeBook,
     clearBookTranslations,
+    series,
+    workSeries,
   } = library;
 
   const [pending, setPending] = useState<PendingState | null>(null);
@@ -92,6 +98,7 @@ export function BookDetailScreen() {
   const [clearTranslationsOpen, setClearTranslationsOpen] = useState(false);
   const [translateOpen, setTranslateOpen] = useState(false);
   const [metadataOpen, setMetadataOpen] = useState(false);
+  const [metadataExpanded, setMetadataExpanded] = useState(false);
   const [reviewCandidate, setReviewCandidate] = useState<{ candidate: CanonicalCandidate; score?: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [clearBusy, setClearBusy] = useState(false);
@@ -101,6 +108,19 @@ export function BookDetailScreen() {
   const reviewRequested = searchParams.get('metadatos') === 'revisar';
 
   const book = useMemo(() => books.find((item) => item.id === bookId), [books, bookId]);
+  const metadataSummary = useMemo(() => {
+    if (!book) return 'Sin metadatos aplicados';
+    const parts: string[] = [];
+    const seriesSummary = seriesSummaryForBook(book, series, workSeries);
+    if (seriesSummary) {
+      const position = seriesSummary.link.position;
+      parts.push(`Serie: ${seriesSummary.series.name}${position != null ? ` · ${formatPosition(position)}` : ''}`);
+    }
+    if (book.category) parts.push(book.category);
+    if (parts.length > 0) return parts.join(' · ');
+    const hasMetadata = book.metadataStatus === 'matched' || (book.lockedFields?.length ?? 0) > 0;
+    return hasMetadata ? 'Sin serie ni categoría' : 'Sin metadatos aplicados';
+  }, [book, series, workSeries]);
   const translatedFrom = useMemo(
     () => (book?.originalBookId ? books.find((item) => item.id === book.originalBookId) : undefined),
     [book, books],
@@ -179,7 +199,6 @@ export function BookDetailScreen() {
   const authorLine = getAuthorLine(book, lookup);
   const percent = getBookProgressPercent(book, progressByBookId);
   const progress = progressByBookId[book.id];
-  const tags = getTagNames(book, lookup);
   const bookCollections = collections.filter((collection) => collection.bookIds.includes(book.id));
   const source = sources.find((item) => item.id === book.sourceId);
 
@@ -336,8 +355,8 @@ export function BookDetailScreen() {
   }
 
   const downloadSummary = book.isDemo
-    ? 'Los libros de demostración son fichas de ejemplo: no incluyen ningún archivo descargable. La descarga bajo demanda llegará al conectar fuentes en la nube (Fases 7 y 8).'
-    : 'La descarga bajo demanda se activará al conectar fuentes en la nube (Fases 7 y 8). Los libros de la biblioteca local ya están en este dispositivo.';
+    ? 'Los libros de demostración son fichas de ejemplo: no incluyen ningún archivo descargable. La descarga bajo demanda llegará al conectar fuentes en la nube (Google Drive y Box, próximamente).'
+    : 'La descarga bajo demanda llegará al conectar fuentes en la nube (Google Drive y Box, próximamente). Los libros de la biblioteca local ya están en este dispositivo.';
 
   return (
     <article className="detail">
@@ -412,7 +431,6 @@ export function BookDetailScreen() {
               variant="secondary"
               size="lg"
               icon={<Download size={17} />}
-              phase={7}
               onClick={() => setPending({ feature: 'download', summary: downloadSummary })}
             >
               Descargar
@@ -478,10 +496,32 @@ export function BookDetailScreen() {
           </div>
 
           <section className="detail-section detail-metadata" aria-labelledby="metadata-title">
-            <h2 id="metadata-title" className="detail-section__title">
-              Metadatos y series
-            </h2>
-            <MetadataFieldsTable book={book} />
+            <div className="detail-metadata__head">
+              <div className="detail-metadata__heading">
+                <h2 id="metadata-title" className="detail-section__title">
+                  Metadatos y series
+                </h2>
+                <p className="detail-metadata__summary" data-testid="metadata-summary">
+                  {metadataSummary}
+                </p>
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={metadataExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                aria-expanded={metadataExpanded}
+                aria-controls="metadata-panel"
+                data-testid="metadata-toggle"
+                onClick={() => setMetadataExpanded((value) => !value)}
+              >
+                {metadataExpanded ? 'Ocultar' : 'Ver metadatos y series'}
+              </Button>
+            </div>
+            {metadataExpanded && (
+              <div id="metadata-panel" className="detail-metadata__panel" data-testid="metadata-panel">
+                <MetadataFieldsTable book={book} />
+              </div>
+            )}
           </section>
 
           <div className="detail__columns">
@@ -655,17 +695,7 @@ export function BookDetailScreen() {
                 <h2 id="tags-title" className="detail-section__title">
                   Etiquetas
                 </h2>
-                {tags.length > 0 ? (
-                  <ul className="tag-list">
-                    {tags.map((tag) => (
-                      <li key={tag} className="tag">
-                        {tag}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="detail__muted">Sin etiquetas.</p>
-                )}
+                <TagEditor book={book} />
               </section>
             </div>
 
@@ -757,7 +787,6 @@ export function BookDetailScreen() {
       <PendingFeatureDialog
         feature={pending?.feature ?? null}
         title={pending?.title}
-        phase={pending?.phase}
         summary={pending?.summary}
         bullets={pending?.bullets}
         onClose={() => setPending(null)}

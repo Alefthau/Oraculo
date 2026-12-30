@@ -90,6 +90,9 @@ export function normalizeAuthorName(name: string): string {
 export function normalizeSeriesName(name: string): string {
   return stripLeadingArticle(normalizeText(name));
 }
+// Códigos de Open Library que no identifican un idioma: mejor dejarlo vacío que inventar «un».
+const UNKNOWN_LANGUAGES = new Set(['und', 'undetermined', 'unknown', 'zxx', 'mul', 'no linguistic content']);
+
 const LANGUAGE_ALIASES: Record<string, string> = {
   eng: 'en',
   english: 'en',
@@ -157,6 +160,7 @@ const LANGUAGE_ALIASES: Record<string, string> = {
 export function normalizeLanguage(value?: string | null): string | undefined {
   const clean = normalizeText(String(value ?? ''));
   if (!clean) return undefined;
+  if (UNKNOWN_LANGUAGES.has(clean)) return undefined;
   const direct = LANGUAGE_ALIASES[clean];
   if (direct) return direct;
   const first = clean.split(' ')[0];

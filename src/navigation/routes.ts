@@ -5,6 +5,9 @@ export const ROUTES = {
   book: (id: string) => `/book/${encodeURIComponent(id)}`,
   series: (id: string) => `/series/${encodeURIComponent(id)}`,
   collections: '/collections',
+  diary: '/diario',
+  diaryNew: '/diario/nueva',
+  diaryEntry: (id: string) => `/diario/${encodeURIComponent(id)}`,
   collection: (id: string) => `/collections/${encodeURIComponent(id)}`,
   sources: '/sources',
   sharedLibrary: '/compartir',
@@ -20,6 +23,7 @@ export const ROUTES = {
 export const ROUTE_PATTERNS = {
   book: '/book/:bookId',
   collection: '/collections/:collectionId',
+  diaryEntry: '/diario/:entryId',
   series: '/series/:seriesId',
   settingsSection: '/settings/:section',
   sourceBrowser: '/sources/:sourceId',

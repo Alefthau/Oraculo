@@ -33,6 +33,7 @@ import {
 import { isComicFormat, type Book } from '@/models/book';
 import { ROUTES } from '@/navigation/routes';
 import { deriveSeriesLabel } from '@/services/metadata/series';
+import { filterBooksByTag, sortTags, tagUsageCounts } from '@/services/library/tags';
 import { usePreferences } from '@/settings/PreferencesContext';
 import { copy } from '@/translations';
 
@@ -85,7 +86,7 @@ function LibrarySkeleton() {
 
 export function LibraryScreen() {
   const library = useLibrary();
-  const { status, error, books, collections, authorsById, tagsById, progressByBookId, reload, loadDemo, removeDemo } = library;
+  const { status, error, books, collections, authorsById, tagsById, tags, progressByBookId, reload, loadDemo, removeDemo } = library;
   const { series, workSeries } = library;
   const { preferences, updatePreferences } = usePreferences();
   const { toast } = useToast();
@@ -95,6 +96,7 @@ export function LibraryScreen() {
   const [addOpen, setAddOpen] = useState(false);
   const [batchOpen, setBatchOpen] = useState(false);
   const [onlyMissing, setOnlyMissing] = useState(false);
+  const [tagFilter, setTagFilter] = useState<string>('all');
   const [busyDemo, setBusyDemo] = useState(false);
 
   const lookup = useMemo(() => ({ authorsById, tagsById }), [authorsById, tagsById]);
@@ -111,13 +113,19 @@ export function LibraryScreen() {
     for (const key of LIBRARY_FILTERS) counts[key] = filterBooks(books, key, progressByBookId).length;
     return counts;
   }, [books, progressByBookId]);
-  const visibleBooks = useMemo(
-    () =>
-      filterBooks(sorted, filter, progressByBookId)
-        .filter((book) => matchesFormatFilter(book, formatFilter))
-        .filter((book) => !onlyMissing || needsMetadata(book)),
-    [sorted, filter, progressByBookId, formatFilter, onlyMissing],
-  );
+  const tagOptions = useMemo(() => {
+    const counts = tagUsageCounts(books);
+    const options = sortTags(tags)
+      .filter((tag) => (counts[tag.id] ?? 0) > 0)
+      .map((tag) => ({ value: tag.id, label: `${tag.name} (${counts[tag.id]})` }));
+    return [{ value: 'all', label: 'Todas las etiquetas' }, ...options];
+  }, [tags, books]);
+  const visibleBooks = useMemo(() => {
+    const base = filterBooks(sorted, filter, progressByBookId)
+      .filter((book) => matchesFormatFilter(book, formatFilter))
+      .filter((book) => !onlyMissing || needsMetadata(book));
+    return filterBooksByTag(base, tagFilter === 'all' ? null : tagFilter);
+  }, [sorted, filter, progressByBookId, formatFilter, onlyMissing, tagFilter]);
   const missingCount = useMemo(() => books.filter(needsMetadata).length, [books]);
   const seriesCards = useMemo(() => {
     const cards: Array<{ id: string; name: string; authorName?: string; label: string; countText: string; books: Book[] }> = [];
@@ -350,6 +358,13 @@ export function LibraryScreen() {
               onChange={(value) => setFormatFilter(value as FormatFilter)}
             />
             <Select
+              ariaLabel="Filtrar por etiqueta"
+              size="sm"
+              value={tagFilter}
+              options={tagOptions}
+              onChange={(value) => setTagFilter(value)}
+            />
+            <Select
               ariaLabel="Ordenar la biblioteca"
               size="sm"
               value={preferences.librarySort}
@@ -378,6 +393,7 @@ export function LibraryScreen() {
                   setFilter('all');
                   setFormatFilter('all');
                   setOnlyMissing(false);
+                  setTagFilter('all');
                 }}
               >
                 Ver todos
@@ -397,7 +413,7 @@ export function LibraryScreen() {
       </section>
 
       <div className="library-foot">
-        <Badge tone="outline">Fase 3 · Metadatos, series y biblioteca compartida</Badge>
+        <Badge tone="outline">Todo en tu dispositivo</Badge>
         <span>
           Biblioteca local, lectura de EPUB y PDF, anotaciones, metadatos y portadas desde Open Library, series con vista propia,
           traducción completa de libros ya disponibles y biblioteca compartida como catálogo OPDS estático.

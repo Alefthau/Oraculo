@@ -59,7 +59,7 @@ export function TraduccionSection() {
               <h4 className="openrouter__title">Conexión con OpenRouter</h4>
               <p className="openrouter__subtitle">Clave cifrada, modelo y prueba real de conexión</p>
             </div>
-            <Badge tone="brass">Fase 12 · OpenRouter</Badge>
+            <Badge tone="brass">OpenRouter</Badge>
           </div>
 
           <dl className="detail-list detail-list--compact openrouter__status">

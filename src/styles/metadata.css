@@ -920,3 +920,125 @@
     padding-left: 0;
   }
 }
+
+/* ---------- Metadatos y series plegados (0.12.0) ---------- */
+.detail-metadata .detail-section__title {
+  margin: 0;
+}
+.detail-metadata__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+.detail-metadata__heading {
+  min-width: 0;
+}
+.detail-metadata__summary {
+  margin: 5px 0 0;
+  font-size: var(--text-sm);
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+.detail-metadata__panel {
+  margin-top: 14px;
+}
+/* ---------- Edición en línea de la tabla de metadatos ---------- */
+.metadata-table__text {
+  display: inline-block;
+}
+.metadata-table__empty {
+  color: var(--ink-3);
+}
+.metadata-table__actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.metadata-edit-btn {
+  color: var(--ink-3);
+}
+.metadata-table tbody tr.is-editing {
+  background: color-mix(in srgb, var(--surface-2) 72%, transparent);
+}
+.metadata-edit-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+.metadata-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 210px;
+}
+.metadata-edit__input {
+  width: 100%;
+  min-width: 180px;
+  max-width: 100%;
+}
+.metadata-edit__field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.metadata-edit__field .input {
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 500;
+}
+.metadata-edit__row {
+  display: flex;
+  gap: 8px;
+}
+.metadata-edit__field--num {
+  flex: 1;
+  min-width: 0;
+}
+.metadata-edit__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+.metadata-edit__actions {
+  display: inline-flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.metadata-edit__error {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--danger);
+}
+.candidate__category {
+  color: var(--ink-3);
+}
+@media (max-width: 640px) {
+  .metadata-table tr.is-editing .metadata-table__value {
+    flex-direction: column;
+    align-items: stretch;
+    text-align: left;
+  }
+  .metadata-table tr.is-editing .metadata-table__value::before {
+    margin-bottom: 2px;
+  }
+  .metadata-edit__input,
+  .metadata-edit {
+    min-width: 0;
+  }
+  .metadata-table__actions {
+    flex-wrap: wrap;
+  }
+}

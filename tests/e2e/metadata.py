@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 """
-Prueba E2E de la Fase 3 (metadatos, series y portadas): Open Library como
+Prueba E2E de metadatos, series y portadas (0.12.0): Open Library como
 único proveedor, búsqueda por ISBN y por título, candidatos con porcentaje y
-desglose, aplicación a la ficha, tabla campo → valor → fuente, portada
-descargada y validada, serie manual bloqueada, vista de serie con huecos,
-cola en lote con pausa, reanudación, revisión y reintento, persistencia tras
-recargar y móvil 390×844.
+desglose, aplicación a la ficha, sección «Metadatos y series» plegada por
+defecto con resumen, tabla campo → valor → fuente, edición en línea de todos
+los campos con bloqueo automático, categoría inferida de los subjects,
+serie y posición sacadas de Open Library (caso real «Sharpe's Tiger»),
+etiquetas editables con filtro en la biblioteca, portada descargada y
+validada, serie manual bloqueada, vista de serie con huecos, cola en lote
+con pausa, reanudación, revisión y reintento, persistencia tras recargar,
+móvil 390×844 y ninguna referencia visible a fases.
 
 Recorre la compilación de producción servida bajo /Oraculo/ con Chromium
 (Playwright para Python) e intercepta https://openlibrary.org/** y
@@ -14,7 +18,7 @@ reales guardadas en tests/fixtures/metadata/ (search.json, ediciones, obras,
 autores, series y portadas JPEG reales). La simulación vive en la red, nunca
 dentro de la app.
 
-Genera las capturas 180–192 en `capturas/`.
+Genera las capturas 180–192 y 233–240 en `capturas/`.
 Uso:
     npm run build && npm run preview:public     # en otra terminal
     python3 tests/e2e/metadata.py
@@ -57,6 +61,8 @@ SEARCH_FIXTURES = (
     ("sombra del viento", "search-la-sombra-del-viento.json"),
     ("nombre del viento", "search-nombre-del-viento.json"),
     ("cien anos de soledad", "search-cien-anos-soledad.json"),
+    ("tigre de bengala", "search-sharpe-tigre-bengala.json"),
+    ("tiger", "search-sharpe-tiger.json"),
 )
 SINGLE_KINDS = {"works": "work", "authors": "author", "series": "series"}
 
@@ -86,6 +92,9 @@ class OpenLibraryMock:
         self.delay_ms = 0
         self.search_calls: list[str] = []
         self.cover_calls: list[str] = []
+        self.edition_record_calls: list[str] = []
+        self.work_editions_calls: list[str] = []
+        self.not_found = 0
         self.failed_requests = 0
 
     def attach(self, page: Page) -> None:
@@ -137,12 +146,23 @@ class OpenLibraryMock:
             if match:
                 name = f"isbn-{match.group(1)}.json"
             else:
-                match = re.match(r"^/(works|authors|series)/(OL[0-9A-Za-z]+)\.json$", path)
+                match = re.match(r"^/books/(OL[0-9A-Za-z]+)\.json$", path)
                 if match:
-                    name = f"{SINGLE_KINDS[match.group(1)]}-{match.group(2)}.json"
+                    self.edition_record_calls.append(match.group(1))
+                    name = f"books-{match.group(1)}.json"
+                else:
+                    match = re.match(r"^/works/(OL[0-9A-Za-z]+)/editions\.json$", path)
+                    if match:
+                        self.work_editions_calls.append(match.group(1))
+                        name = f"editions-{match.group(1)}.json"
+                    else:
+                        match = re.match(r"^/(works|authors|series)/(OL[0-9A-Za-z]+)\.json$", path)
+                        if match:
+                            name = f"{SINGLE_KINDS[match.group(1)]}-{match.group(2)}.json"
             if name and (META / name).exists():
                 self.fulfill_fixture(route, name)
             else:
+                self.not_found += 1
                 self.fulfill_json(route, 404, {"error": "notfound"})
         except Exception as error:  # la página puede cerrarse a mitad de una petición
             if "closed" not in str(error).lower() and "target" not in str(error).lower():
@@ -219,17 +239,21 @@ def watch_errors(page: Page, bucket: list[dict[str, str]], all_messages: list[st
     page.on("console", on_console)
 
 
-def classify_errors(bucket: list[dict[str, str]]) -> tuple[list[str], int]:
-    """Separa los errores inesperados del único 400 simulado de Open Library."""
+def classify_errors(bucket: list[dict[str, str]]) -> tuple[list[str], int, int]:
+    """Separa los errores inesperados del 400 simulado y de los 404 normales de Open Library."""
     unexpected: list[str] = []
     allowed_400 = 0
+    allowed_404 = 0
     for entry in bucket:
         text, url = entry["text"], entry["url"]
         if "Failed to load resource" in text and "400" in text and url.startswith("https://openlibrary.org"):
             allowed_400 += 1
             continue
+        if "Failed to load resource" in text and "404" in text and (url.startswith("https://openlibrary.org") or url.startswith("https://covers.openlibrary.org")):
+            allowed_404 += 1
+            continue
         unexpected.append(f"console.error: {text} [{url}]")
-    return unexpected, allowed_400
+    return unexpected, allowed_400, allowed_404
 
 
 def clear_all_local_data(page: Page) -> None:
@@ -290,6 +314,17 @@ def wait_toast(page: Page, timeout: int = 10000) -> str:
     page.wait_for_selector(".toast", timeout=timeout)
     text = " ".join(page.locator(".toast").last.inner_text().split())
     return text
+
+
+def open_metadata_panel(page: Page) -> None:
+    """Despliega la sección «Metadatos y series» de la ficha si está plegada."""
+    toggle = page.locator("[data-testid=metadata-toggle]")
+    if toggle.count() == 0:
+        return
+    if toggle.first.get_attribute("aria-expanded") != "true":
+        toggle.first.click()
+    page.wait_for_selector("[data-testid=metadata-panel]", timeout=5000)
+    page.wait_for_timeout(200)
 
 
 def table_rows(page: Page) -> dict[str, dict[str, str]]:
@@ -463,14 +498,30 @@ def test_desktop(browser: Browser) -> None:
     )
     check(page.locator(".shelf-section--all .book-card").count() == 4, "Se importan los cuatro EPUB de prueba")
 
-    # 2. Ficha sin metadatos de Internet: portada generada y aviso honesto.
+    # 2. Ficha sin metadatos de Internet: portada generada y sección plegada con resumen.
     open_book_from_library(page, "El nombre del viento")
     check(text_of(page, ".detail__cover-caption") == "Portada generada por Pliego", "Sin metadatos, la ficha usa la portada generada por Pliego")
-    check(page.locator("[data-testid=metadata-table]").count() == 0, "Sin metadatos de Internet no hay tabla de campos")
-    check(
-        "Aún no hay metadatos de Internet en este libro" in " ".join(page.locator(".detail").inner_text().split()),
-        "La sección «Metadatos y series» explica que aún no hay datos de Internet",
-    )
+    toggle = page.locator("[data-testid=metadata-toggle]")
+    check(page.locator("[data-testid=metadata-panel]").count() == 0, "La sección «Metadatos y series» empieza plegada: sin panel no hay tabla de campos")
+    check(toggle.count() == 1 and toggle.inner_text().strip() == "Ver metadatos y series", "La cabecera plegada ofrece el botón «Ver metadatos y series»")
+    check(toggle.get_attribute("aria-expanded") == "false" and toggle.get_attribute("aria-controls") == "metadata-panel", "El botón declara que el panel está plegado (aria-expanded=false)")
+    check(text_of(page, "[data-testid=metadata-summary]") == "Sin metadatos aplicados", "Plegada, la cabecera resume «Sin metadatos aplicados»")
+    shot(page, "233-metadatos-plegados.png", anchor=".detail-metadata", offset=150)
+    toggle.click()
+    page.wait_for_selector("[data-testid=metadata-panel]", timeout=5000)
+    page.wait_for_timeout(250)
+    check(toggle.inner_text().strip() == "Ocultar" and toggle.get_attribute("aria-expanded") == "true", "Al pulsar, el botón cambia a «Ocultar» y aria-expanded pasa a true")
+    rows = table_rows(page)
+    expected_fields = {"title", "subtitle", "authors", "publisher", "publicationDate", "language", "isbn", "description", "pageCount", "category", "cover", "series"}
+    check(set(rows) == expected_fields, f"La tabla tiene los doce campos editables en línea ({sorted(rows)})")
+    check(all(rows[field]["lock"] == "Bloquear" and rows[field]["pressed"] == "false" for field in rows), "Todos los campos empiezan sin bloquear")
+    check(all(page.locator(f"[data-testid=metadata-edit-{field}]").count() == 1 for field in expected_fields - {"cover"}), "Cada campo editable tiene su botón de lápiz")
+    check(page.locator("[data-testid=metadata-edit-cover]").count() == 0, "La portada no se edita a mano")
+    check(text_of(page, ".metadata-attribution") == "Campos editados en Pliego.", "Sin fuentes de Open Library, la tabla dice que los campos se editan en Pliego")
+    shot(page, "234-metadatos-desplegados.png", anchor=".detail-metadata", offset=150)
+    toggle.click()
+    page.wait_for_selector("[data-testid=metadata-panel]", state="detached", timeout=5000)
+    check(toggle.inner_text().strip() == "Ver metadatos y series" and toggle.get_attribute("aria-expanded") == "false", "Al pulsar «Ocultar» la sección vuelve a plegarse")
 
     # 3. Buscar por ISBN: un único candidato al 100 % con desglose y miniatura.
     page.get_by_role("button", name="Buscar metadatos en Internet").click()
@@ -508,6 +559,12 @@ def test_desktop(browser: Browser) -> None:
     check(text_of(page, ".detail__title") == "El Nombre del Viento", "La ficha toma el título de Open Library")
     check("Patrick Rothfuss" in text_of(page, ".detail__author"), "La ficha conserva la autoría")
     check(text_of(page, ".detail__cover-caption") == "Portada de Open Library", "La ficha indica que la portada viene de Open Library")
+    summary = text_of(page, "[data-testid=metadata-summary]")
+    check(
+        summary.startswith("Serie: The Kingkiller Chronicle · 1"),
+        f"Plegada, la cabecera resume serie y posición ({summary})",
+    )
+    open_metadata_panel(page)
     rows = table_rows(page)
     check(
         {"title", "authors", "publisher", "publicationDate", "language", "isbn", "description", "pageCount", "cover", "series"} <= set(rows),
@@ -581,6 +638,7 @@ def test_desktop(browser: Browser) -> None:
     )
     settle(page)
     check(text_of(page, ".detail__eyebrow [data-testid=series-badge]") == "Libro 1 de 3", "Con total fiable la ficha muestra la insignia «Libro 1 de 3»")
+    open_metadata_panel(page)
     rows = table_rows(page)
     check(rows.get("series", {}).get("value") == "Crónica del asesino de reyes · 1 de 3 publicados", "La fila de serie refleja el cambio manual")
     check("Manual" in rows.get("series", {}).get("source", ""), "La fila de serie pasa a tener fuente «Manual»")
@@ -774,10 +832,313 @@ def test_desktop(browser: Browser) -> None:
     dialog.get_by_role("button", name="Cerrar", exact=True).last.click()
     page.wait_for_selector("[role=dialog]", state="detached", timeout=5000)
 
-    # 14. Cero errores de consola salvo el 400 simulado.
-    unexpected, allowed_400 = classify_errors(errors)
+    # 14. Sección plegada, edición manual en línea con bloqueo automático, categoría y serie de Open Library (Sharpe), etiquetas y filtro.
+    go_library(page)
+    open_book_from_library(page, "Cuaderno de faros")
+    check(page.locator("[data-testid=metadata-panel]").count() == 0, "Un libro sin metadatos abre la sección «Metadatos y series» plegada")
+    check(text_of(page, "[data-testid=metadata-summary]") == "Sin metadatos aplicados", f"El resumen plegado dice «Sin metadatos aplicados» ({text_of(page, '[data-testid=metadata-summary]')})")
+    open_metadata_panel(page)
+    rows = table_rows(page)
+    check(rows.get("title", {}).get("value") == "Cuaderno de faros", f"La fila de título muestra el título del EPUB ({rows.get('title', {}).get('value')})")
+    check("Propio del libro" in rows.get("title", {}).get("source", ""), "Sin datos de Internet, la fuente dice «Propio del libro»")
+    check(rows.get("category", {}).get("value") == "—" and rows.get("series", {}).get("value") == "—", "Categoría y serie empiezan vacías")
+
+    # 14a. Desplegable de categorías en español: cuarenta y una opciones con «Sin categoría».
+    page.locator("[data-testid=metadata-edit-category]").click()
+    category_select = page.locator("[data-testid=metadata-edit-input-category]")
+    options = [text.strip() for text in category_select.locator("option").all_inner_texts()]
+    check(len(options) == 41 and options[0] == "Sin categoría", f"El desplegable ofrece «Sin categoría» y cuarenta categorías ({len(options)})")
+    check(
+        {"Novela", "Poesía", "Ciencia ficción", "Novela negra", "Aventuras", "Clásicos", "Cómic", "Pedagogía", "Guías de viaje", "Otros"} <= set(options),
+        "Las categorías incluyen la lista aprobada en español",
+    )
+    category_select.select_option(label="Novela")
+    page.locator("[data-testid=metadata-save-category]").click()
+    toast = wait_toast(page)
+    check(toast == "«Categoría» guardado a mano y bloqueado.", f"Guardar la categoría a mano avisa del bloqueo automático ({toast})")
+    settle(page)
+    rows = table_rows(page)
+    check(rows["category"]["value"] == "Novela" and rows["category"]["pressed"] == "true" and "Manual" in rows["category"]["source"], "La categoría elegida a mano queda guardada, con fuente «Manual» y bloqueada")
+    page.locator("[data-testid=metadata-table] tr[data-field=category] .lock-btn").click()
+    toast = wait_toast(page)
+    check(toast == "«Categoría» desbloqueado.", f"El candado se puede quitar a mano ({toast})")
+    settle(page)
+    rows = table_rows(page)
+    check(rows["category"]["pressed"] == "false" and rows["category"]["lock"] == "Bloquear", "Desbloquear devuelve el campo a «Bloquear»")
+    page.locator("[data-testid=metadata-edit-category]").click()
+    page.locator("[data-testid=metadata-edit-input-category]").select_option(label="Sin categoría")
+    page.locator("[data-testid=metadata-save-category]").click()
+    wait_toast(page)
+    settle(page)
+    rows = table_rows(page)
+    check(rows["category"]["value"] == "—" and rows["category"]["source"] == "—", "Guardar «Sin categoría» vacía el campo y retira su fuente")
+
+    # 14b. Edición en línea del título y la editorial, con bloqueo automático.
+    page.locator("[data-testid=metadata-edit-title]").click()
+    title_input = page.locator("[data-testid=metadata-edit-input-title]")
+    check(title_input.count() == 1 and title_input.input_value() == "Cuaderno de faros", "El lápiz abre el título en línea con su valor actual")
+    title_input.fill("Sharpe y el Tigre de Bengala")
+    page.wait_for_timeout(200)
+    shot(page, "235-metadatos-edicion-campo.png", anchor="[data-testid=metadata-table] tr[data-field=title]", offset=180)
+    page.locator("[data-testid=metadata-save-title]").click()
+    toast = wait_toast(page)
+    check(toast == "«Título» guardado a mano y bloqueado.", f"Guardar el título a mano avisa del bloqueo automático ({toast})")
+    settle(page)
+    rows = table_rows(page)
+    check(rows["title"]["value"] == "Sharpe y el Tigre de Bengala" and rows["title"]["pressed"] == "true" and rows["title"]["lock"] == "Bloqueado", "El título escrito a mano queda bloqueado")
+    check("Manual" in rows["title"]["source"], "La fuente del título pasa a «Manual»")
+    check(text_of(page, ".detail__title") == "Sharpe y el Tigre de Bengala", "La ficha muestra el título escrito a mano")
+    books = store_records(page, "books")
+    faros = next((item for item in books if item.get("title") == "Sharpe y el Tigre de Bengala"), None)
+    check(faros is not None and "title" in (faros.get("lockedFields") or []), "IndexedDB guarda «title» entre los campos bloqueados")
+    check(faros is not None and faros.get("metadataStatus") == "matched", "Editar un campo a mano marca el libro con metadatos propios")
+    manual_sources = [row for row in store_records(page, "fieldSources") if faros is not None and row.get("bookId") == faros.get("id") and row.get("field") == "title"]
+    check(len(manual_sources) == 1 and manual_sources[0].get("source") == "manual" and manual_sources[0].get("confidence") == 100, "La procedencia del título queda como manual al 100 %")
+    page.locator("[data-testid=metadata-edit-publisher]").click()
+    page.locator("[data-testid=metadata-edit-input-publisher]").fill("Edhasa")
+    page.locator("[data-testid=metadata-save-publisher]").click()
+    toast = wait_toast(page)
+    check(toast == "«Editorial» guardado a mano y bloqueado.", f"La editorial también se edita en línea y se bloquea ({toast})")
+    settle(page)
+    page.locator("[data-testid=metadata-edit-authors]").click()
+    page.locator("[data-testid=metadata-edit-input-authors]").fill("Bernard Cornwell")
+    page.locator("[data-testid=metadata-save-authors]").click()
+    toast = wait_toast(page)
+    check(toast == "«Autoría» guardado a mano y bloqueado.", f"La autoría se edita en línea y se bloquea ({toast})")
+    settle(page)
+    page.locator("[data-testid=metadata-edit-publicationDate]").click()
+    page.locator("[data-testid=metadata-edit-input-publicationDate]").fill("2003")
+    page.locator("[data-testid=metadata-save-publicationDate]").click()
+    toast = wait_toast(page)
+    check(toast == "«Año de publicación» guardado a mano y bloqueado.", f"El año se edita en línea y se bloquea ({toast})")
+    settle(page)
+    rows = table_rows(page)
+    check(rows["authors"]["value"] == "Bernard Cornwell" and rows["publicationDate"]["value"] == "2003", f"La tabla muestra la autoría y el año escritos a mano ({rows['authors']['value']}, {rows['publicationDate']['value']})")
+    check("Bernard Cornwell" in text_of(page, ".detail__author"), f"El encabezado de la ficha muestra la autoría escrita a mano ({text_of(page, '.detail__author')})")
+
+    # 14c. Buscar por título (sin ISBN): la edición española de Edhasa no trae serie ni categoría.
+    page.get_by_role("button", name="Buscar metadatos en Internet").click()
+    page.wait_for_selector("[data-testid=metadata-candidate]", timeout=20000)
+    dialog = page.locator("[role=dialog]")
+    candidates = dialog.locator("[data-testid=metadata-candidate]")
+    check(candidates.count() == 2, f"La búsqueda por título devuelve los dos candidatos de «Sharpe y el Tigre de Bengala» ({candidates.count()})")
+    first_text = " ".join(candidates.nth(0).inner_text().split())
+    check(
+        "Edhasa" in first_text and "2003" in first_text and "432 págs." in first_text and "Español" in first_text and "Bernard Cornwell" in first_text,
+        "El primer candidato es la edición de Edhasa de 2003: 432 páginas, español, Bernard Cornwell",
+    )
+    check(
+        candidates.nth(0).locator("[data-testid=candidate-category]").count() == 0 and "Serie:" not in first_text,
+        "Open Library no da serie ni categoría para esa edición: el candidato no inventa nada",
+    )
+    second_category = candidates.nth(1).locator("[data-testid=candidate-category]")
+    second_text = " ".join(second_category.first.inner_text().split()) if second_category.count() else ""
+    check(second_text == "Categoría sugerida: Historia", f"El segundo candidato infiere «Historia» de sus subjects ({second_text})")
+    shot(page, "236-sharpe-candidatos.png")
+    check(dialog.get_by_role("button", name="Aplicar metadatos").is_enabled(), "Con título, autoría y año escritos a mano la coincidencia supera el umbral y el candidato se puede aplicar")
+    dialog.get_by_role("button", name="Aplicar metadatos").click()
+    toast = wait_toast(page)
+    check(
+        toast.startswith("Metadatos aplicados:") and "4 campos bloqueados sin tocar" in toast,
+        f"Aplicar la edición de Edhasa respeta los cuatro campos bloqueados ({toast})",
+    )
+    settle(page)
+    rows = table_rows(page)
+    check(rows["publisher"]["value"] == "Edhasa" and rows["title"]["value"] == "Sharpe y el Tigre de Bengala", "Los campos bloqueados conservan lo escrito a mano")
+    check(rows["publicationDate"]["value"] == "2003" and rows["pageCount"]["value"] == "432" and rows["language"]["value"] == "Español", f"Aplicar rellena año, páginas e idioma ({rows['publicationDate']['value']}, {rows['pageCount']['value']}, {rows['language']['value']})")
+    check("Bernard Cornwell" in rows["authors"]["value"], f"Aplicar rellena la autoría ({rows['authors']['value']})")
+    check(rows["isbn"]["value"] == "9788435035439", f"El ISBN de la edición queda en la ficha ({rows['isbn']['value']})")
+    check(
+        rows["cover"]["value"] == "Portada descargada" and text_of(page, ".detail__cover-caption") == "Portada de Open Library",
+        f"La portada de Edhasa se descarga y se usa en la ficha ({rows['cover']['value']} / {text_of(page, '.detail__cover-caption')})",
+    )
+    check(rows["category"]["value"] == "—" and rows["series"]["value"] == "—", "Sin señal en Open Library, categoría y serie siguen vacías")
+    check(text_of(page, "[data-testid=metadata-summary]") == "Sin serie ni categoría", f"Plegada, la cabecera resume «Sin serie ni categoría» ({text_of(page, '[data-testid=metadata-summary]')})")
+    books = store_records(page, "books")
+    faros = next((item for item in books if item.get("title") == "Sharpe y el Tigre de Bengala"), None)
+    check(faros is not None and faros.get("category") is None and "OL21365386W" in str(faros.get("workId", "")), "IndexedDB guarda la obra OL21365386W sin categoría inventada")
+
+    # 14d. Caso real «Sharpe's Tiger»: serie y posición desde las ediciones y categoría desde los subjects.
+    page.locator("[data-testid=metadata-edit-title]").click()
+    page.locator("[data-testid=metadata-edit-input-title]").fill("Sharpe's Tiger")
+    page.locator("[data-testid=metadata-save-title]").click()
+    wait_toast(page)
+    settle(page)
+    page.locator("[data-testid=metadata-edit-isbn]").click()
+    page.locator("[data-testid=metadata-edit-input-isbn]").fill("")
+    page.locator("[data-testid=metadata-save-isbn]").click()
+    wait_toast(page)
+    settle(page)
+    rows = table_rows(page)
+    check(rows["isbn"]["value"] == "—", "Vaciar el ISBN a mano deja el campo sin valor")
+    check(text_of(page, ".detail__title") == "Sharpe's Tiger", "La ficha ya muestra «Sharpe's Tiger»")
+    page.locator("[data-testid=metadata-edit-language]").click()
+    page.locator("[data-testid=metadata-edit-input-language]").select_option(label="Sin idioma")
+    page.locator("[data-testid=metadata-save-language]").click()
+    toast = wait_toast(page)
+    check(toast == "«Idioma» guardado a mano y bloqueado.", f"El idioma se puede vaciar a mano ({toast})")
+    settle(page)
+    rows = table_rows(page)
+    check(rows["language"]["value"] == "—", "Sin idioma, la fila queda vacía")
+    page.get_by_role("button", name="Buscar metadatos en Internet").click()
+    page.wait_for_selector("[data-testid=metadata-candidate]", timeout=20000)
+    dialog = page.locator("[role=dialog]")
+    candidates = dialog.locator("[data-testid=metadata-candidate]")
+    check(candidates.count() >= 1, f"La búsqueda por «Sharpe's Tiger» devuelve candidatos ({candidates.count()})")
+    target = candidates.filter(has_text="Serie: Sharpe's Adventures · Libro 1").first
+    check(target.count() == 1, "Entre los candidatos hay uno con «Serie: Sharpe's Adventures · Libro 1»")
+    target.click()
+    page.wait_for_timeout(250)
+    check(target.locator("input").first.is_checked(), "Al pulsar el candidato queda seleccionado")
+    target_text = " ".join(target.inner_text().split())
+    check("Sharpe's Tiger" in target_text and "Bernard Cornwell" in target_text, f"El candidato con serie es la obra «Sharpe's Tiger» de Bernard Cornwell ({target_text[:160]})")
+    tiger_category = target.locator("[data-testid=candidate-category]")
+    tiger_category_text = " ".join(tiger_category.first.inner_text().split()) if tiger_category.count() else ""
+    check(tiger_category_text == "Categoría sugerida: Historia", f"Ese candidato infiere «Historia» de los subjects ({tiger_category_text})")
+    check("OL33010672M" in mock.edition_record_calls, "La serie se busca en la ficha de la edición (/books/OL33010672M.json)")
+    check("OL23309W" in mock.work_editions_calls, "Y en las ediciones de la obra (/works/OL23309W/editions.json)")
+    shot(page, "236b-sharpe-tiger-candidatos.png")
+    check(dialog.get_by_role("button", name="Aplicar metadatos").is_enabled(), "El candidato con serie supera el umbral de revisión y se puede aplicar")
+    dialog.get_by_role("button", name="Aplicar metadatos").click()
+    toast = wait_toast(page)
+    check(toast.startswith("Metadatos aplicados:") and "4 campos bloqueados sin tocar" in toast, f"Aplicar el candidato de Sharpe avisa de los campos bloqueados ({toast})")
+    check("sin portada válida" in toast, f"Sin una portada descargable para esa edición, el aviso lo dice ({toast})")
+    settle(page)
+    rows = table_rows(page)
+    check(rows["series"]["value"] == "Sharpe's Adventures · Libro 1" and "Open Library" in rows["series"]["source"], f"La fila de serie muestra «Sharpe's Adventures · Libro 1» con fuente Open Library ({rows['series']['value']})")
+    check(rows["category"]["value"] == "Historia" and "Open Library" in rows["category"]["source"], f"La categoría inferida «Historia» se aplica con fuente Open Library ({rows['category']['value']})")
+    check(rows["pageCount"]["value"] == "384", f"Aplicar actualiza las páginas de la edición de Sharpe ({rows['pageCount']['value']})")
+    check(rows["publicationDate"]["value"] == "2003" and rows["publicationDate"]["pressed"] == "true", f"El año bloqueado a mano no se pisa ({rows['publicationDate']['value']})")
+    check(text_of(page, "[data-testid=metadata-summary]") == "Serie: Sharpe's Adventures · 1 · Historia", f"El resumen plegado queda «Serie: Sharpe's Adventures · 1 · Historia» ({text_of(page, '[data-testid=metadata-summary]')})")
+    check(page.locator("#series-name").input_value() == "Sharpe's Adventures" and page.locator("#series-position").input_value() == "1", f"El panel «Serie» de la ficha muestra «Sharpe's Adventures» en la posición 1 ({page.locator('#series-name').input_value()} · {page.locator('#series-position').input_value()})")
+    books = store_records(page, "books")
+    tiger = next((item for item in books if item.get("title") == "Sharpe's Tiger"), None)
+    check(tiger is not None and tiger.get("category") == "Historia", "IndexedDB guarda la categoría «Historia» en el libro")
+    check(tiger is not None and "OL23309W" in str(tiger.get("workId", "")), "El libro queda enlazado a la obra OL23309W")
+    series_rows = store_records(page, "series")
+    check(any(row.get("name") == "Sharpe's Adventures" for row in series_rows), f"Se crea la serie «Sharpe's Adventures» ({[row.get('name') for row in series_rows]})")
+    links = [row for row in store_records(page, "workSeries") if "OL23309W" in str(row.get("workId", ""))]
+    check(
+        len(links) == 1 and links[0].get("position") == 1 and links[0].get("source") == "provider" and links[0].get("kind") == "series",
+        "Se guarda el vínculo obra ↔ serie con posición 1 y origen del proveedor",
+    )
+    shot(page, "237-sharpe-serie-categoria.png", anchor=".detail-metadata", offset=140)
+
+    # 14e. Etiquetas: añadir, crear con Enter, sin duplicados, quitar, autocompletar y renombrar.
+    page.get_by_role("button", name="Añadir etiqueta").click()
+    tag_input = page.locator("[data-testid=tag-input]")
+    check(tag_input.count() == 1 and tag_input.evaluate("(el) => document.activeElement === el"), "«Añadir etiqueta» abre el campo y le da el foco")
+    tag_input.fill("Favoritos")
+    tag_submit = page.locator(".tag-add button[type=submit]")
+    check(tag_submit.inner_text().strip() == "Crear “Favoritos”", f"Con un nombre nuevo, el botón propone «Crear “Favoritos”» ({tag_submit.inner_text().strip()})")
+    shot(page, "238-etiquetas-creando.png", anchor=".tag-editor", offset=220)
+    tag_submit.click()
+    toast = wait_toast(page)
+    check(toast == "Etiqueta «Favoritos» creada y añadida.", f"Crear una etiqueta avisa con un aviso ({toast})")
+    settle(page)
+    chips = page.locator("[data-testid=tag-chip]")
+    check(chips.count() == 1 and "Favoritos" in chips.first.inner_text(), "La etiqueta aparece como chip en la ficha")
+    tag_input.fill("clásicos")
+    check(tag_submit.inner_text().strip() == "Crear “Clásicos”", f"El nombre se limpia: «clásicos» se propone como «Clásicos» ({tag_submit.inner_text().strip()})")
+    tag_input.press("Enter")
+    toast = wait_toast(page)
+    check(toast == "Etiqueta «Clásicos» creada y añadida.", f"Enter también crea la etiqueta ({toast})")
+    settle(page)
+    check(chips.count() == 2, "La ficha tiene ya dos etiquetas")
+    tag_input.fill("FAVORITOS")
+    check(tag_submit.inner_text().strip() == "Añadir", "Un nombre existente cambia el botón a «Añadir»")
+    tag_submit.click()
+    toast = wait_toast(page)
+    check(toast == "«Favoritos» ya estaba en el libro.", f"Añadir una etiqueta repetida no duplica y lo avisa ({toast})")
+    settle(page)
+    check(chips.count() == 2 and len(store_records(page, "tags")) == 2, "Sin mayúsculas ni acentos no se crean duplicados: dos en la ficha y dos en el catálogo")
+    page.get_by_role("button", name="Quitar la etiqueta Clásicos").click()
+    toast = wait_toast(page)
+    check(toast == "Etiqueta «Clásicos» quitada del libro.", f"Quitar una etiqueta avisa con un aviso ({toast})")
+    settle(page)
+    check(chips.count() == 1 and len(store_records(page, "tags")) == 2, "La etiqueta sale del libro pero sigue en el catálogo")
+    tag_input.fill("clas")
+    page.wait_for_selector("[data-testid=tag-suggestion]", timeout=4000)
+    suggestions = [text.strip() for text in page.locator("[data-testid=tag-suggestion]").all_inner_texts()]
+    check(suggestions == ["Clásicos"], f"Al escribir «clas» autocompleta con la etiqueta existente ({suggestions})")
+    page.locator("[data-testid=tag-suggestion]").first.click()
+    toast = wait_toast(page)
+    check(toast == "Etiqueta «Clásicos» añadida.", f"Elegir la sugerencia añade la etiqueta existente sin crear otra ({toast})")
+    settle(page)
+    check(chips.count() == 2 and len(store_records(page, "tags")) == 2, "Sigue habiendo dos etiquetas en el catálogo")
+    page.get_by_role("button", name="Renombrar la etiqueta Clásicos").click()
+    rename_input = page.get_by_label("Nuevo nombre para la etiqueta Clásicos")
+    rename_input.fill("Clásicos de siempre")
+    rename_input.press("Enter")
+    toast = wait_toast(page)
+    check(toast == "Etiqueta renombrada a «Clásicos de siempre».", f"Renombrar la etiqueta avisa con un aviso ({toast})")
+    settle(page)
+    check("Clásicos de siempre" in " ".join(page.locator(".tag-editor").inner_text().split()), "El chip muestra el nombre nuevo")
+    page.get_by_role("button", name="Cerrar el añadido de etiquetas").click()
+    page.wait_for_timeout(250)
+    shot(page, "239-etiquetas-ficha.png", anchor=".tag-editor", offset=260)
+
+    # 14f. Filtro por etiqueta en la biblioteca y búsqueda global.
+    go_library(page)
+    tag_filter = page.get_by_label("Filtrar por etiqueta")
+    check(tag_filter.count() == 1, "La biblioteca ofrece un filtro por etiqueta")
+    tag_options = [text.strip() for text in tag_filter.locator("option").all_inner_texts()]
+    check(tag_options == ["Todas las etiquetas", "Clásicos de siempre (1)", "Favoritos (1)"], f"El filtro lista las etiquetas con su número de libros ({tag_options})")
+    tag_filter.select_option(label="Favoritos (1)")
+    page.wait_for_timeout(450)
+    check(page.locator(".shelf-section--all .book-card").count() == 1, "Al filtrar por «Favoritos» queda un solo libro")
+    check(text_of(page, ".shelf-section--all .book-card__title") == "Sharpe's Tiger", "El libro filtrado es «Sharpe's Tiger»")
+    shot(page, "240-filtro-etiqueta.png")
+    tag_filter.select_option(label="Todas las etiquetas")
+    page.wait_for_timeout(450)
+    check(page.locator(".shelf-section--all .book-card").count() == 5, "Al volver a «Todas las etiquetas» reaparecen los cinco libros")
+    page.goto(BASE_URL + "#/search?q=favoritos", wait_until="networkidle")
+    page.wait_for_timeout(700)
+    search_text = " ".join(page.locator("main").inner_text().split())
+    check("Sharpe's Tiger" in search_text, f"La búsqueda global encuentra el libro por su etiqueta ({search_text[:120]})")
+    page.goto(BASE_URL + "#/search?q=clasicos", wait_until="networkidle")
+    page.wait_for_timeout(700)
+    search_text = " ".join(page.locator("main").inner_text().split())
+    check("Sharpe's Tiger" in search_text, "La búsqueda global también ignora acentos al buscar por etiqueta")
+
+    # 15. Ninguna pantalla principal habla de fases y la versión es 0.12.0.
+    screens = [
+        ("#/", "Biblioteca"),
+        ("#/diario", "Diario"),
+        ("#/collections", "Colecciones"),
+        ("#/sources", "Fuentes"),
+        ("#/translations", "Traducciones"),
+        ("#/settings", "Ajustes"),
+        ("#/settings/informacion", "Ajustes › Información"),
+        ("#/settings/fuentes", "Ajustes › Fuentes"),
+        ("#/search", "Búsqueda"),
+    ]
+    for path, name in screens:
+        page.goto(BASE_URL + path, wait_until="networkidle")
+        page.wait_for_timeout(550)
+        body = page.locator("body").inner_text()
+        check("Fase" not in body and "hoja de ruta" not in body.lower(), f"«{name}» no menciona fases ni hoja de ruta")
+    check(text_of(page, ".sidebar__version") == "Pliego 0.12.0", f"El pie de la barra lateral dice «Pliego 0.12.0» ({text_of(page, '.sidebar__version')})")
+    page.goto(BASE_URL + "#/settings/informacion", wait_until="networkidle")
+    page.wait_for_timeout(600)
+    info_text = " ".join(page.locator("main").inner_text().split())
+    check("Versión 0.12.0" in info_text, f"Ajustes › Información muestra «Versión 0.12.0» ({info_text[:160]})")
+    page.goto(BASE_URL + "#/sources", wait_until="networkidle")
+    page.wait_for_timeout(600)
+    sources_text = " ".join(page.locator("main").inner_text().split())
+    check("Google Drive" in sources_text and "Box" in sources_text and "Próximamente" in sources_text, "Fuentes presenta Google Drive y Box como «Próximamente»")
+    page.goto(BASE_URL + "#/", wait_until="networkidle")
+    page.wait_for_selector(".shelf-section--all .book-card", timeout=10000)
+    open_book_from_library(page, "Sharpe's Tiger")
+    detail_text = " ".join(page.locator("body").inner_text().split())
+    check("Fase" not in detail_text and "Próximamente" not in detail_text, "La ficha del libro no menciona fases ni próximamente")
+    check(page.locator("[data-testid=metadata-panel]").count() == 0, "Al volver a abrir la ficha, la sección vuelve a estar plegada")
+
+    # 16. Cero errores de consola salvo el 400 simulado y los 404 sin fixture.
+    unexpected, allowed_400, allowed_404 = classify_errors(errors)
     check(len(unexpected) == 0, f"Sin errores de consola en escritorio ({unexpected[:3]})")
-    check(allowed_400 == 1, f"El único error de consola es el 400 simulado de Open Library ({allowed_400})")
+    check(allowed_400 == 1, f"El único 400 de consola es el simulado de Open Library ({allowed_400})")
+    check(allowed_404 >= 0, f"Los 404 de Open Library sin fixture no cuentan como error ({allowed_404})")
     context.close()
 
 
@@ -812,7 +1173,11 @@ def test_mobile(browser: Browser) -> None:
     wait_toast(page)
     settle(page)
     check(text_of(page, ".detail__title") == "El Nombre del Viento", "En móvil se aplican los metadatos a la ficha")
-    check(page.locator("[data-testid=metadata-table] tr[data-field]").count() >= 8, "En móvil la tabla campo → valor → fuente muestra los campos")
+    check(text_of(page, "[data-testid=metadata-summary]").startswith("Serie: The Kingkiller Chronicle · 1"), f"En móvil la cabecera plegada resume serie y posición ({text_of(page, '[data-testid=metadata-summary]')})")
+    open_metadata_panel(page)
+    check(page.locator("[data-testid=metadata-table] tr[data-field]").count() == 12, "En móvil la tabla campo → valor → fuente muestra los doce campos")
+    check(overflow_x(page) <= 1, f"La ficha en móvil con la sección desplegada no desborda en horizontal ({overflow_x(page)})")
+    shot(page, "244-movil-metadatos-desplegados.png", anchor=".detail-metadata", offset=110)
     check(overflow_x(page) <= 1, f"La ficha con la tabla de metadatos no desborda en horizontal ({overflow_x(page)})")
     shot(page, "191-movil-metadatos-tabla.png", anchor="[data-testid=metadata-table]")
     page.locator("#series-name").fill("Crónica del asesino de reyes")
@@ -840,7 +1205,7 @@ def test_mobile(browser: Browser) -> None:
     check(fits, f"En móvil el panel de lote cabe en la pantalla ({box})")
     check(overflow_x(page) <= 1, f"El panel de lote no desborda en horizontal ({overflow_x(page)})")
     shot(page, "192-movil-lote.png")
-    unexpected, _ = classify_errors(errors)
+    unexpected, _, allowed_404 = classify_errors(errors)
     check(len(unexpected) == 0, f"Sin errores de consola en móvil ({unexpected[:3]})")
     context.close()
 

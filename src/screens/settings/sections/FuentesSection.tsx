@@ -45,8 +45,8 @@ export function FuentesSection() {
       </div>
 
       <p className="settings-hint">
-        Los catálogos OPDS y los servidores Calibre ya se pueden añadir en Fuentes. Google Drive (Fase 7) y Box (Fase 8) siguen
-        pendientes de conectar con tu cuenta mediante OAuth.
+        Los catálogos OPDS y los servidores Calibre ya se pueden añadir en Fuentes. Google Drive y Box están próximamente:
+        se conectarán con tu cuenta mediante OAuth.
       </p>
 
       <div className="settings-actions">

@@ -26,12 +26,12 @@ const FACTS = [
   {
     icon: Lock,
     title: 'Solo habla con openrouter.ai, y solo cuando se lo pides',
-    text: 'La única conexión saliente es a https://openrouter.ai cuando cargas el catálogo de modelos o pruebas la conexión. La clave viaja únicamente como Authorization: Bearer y nunca se escribe en la consola ni en el código. La traducción de libros todavía no está activa (Fases 11 y 12).',
+    text: 'La única conexión saliente es a https://openrouter.ai cuando cargas el catálogo de modelos o pruebas la conexión. La clave viaja únicamente como Authorization: Bearer y nunca se escribe en la consola ni en el código.',
   },
   {
     icon: EyeOff,
     title: 'Nunca te pedirá tu contraseña',
-    text: 'Cuando se conecten Google Drive (Fase 7) y Box (Fase 8) se usará el inicio de sesión oficial (OAuth). La contraseña de desbloqueo de la bóveda no se guarda ni se envía a ningún sitio: solo abre tu clave cifrada en este dispositivo.',
+    text: 'Cuando se conecten Google Drive y Box (próximamente) se usará el inicio de sesión oficial (OAuth). La contraseña de desbloqueo de la bóveda no se guarda ni se envía a ningún sitio: solo abre tu clave cifrada en este dispositivo.',
   },
 ] as const;
 

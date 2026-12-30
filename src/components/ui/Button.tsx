@@ -10,8 +10,6 @@ export interface ButtonProps extends ComponentPropsWithRef<'button'> {
   size?: ButtonSize;
   icon?: ReactNode;
   iconRight?: ReactNode;
-  /** Muestra una etiqueta «Fase N» cuando la acción abre una función pendiente. */
-  phase?: number;
   block?: boolean;
   loading?: boolean;
 }
@@ -21,7 +19,6 @@ export function Button({
   size = 'md',
   icon,
   iconRight,
-  phase,
   block = false,
   loading = false,
   className,
@@ -43,7 +40,6 @@ export function Button({
         icon && <span className="btn__icon">{icon}</span>
       )}
       {children != null && <span className="btn__label">{children}</span>}
-      {phase != null && <span className="btn__phase">Fase {phase}</span>}
       {iconRight && <span className="btn__icon btn__icon--right">{iconRight}</span>}
     </button>
   );

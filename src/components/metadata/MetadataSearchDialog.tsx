@@ -305,6 +305,12 @@ export function MetadataSearchDialog({ open, book, initialCandidate, initialScor
                             Serie: {seriesLine}
                           </span>
                         )}
+                        {candidate.category && (
+                          <span className="candidate__series candidate__category" data-testid="candidate-category">
+                            <Sparkles size={12} aria-hidden="true" />
+                            Categoría sugerida: {candidate.category}
+                          </span>
+                        )}
                         <span className={cn('candidate__decision', `candidate__decision--${match.decision}`)}>
                           {decisionLabel(match.decision)}
                         </span>

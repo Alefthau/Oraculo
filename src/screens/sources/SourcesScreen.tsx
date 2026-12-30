@@ -585,7 +585,7 @@ export function SourcesScreen() {
                     <h3 className="source-card__name">{info.name}</h3>
                     <p className="source-card__tagline">{info.tagline}</p>
                   </div>
-                  <Badge tone="brass">Fase {info.phase}</Badge>
+                  <Badge tone="outline">Próximamente</Badge>
                 </div>
                 <p className="source-card__desc">{info.description}</p>
                 <div className="source-card__status">
@@ -701,7 +701,7 @@ export function SourcesScreen() {
         open={statusInfo !== null}
         onClose={() => setStatusInfo(null)}
         title={statusInfo ? `Estado de ${statusInfo.name}` : 'Estado de la fuente'}
-        description={statusInfo ? `Fase ${statusInfo.phase} · Pendiente de conectar con tu cuenta` : undefined}
+        description={statusInfo ? 'Próximamente · Pendiente de conectar con tu cuenta' : undefined}
         icon={statusInfo ? providerIcon(statusInfo.provider) : undefined}
         size="sm"
         footer={<Button onClick={() => setStatusInfo(null)}>Cerrar</Button>}

@@ -9,15 +9,12 @@ export const es = {
   meta: {
     name: 'Pliego',
     tagline: 'Biblioteca personal',
-    description:
-      'Tu biblioteca digital personal: ordena tus libros, sigue tu lectura y, muy pronto, traduce y escucha.',
-    version: '0.11.0',
-    phase: 3,
-    phaseTitle: 'Metadatos, series, portadas y biblioteca compartida',
-    totalPhases: 15,
+    description: 'Tu biblioteca digital personal: ordena tus libros, sigue tu lectura y escribe tu diario.',
+    version: '0.12.0',
   },
   nav: {
     library: 'Biblioteca',
+    diary: 'Diario',
     collections: 'Colecciones',
     sources: 'Fuentes',
     translations: 'Traducciones',
@@ -31,7 +28,6 @@ export const es = {
     back: 'Volver',
     retry: 'Reintentar',
     search: 'Buscar',
-    phase: 'Fase',
   },
   library: {
     title: 'Biblioteca',

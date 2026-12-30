@@ -9,4 +9,6 @@ export * from './progress';
 export * from './annotation';
 export * from './translation';
 export * from './preferences';
+export * from './categories';
+export * from './diary';
 export * from './metadata';

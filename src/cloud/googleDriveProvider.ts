@@ -1,20 +1,18 @@
 import { CloudNotAvailableError, type CloudAccount, type CloudProvider, type RemoteFile } from './types';
 
 /**
- * Conector de Google Drive (Fase 7).
+ * Conector de Google Drive (próximamente).
  *
  * Aquí se implementará el flujo OAuth oficial (Google Identity Services con
  * permisos mínimos: drive.file o drive.readonly) y la API de Drive v3 para
  * listar carpetas y descargar archivos. De momento no simula ninguna conexión:
  * cualquier llamada informa de que aún no está disponible.
  */
-const PHASE = 7;
 
 function unavailable(): never {
   throw new CloudNotAvailableError(
     'googleDrive',
-    PHASE,
-    'Google Drive se conectará en la Fase 7. Todavía no se ha implementado la autenticación OAuth.',
+    'Google Drive estará disponible próximamente. Todavía no se ha implementado la autenticación OAuth.',
   );
 }
 
