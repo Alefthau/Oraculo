@@ -131,6 +131,14 @@ export function BookDetailScreen() {
     () => (book ? books.filter((item) => item.originalBookId === book.id) : []),
     [book, books],
   );
+  const editedFrom = useMemo(
+    () => (book?.editedFromId ? books.find((item) => item.id === book.editedFromId) : undefined),
+    [book, books],
+  );
+  const editedVersions = useMemo(
+    () => (book ? books.filter((item) => item.editedFromId === book.id) : []),
+    [book, books],
+  );
   const bookJobs = useMemo(() => (book ? jobsForBook(queue.jobs, book.id) : []), [book, queue.jobs]);
   const runningJob = bookJobs.find((job) => jobIsActive(job));
   const reviewJob = useMemo(() => {
@@ -349,6 +357,18 @@ export function BookDetailScreen() {
       value: `${translatedEditions.length} ${translatedEditions.length === 1 ? 'libro' : 'libros'}`,
     });
   }
+  if (book.editedFromId) {
+    detailRows.push({
+      label: 'Versión editada de',
+      value: editedFrom ? `«${editedFrom.title}»` : 'Libro original no disponible',
+    });
+  }
+  if (editedVersions.length > 0) {
+    detailRows.push({
+      label: 'Versiones editadas',
+      value: `${editedVersions.length} ${editedVersions.length === 1 ? 'libro' : 'libros'}`,
+    });
+  }
   if (bookTranslations.length > 0) {
     detailRows.push({
       label: 'Traducciones guardadas',
@@ -393,6 +413,7 @@ export function BookDetailScreen() {
             {convertedFrom && <Badge tone="accent">Convertido desde {formatLabel(convertedFrom)}</Badge>}
             {book.isDemo && <Badge tone="brass">Demostración</Badge>}
             {book.originalBookId && <Badge tone="accent">Traducción</Badge>}
+            {book.editedFromId && <Badge tone="brass">Versión editada</Badge>}
             {runningJob && <Badge tone="brass">Traduciendo…</Badge>}
             {reviewJob && (
               <Badge tone="warning" icon={<TriangleAlert size={12} aria-hidden="true" />}>
@@ -417,6 +438,31 @@ export function BookDetailScreen() {
                   ) : (
                     'un libro que ya no está en tu biblioteca'
                   )}
+                </p>
+              )}
+              {book.editedFromId && (
+                <p className="detail__origin" data-testid="edited-from">
+                  Versión editada de{' '}
+                  {editedFrom ? (
+                    <Link className="text-link" to={ROUTES.book(editedFrom.id)}>
+                      «{editedFrom.title}»
+                    </Link>
+                  ) : (
+                    'un libro que ya no está en tu biblioteca'
+                  )}
+                </p>
+              )}
+              {editedVersions.length > 0 && (
+                <p className="detail__origin" data-testid="edited-version">
+                  {editedVersions.length === 1 ? 'Hay una versión editada: ' : 'Hay versiones editadas: '}
+                  {editedVersions.map((edition, index) => (
+                    <span key={edition.id}>
+                      {index > 0 ? ', ' : ''}
+                      <Link className="text-link" to={ROUTES.book(edition.id)}>
+                        «{edition.title}»
+                      </Link>
+                    </span>
+                  ))}
                 </p>
               )}
             </div>

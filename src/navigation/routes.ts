@@ -15,6 +15,10 @@ export const ROUTES = {
   sourceBrowser: (id: string) => `/sources/${encodeURIComponent(id)}`,
   cloudBrowser: (id: string) => `/sources/${encodeURIComponent(id)}/carpeta`,
   translations: '/translations',
+  tools: '/herramientas',
+  toolsEditor: '/herramientas/editor',
+  toolsEditorBook: (id: string) => `/herramientas/editor/${encodeURIComponent(id)}`,
+  toolsReview: '/herramientas/revision',
   settings: '/settings',
   settingsSection: (section: string) => `/settings/${section}`,
   reader: (id: string) => `/read/${encodeURIComponent(id)}`,
@@ -29,6 +33,7 @@ export const ROUTE_PATTERNS = {
   settingsSection: '/settings/:section',
   sourceBrowser: '/sources/:sourceId',
   cloudBrowser: '/sources/:sourceId/carpeta',
+  toolsEditorBook: '/herramientas/editor/:bookId',
   reader: '/read/:bookId',
 } as const;
 

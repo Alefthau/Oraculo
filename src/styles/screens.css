@@ -173,6 +173,7 @@
 }
 .app-header__search-mobile,
 .app-header__add-mobile,
+.app-header__tools,
 .app-header__settings {
   display: none;
 }
@@ -2662,6 +2663,7 @@ a.collection-card--compact:hover .cover-stack__item--2 {
     display: none;
   }
   .app-header__search-mobile,
+  .app-header__tools,
   .app-header__settings {
     display: inline-flex;
   }

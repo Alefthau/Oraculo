@@ -1,7 +1,7 @@
 {
   "name": "folio",
   "private": true,
-  "version": "0.13.0",
+  "version": "0.14.0",
   "type": "module",
   "description": "Pliego — biblioteca personal, lector y traducción de libros. PWA en React + TypeScript.",
   "scripts": {

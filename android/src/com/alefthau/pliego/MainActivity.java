@@ -8,6 +8,7 @@ import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.res.Configuration;
+import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.Insets;
 import android.net.Uri;
@@ -15,6 +16,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.SystemClock;
+import android.provider.DocumentsContract;
 import android.provider.MediaStore;
 import android.util.Base64;
 import android.util.Log;
@@ -38,6 +40,7 @@ import android.widget.FrameLayout;
 import android.widget.Toast;
 
 import org.json.JSONObject;
+import org.json.JSONArray;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -62,6 +65,7 @@ import java.util.Map;
  *   saveFile(nombre, mime, base64)  guarda una exportación en Descargas/Pliego
  *   openExternal(url)               abre un enlace http(s)/mailto/tel fuera
  *   setTheme(tema)                  sincroniza las barras con el tema de la web
+ *   pickFolder()                    abre el selector de carpetas del sistema
  *   version()                       versión de la app (versionName)
  */
 public class MainActivity extends Activity {
@@ -74,6 +78,7 @@ public class MainActivity extends Activity {
     private static final String ASSET_ROOT = "www";
 
     private static final int REQ_FILE = 1001;
+    private static final int REQ_FOLDER = 1002;
     private static final long DOUBLE_BACK_MS = 2000L;
 
     // Colores de los tres temas de Pliego (src/styles/tokens.css, variable --bg).
@@ -97,15 +102,43 @@ public class MainActivity extends Activity {
         EXT_MIME.put(".txt", "text/plain");
         EXT_MIME.put(".md", "text/markdown");
         EXT_MIME.put(".markdown", "text/markdown");
+        EXT_MIME.put(".fb2", "application/fb2+xml");
+        EXT_MIME.put(".cbz", "application/vnd.comicbook+zip");
+        EXT_MIME.put(".cbr", "application/vnd.comicbook-rar");
+        EXT_MIME.put(".docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+        EXT_MIME.put(".rtf", "application/rtf");
         EXT_MIME.put(".png", "image/png");
         EXT_MIME.put(".jpg", "image/jpeg");
         EXT_MIME.put(".jpeg", "image/jpeg");
         EXT_MIME.put(".webp", "image/webp");
     }
 
+    /** Un archivo encontrado al recorrer la carpeta elegida en el selector del sistema. */
+    private static final class FolderFile {
+        final String path;
+        final String name;
+        final String mime;
+        final long size;
+        final Uri uri;
+        FolderFile(String path, String name, String mime, long size, Uri uri) {
+            this.path = path;
+            this.name = name;
+            this.mime = mime;
+            this.size = size;
+            this.uri = uri;
+        }
+    }
+    /** Resultado de una elección de carpeta, accesible por token desde la web. */
+    private static final class FolderSession {
+        String rootName = "Carpeta";
+        final List<FolderFile> files = new ArrayList<FolderFile>();
+    }
+
     private FrameLayout root;
     private WebView webView;
     private ValueCallback<Uri[]> fileCallback;
+    private final Map<String, FolderSession> folderSessions = new HashMap<String, FolderSession>();
+    private int folderTokenSeq = 0;
     private long lastBackPress = 0L;
     private String versionName = "0.5.0";
 
@@ -286,6 +319,10 @@ public class MainActivity extends Activity {
         if (method != null && !"GET".equals(method) && !"HEAD".equals(method)) {
             return error(405, "Method Not Allowed");
         }
+        String rawPath = uri.getPath();
+        if (rawPath != null && rawPath.startsWith(FOLDER_URL_PREFIX)) {
+            return serveFolderFile(rawPath);
+        }
         String path = AssetMap.normalizePath(uri.getPath());
         if (path == null) return error(404, "Not Found");
         try {
@@ -306,6 +343,172 @@ public class MainActivity extends Activity {
         headers.put("Cache-Control", "no-store");
         return new WebResourceResponse("text/plain", "utf-8", code, reason, headers,
                 new java.io.ByteArrayInputStream(new byte[0]));
+    }
+
+    /* ---------- carpeta elegida con el selector del sistema ---------- */
+
+    private static final String FOLDER_URL_PREFIX = "/__pliego_folder/";
+
+    /** Sirve un archivo de la carpeta elegida leyéndolo con el ContentResolver. */
+    private WebResourceResponse serveFolderFile(String rawPath) {
+        String[] parts = rawPath.split("/");
+        // ["", "__pliego_folder", "<token>", "<índice>"]
+        if (parts.length != 4) return error(404, "Not Found");
+        FolderSession session = folderSessions.get(parts[2]);
+        if (session == null) return error(404, "Not Found");
+        int index;
+        try {
+            index = Integer.parseInt(parts[3]);
+        } catch (NumberFormatException e) {
+            return error(404, "Not Found");
+        }
+        if (index < 0 || index >= session.files.size()) return error(404, "Not Found");
+        FolderFile file = session.files.get(index);
+        try {
+            InputStream in = getContentResolver().openInputStream(file.uri);
+            if (in == null) return error(404, "Not Found");
+            String mime = AssetMap.mimeOf(file.name);
+            if ("application/octet-stream".equals(mime) && file.mime != null && file.mime.contains("/")) {
+                mime = file.mime;
+            }
+            String charset = AssetMap.charsetOf(mime);
+            Map<String, String> headers = new HashMap<String, String>();
+            headers.put("Cache-Control", "no-store");
+            return new WebResourceResponse(mime, charset, 200, "OK", headers, in);
+        } catch (Exception e) {
+            Log.w(TAG, "No se pudo leer de la carpeta elegida: " + file.path, e);
+            return error(404, "Not Found");
+        }
+    }
+
+    /** Abre el selector de carpetas del sistema (ACTION_OPEN_DOCUMENT_TREE). */
+    private void openFolderTree() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        try {
+            startActivityForResult(intent, REQ_FOLDER);
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, "No hay un selector de carpetas disponible", Toast.LENGTH_SHORT).show();
+            deliverFolderResult(null);
+        }
+    }
+
+    private void handleFolderResult(int resultCode, Intent data) {
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) {
+            deliverFolderResult(null);
+            return;
+        }
+        Uri treeUri = data.getData();
+        keepReadPermission(treeUri);
+        FolderSession session = new FolderSession();
+        session.rootName = folderRootName(treeUri);
+        try {
+            collectFolder(treeUri, treeUri, "", session.files, 0);
+        } catch (Exception e) {
+            Log.w(TAG, "No se pudo recorrer la carpeta elegida", e);
+            deliverFolderResult(null);
+            return;
+        }
+        // Se conservan solo las últimas carpetas elegidas para no acumular memoria.
+        if (folderSessions.size() >= 4) folderSessions.clear();
+        String token = "c" + (++folderTokenSeq) + "-" + SystemClock.elapsedRealtime();
+        folderSessions.put(token, session);
+        try {
+            JSONObject payload = new JSONObject();
+            payload.put("name", session.rootName);
+            JSONArray files = new JSONArray();
+            for (int i = 0; i < session.files.size(); i++) {
+                FolderFile f = session.files.get(i);
+                JSONObject item = new JSONObject();
+                item.put("path", f.path);
+                item.put("name", f.name);
+                item.put("url", FOLDER_URL_PREFIX + token + "/" + i);
+                if (f.size >= 0) item.put("size", f.size);
+                if (f.mime != null) item.put("mime", f.mime);
+                files.put(item);
+            }
+            payload.put("files", files);
+            deliverFolderResult(payload.toString());
+        } catch (Exception e) {
+            Log.w(TAG, "No se pudo preparar la carpeta elegida", e);
+            deliverFolderResult(null);
+        }
+    }
+
+    /** Recorre el árbol elegido con DocumentsContract (sin androidx). */
+    private void collectFolder(Uri treeUri, Uri dirUri, String basePath, List<FolderFile> out, int depth) {
+        if (depth > 24) return;
+        Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(
+                treeUri, DocumentsContract.getDocumentId(dirUri));
+        Cursor cursor = null;
+        try {
+            cursor = getContentResolver().query(
+                    children,
+                    new String[] {
+                            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                            DocumentsContract.Document.COLUMN_MIME_TYPE,
+                            DocumentsContract.Document.COLUMN_SIZE
+                    },
+                    null, null, null);
+            if (cursor == null) return;
+            while (cursor.moveToNext()) {
+                String id = cursor.getString(0);
+                String name = cursor.getString(1);
+                String mime = cursor.getString(2);
+                long size = cursor.isNull(3) ? -1L : cursor.getLong(3);
+                if (id == null || name == null || name.isEmpty()) continue;
+                Uri childUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, id);
+                String path = basePath.isEmpty() ? name : basePath + "/" + name;
+                if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
+                    if (name.startsWith(".")) continue;
+                    collectFolder(treeUri, childUri, path, out, depth + 1);
+                } else {
+                    out.add(new FolderFile(path, name, mime, size, childUri));
+                }
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "No se pudo leer una subcarpeta de la carpeta elegida", e);
+        } finally {
+            if (cursor != null) {
+                try {
+                    cursor.close();
+                } catch (Exception ignored) {
+                    // Nada que hacer.
+                }
+            }
+        }
+    }
+
+    /** Nombre visible de la carpeta raíz elegida (último tramo de su id de documento). */
+    private static String folderRootName(Uri treeUri) {
+        String docId;
+        try {
+            docId = DocumentsContract.getTreeDocumentId(treeUri);
+        } catch (Exception e) {
+            return "Carpeta";
+        }
+        if (docId == null) return "Carpeta";
+        int colon = docId.indexOf(':');
+        String tail = colon >= 0 ? docId.substring(colon + 1) : docId;
+        while (tail.endsWith("/")) tail = tail.substring(0, tail.length() - 1);
+        int slash = tail.lastIndexOf('/');
+        String name = slash >= 0 ? tail.substring(slash + 1) : tail;
+        return name.isEmpty() ? "Carpeta" : name;
+    }
+
+    /** Entrega el resultado a la web en el hilo de interfaz (null si se cancela). */
+    private void deliverFolderResult(final String json) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (webView == null) return;
+                String arg = json == null ? "null" : JSONObject.quote(json);
+                webView.evaluateJavascript(
+                        "window.__pliegoFolderResult && window.__pliegoFolderResult(" + arg + ");", null);
+            }
+        });
     }
 
     /* ---------- selector de archivos (EPUB/PDF/glosario) ---------- */
@@ -365,6 +568,10 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == REQ_FOLDER) {
+            handleFolderResult(resultCode, data);
+            return;
+        }
         if (requestCode != REQ_FILE) {
             super.onActivityResult(requestCode, resultCode, data);
             return;
@@ -544,6 +751,21 @@ public class MainActivity extends Activity {
                     applyWebTheme(theme);
                 }
             });
+        }
+
+        /**
+         * Abre el selector de carpetas del sistema. El resultado llega después a
+         * window.__pliegoFolderResult(json) con la lista de archivos de la carpeta.
+         */
+        @JavascriptInterface
+        public boolean pickFolder() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    openFolderTree();
+                }
+            });
+            return true;
         }
 
         /** Versión de la app (versionName del APK). */

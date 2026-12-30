@@ -14,6 +14,9 @@ import { SharedLibraryScreen } from '@/screens/shared/SharedLibraryScreen';
 import { OpenCatalogScreen } from '@/screens/shared/OpenCatalogScreen';
 import { TranslationsScreen } from '@/screens/translations/TranslationsScreen';
 import { SettingsScreen } from '@/screens/settings/SettingsScreen';
+import { ToolsScreen } from '@/screens/tools/ToolsScreen';
+import { EpubEditorScreen } from '@/screens/tools/EpubEditorScreen';
+import { LibraryReviewScreen } from '@/screens/tools/LibraryReviewScreen';
 import { NotFoundScreen } from '@/screens/not-found/NotFoundScreen';
 import { ReaderScreen } from '@/screens/reader/ReaderScreen';
 import { AppShell } from './AppShell';
@@ -40,6 +43,10 @@ export function AppRoutes() {
         <Route path={ROUTES.sharedLibrary} element={<SharedLibraryScreen />} />
         <Route path={ROUTES.openCatalog} element={<OpenCatalogScreen />} />
         <Route path={ROUTES.translations} element={<TranslationsScreen />} />
+        <Route path={ROUTES.tools} element={<ToolsScreen />} />
+        <Route path={ROUTES.toolsEditor} element={<EpubEditorScreen />} />
+        <Route path={ROUTE_PATTERNS.toolsEditorBook} element={<EpubEditorScreen />} />
+        <Route path={ROUTES.toolsReview} element={<LibraryReviewScreen />} />
         <Route path={ROUTES.settings} element={<SettingsScreen />} />
         <Route path={ROUTE_PATTERNS.settingsSection} element={<SettingsScreen />} />
         <Route path="*" element={<NotFoundScreen />} />

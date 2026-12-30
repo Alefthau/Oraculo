@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type DragEvent } from 'react';
-import { BookPlus, CheckCircle2, CircleAlert, CopyCheck, FileText, LoaderCircle, Upload } from 'lucide-react';
+import { BookPlus, CheckCircle2, CircleAlert, CopyCheck, FileText, FolderPlus, LoaderCircle, Upload } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -9,7 +9,10 @@ import { useLibrary } from '@/library/LibraryContext';
 import { SUPPORTED_IMPORT_ACCEPT, importLocalFiles, type ImportResult } from '@/services/import/localImporter';
 import { IMPORT_FORMATS_READY } from '@/services/library/importFormats';
 import { ROUTES } from '@/navigation/routes';
+import { supportsAndroidFolderPicker } from '@/services/tools/androidFolderPicker';
 import { cn } from '@/utils/cn';
+import { FolderImportProgressView, FolderImportSummaryView } from './FolderImportDialog';
+import { useFolderImport } from './useFolderImport';
 
 type QueueStatus = 'queued' | 'importing' | 'imported' | 'duplicate' | 'error';
 
@@ -64,6 +67,9 @@ export function AddBooksDialog({
   const { reload } = useLibrary();
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
+  const folderModeRef = useRef(false);
+  const folder = useFolderImport();
+  const folderAndroid = supportsAndroidFolderPicker();
   const [items, setItems] = useState<QueueItem[]>([]);
   const [running, setRunning] = useState(false);
   const [dragOver, setDragOver] = useState(false);
@@ -77,13 +83,52 @@ export function AddBooksDialog({
     setDragOver(false);
     setSummary(null);
     runningRef.current = false;
-    if (inputRef.current) inputRef.current.value = '';
-  }, []);
+    if (inputRef.current) {
+      inputRef.current.value = '';
+      inputRef.current.removeAttribute('webkitdirectory');
+      inputRef.current.removeAttribute('directory');
+    }
+    folderModeRef.current = false;
+    folder.reset();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [folder.reset]);
+
+  const busy = running || folder.busy;
 
   const handleClose = () => {
-    if (runningRef.current) return;
+    if (runningRef.current || folder.busy) return;
     reset();
     onClose();
+  };
+
+  // Un mismo input sirve para archivos o para carpeta: se activa webkitdirectory
+  // solo al pulsar «Añadir una carpeta», para no romper el selector de archivos.
+  const pickFiles = () => {
+    if (busy) return;
+    const input = inputRef.current;
+    if (!input) return;
+    folderModeRef.current = false;
+    input.removeAttribute('webkitdirectory');
+    input.removeAttribute('directory');
+    input.setAttribute('accept', SUPPORTED_IMPORT_ACCEPT);
+    input.value = '';
+    input.click();
+  };
+
+  const pickFolder = () => {
+    if (busy) return;
+    if (folderAndroid) {
+      void folder.startAndroid();
+      return;
+    }
+    const input = inputRef.current;
+    if (!input) return;
+    folderModeRef.current = true;
+    input.setAttribute('webkitdirectory', '');
+    input.setAttribute('directory', '');
+    input.removeAttribute('accept');
+    input.value = '';
+    input.click();
   };
 
   const importFiles = async (fileList: FileList | File[] | null) => {
@@ -165,7 +210,7 @@ export function AddBooksDialog({
           <Button
             variant="ghost"
             icon={<FileText size={16} />}
-            disabled={running}
+            disabled={busy}
             onClick={() => {
               handleClose();
               navigate(ROUTES.sources);
@@ -173,7 +218,7 @@ export function AddBooksDialog({
           >
             Explorar fuentes
           </Button>
-          <Button variant="primary" disabled={running} onClick={handleClose}>
+          <Button variant="primary" disabled={busy} onClick={handleClose}>
             Listo
           </Button>
         </>
@@ -195,11 +240,17 @@ export function AddBooksDialog({
           type="file"
           accept={SUPPORTED_IMPORT_ACCEPT}
           multiple
-          disabled={running}
+          disabled={busy}
+          data-testid="add-file-input"
           onChange={(event) => {
-            const files = event.currentTarget.files;
-            void importFiles(files);
+            const files = Array.from(event.currentTarget.files ?? []);
             event.currentTarget.value = '';
+            if (folderModeRef.current) {
+              folderModeRef.current = false;
+              if (files.length > 0) void folder.startWithFiles(files);
+            } else {
+              void importFiles(files);
+            }
           }}
         />
         <span className="import-drop__icon" aria-hidden="true">
@@ -210,11 +261,31 @@ export function AddBooksDialog({
           EPUB, PDF, TXT, Markdown, FB2, DOCX, RTF y cómics CBZ/CBR. Se guardan solo en este dispositivo, con su portada y
           sus metadatos; Pliego detecta duplicados y archivos dañados.
         </p>
-        <label htmlFor={inputId} className={cn('btn btn--secondary btn--sm', running && 'is-disabled')} aria-disabled={running}>
-          <Upload size={16} aria-hidden="true" />
-          <span>Elegir archivos</span>
-        </label>
+        <div className="import-drop__actions">
+          <button
+            type="button"
+            className={cn('btn btn--secondary btn--sm', busy && 'is-disabled')}
+            disabled={busy}
+            onClick={pickFiles}
+          >
+            <Upload size={16} aria-hidden="true" />
+            <span className="btn__label">Elegir archivos</span>
+          </button>
+          <button
+            type="button"
+            className={cn('btn btn--secondary btn--sm', busy && 'is-disabled')}
+            disabled={busy}
+            onClick={pickFolder}
+          >
+            <FolderPlus size={16} aria-hidden="true" />
+            <span className="btn__label">Añadir una carpeta</span>
+          </button>
+        </div>
+        <p className="import-drop__hint">También puedes elegir una carpeta entera: se recorren sus subcarpetas.</p>
       </div>
+
+      <FolderImportProgressView state={folder.state} />
+      {folder.state.status === 'done' && folder.state.summary && <FolderImportSummaryView summary={folder.state.summary} />}
 
       {items.length > 0 && (
         <div className="import-queue" aria-live="polite">

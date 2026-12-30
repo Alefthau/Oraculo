@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Plus, Search, Settings } from 'lucide-react';
+import { Plus, Search, Settings, Wrench } from 'lucide-react';
 import { Button, IconButton } from '@/components/ui/Button';
 import { Logo } from '@/components/ui/Logo';
 import { AddBooksDialog } from '@/components/feedback/AddBooksDialog';
 import { ThemeSwitcher } from '@/components/layout/ThemeSwitcher';
-import { PRIMARY_NAV, SETTINGS_NAV } from '@/navigation/navItems';
+import { PRIMARY_NAV, SETTINGS_NAV, SIDEBAR_NAV } from '@/navigation/navItems';
 import { ROUTES } from '@/navigation/routes';
 import { copy } from '@/translations';
 import { cn } from '@/utils/cn';
@@ -55,7 +55,7 @@ export function AppShell() {
 
         <nav className="side-nav" aria-label="Navegación principal">
           <ul>
-            {PRIMARY_NAV.map((item) => {
+            {SIDEBAR_NAV.map((item) => {
               const Icon = item.icon;
               return (
                 <li key={item.to}>
@@ -133,6 +133,13 @@ export function AppShell() {
               onClick={() => setAddOpen(true)}
             >
               <Plus size={20} strokeWidth={2.1} />
+            </IconButton>
+            <IconButton
+              label="Herramientas"
+              className="app-header__tools"
+              onClick={() => navigate(ROUTES.tools)}
+            >
+              <Wrench size={20} strokeWidth={1.9} />
             </IconButton>
 
             <ThemeSwitcher className="app-header__theme" />

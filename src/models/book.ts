@@ -109,6 +109,12 @@ export interface Book {
   publishYear?: number;
   /** Categoría de clasificación (lista fija de 40 en `BOOK_CATEGORIES`). */
   category?: string;
+  // ---- Herramientas (aditivo, 0.14.0) ----
+  /**
+   * Id del libro original cuando este registro es una versión editada con el
+   * editor de EPUB de Pliego. El original nunca se modifica.
+   */
+  editedFromId?: ID;
 }
 
 export interface BookMetadata {

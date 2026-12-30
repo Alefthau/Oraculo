@@ -1,4 +1,4 @@
-import { Cloud, Languages, Layers, LibraryBig, NotebookPen, Settings, type LucideIcon } from 'lucide-react';
+import { Cloud, Languages, Layers, LibraryBig, NotebookPen, Settings, Wrench, type LucideIcon } from 'lucide-react';
 import { copy } from '@/translations';
 import { ROUTES } from './routes';
 
@@ -16,5 +16,11 @@ export const PRIMARY_NAV: NavItem[] = [
   { to: ROUTES.sources, label: copy.nav.sources, icon: Cloud },
   { to: ROUTES.translations, label: copy.nav.translations, icon: Languages },
 ];
+
+/** Herramientas vive en la barra lateral; en móvil se abre desde la cabecera. */
+export const TOOLS_NAV: NavItem = { to: ROUTES.tools, label: copy.nav.tools, icon: Wrench };
+
+/** Navegación de la barra lateral de escritorio (incluye Herramientas). */
+export const SIDEBAR_NAV: NavItem[] = [...PRIMARY_NAV, TOOLS_NAV];
 
 export const SETTINGS_NAV: NavItem = { to: ROUTES.settings, label: copy.nav.settings, icon: Settings };

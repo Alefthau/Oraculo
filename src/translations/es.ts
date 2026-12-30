@@ -10,7 +10,7 @@ export const es = {
     name: 'Pliego',
     tagline: 'Biblioteca personal',
     description: 'Tu biblioteca digital personal: ordena tus libros, sigue tu lectura y escribe tu diario.',
-    version: '0.13.0',
+    version: '0.14.0',
   },
   nav: {
     library: 'Biblioteca',
@@ -18,6 +18,7 @@ export const es = {
     collections: 'Colecciones',
     sources: 'Fuentes',
     translations: 'Traducciones',
+    tools: 'Herramientas',
     settings: 'Ajustes',
   },
   common: {

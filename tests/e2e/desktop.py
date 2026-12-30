@@ -346,7 +346,7 @@ def run_session(page: Page, errors: list[str], first: bool, user_data: Path) -> 
         check("Integrado en la app: funciona sin conexión" in info_text, "Información indica el modo sin conexión integrado")
         check("Estás usando la app de Windows de Pliego." in info_text, "Información identifica la app de Windows")
         check("Electron" in info_text, "Los créditos mencionan Electron")
-        check("Versión\n0.13.0" in info_text or "0.13.0" in info_text, "Información muestra la versión 0.13.0")
+        check("Versión\n0.14.0" in info_text or "0.14.0" in info_text, "Información muestra la versión 0.14.0")
         shot(page, "206-escritorio-ajustes-informacion.png")
     else:
         print("\n== Persistencia tras reiniciar ==")

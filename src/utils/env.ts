@@ -10,6 +10,12 @@ export interface PliegoAndroidBridge {
   setTheme?: (theme: string) => void;
   /** Versión de la app Android instalada. */
   version?: () => string;
+  /**
+   * Abre el selector de carpetas del sistema (ACTION_OPEN_DOCUMENT_TREE). El
+   * resultado llega de forma asíncrona a window.__pliegoFolderResult con la
+   * lista de archivos (ruta relativa, nombre, tipo, tamaño y URL local).
+   */
+  pickFolder?: () => boolean;
 }
 
 /** Archivo que el menú de escritorio entrega a la app para importarlo. */
