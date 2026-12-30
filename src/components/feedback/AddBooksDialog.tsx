@@ -1,4 +1,4 @@
-import { useCallback, useId, useRef, useState, type DragEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type DragEvent } from 'react';
 import { BookPlus, CheckCircle2, CircleAlert, CopyCheck, FileText, LoaderCircle, Upload } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Badge } from '@/components/ui/Badge';
@@ -49,7 +49,16 @@ function summarize(results: ImportResult[]): string {
  * admitidos se importan de verdad (EPUB, PDF, TXT, Markdown, FB2, cómics
  * CBZ/CBR, DOCX y RTF); cualquier otro archivo se rechaza con un aviso breve.
  */
-export function AddBooksDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function AddBooksDialog({
+  open,
+  onClose,
+  initialFiles,
+}: {
+  open: boolean;
+  onClose: () => void;
+  /** Archivos que llegan desde fuera (menú Archivo › Importar libros… en escritorio). */
+  initialFiles?: File[];
+}) {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { reload } = useLibrary();
@@ -60,6 +69,7 @@ export function AddBooksDialog({ open, onClose }: { open: boolean; onClose: () =
   const [dragOver, setDragOver] = useState(false);
   const [summary, setSummary] = useState<string | null>(null);
   const runningRef = useRef(false);
+  const autoImportedRef = useRef<File[] | null>(null);
 
   const reset = useCallback(() => {
     setItems([]);
@@ -125,6 +135,16 @@ export function AddBooksDialog({ open, onClose }: { open: boolean; onClose: () =
       setRunning(false);
     }
   };
+
+  // En escritorio, «Archivo › Importar libros…» abre este diálogo con los
+  // archivos ya elegidos en el diálogo nativo: se importan al momento.
+  useEffect(() => {
+    if (!open || !initialFiles || initialFiles.length === 0) return;
+    if (autoImportedRef.current === initialFiles) return;
+    autoImportedRef.current = initialFiles;
+    void importFiles(initialFiles);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initialFiles]);
 
   const onDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();

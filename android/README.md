@@ -90,9 +90,9 @@ El flujo `android.yml` usa esos secrets si existen; si no, el keystore del repo.
 2. Instala Android SDK (plataforma 35 y build-tools 36) y Java 17.
 3. Prepara la firma (secrets o keystore del repo) y ejecuta `./android/build.sh`.
 4. Sube `android/build/Pliego.apk` como artefacto `Pliego-apk` de la ejecución.
-5. Publica la release **`apk-v<versión>`** (p. ej. `apk-v0.5.0`) con el asset `Pliego.apk`, la marca como *latest* y escribe en el resumen el SHA-256 y el tamaño. Si la release ya existe, sustituye el asset.
+5. Publica la release **`apk-v<versión>`** (p. ej. `apk-v0.10.0`) con el asset `Pliego.apk`, la marca como *latest* y escribe en el resumen el SHA-256 y el tamaño. Si la release ya existe, sustituye el asset con `--clobber`.
 
-La URL fija `https://github.com/Alefthau/Oraculo/releases/latest/download/Pliego.apk` apunta siempre al asset de la última release. El flujo de GitHub Pages (`.github/workflows/pages.yml`) no cambia y sigue publicando la web.
+La URL fija `https://github.com/Alefthau/Oraculo/releases/latest/download/Pliego.apk` apunta siempre al asset de la última release. Esa release es **compartida con la app de Windows** (`.github/workflows/windows.yml`), que añade `Pliego-Setup-<versión>.exe`, `Pliego-<versión>-portable.exe` y la copia fija `Pliego-Setup.exe`. Como los dos flujos pueden correr a la vez, la release se crea con reintentos si aún no existe, se reutiliza si ya está y las notas son conjuntas de Android y Windows. El flujo de GitHub Pages (`.github/workflows/pages.yml`) no cambia y sigue publicando la web.
 
 Para sacar una versión nueva: subir `version` en `package.json` (por ejemplo `0.5.1` → código `501`), hacer push a `main` y esperar a que termine «App Android (APK)». El tag nuevo pasa a ser la release más reciente.
 

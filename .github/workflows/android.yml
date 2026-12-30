@@ -7,6 +7,9 @@
 # - El APK queda como artefacto de la ejecución y como asset `Pliego.apk` de la
 #   release `apk-v<versión>` (la más reciente), con URL fija de descarga:
 #   https://github.com/Alefthau/Oraculo/releases/latest/download/Pliego.apk
+# - Esa release es COMPARTIDA con la app de Windows (windows.yml): los dos
+#   flujos pueden ejecutarse a la vez, así que la release se crea con reintentos
+#   (si ya existe, se reutiliza) y cada asset se sube con --clobber.
 # - Firma: por defecto con el keystore del repositorio
 #   (android/keystore/pliego-release.p12 + keystore.properties). Si el repositorio
 #   define los secrets PLIEGO_KEYSTORE_BASE64, PLIEGO_KEYSTORE_PASSWORD y
@@ -116,29 +119,59 @@ jobs:
           set -euo pipefail
           VERSION="$(node -p "require('./package.json').version")"
           TAG="apk-v$VERSION"
+          TITLE="Pliego $VERSION · Android y Windows"
           APK="android/build/Pliego.apk"
           NOTES="$(printf '%s\n' \
-            "Aplicación Android de Pliego (contenedor WebView de la PWA, sin Gradle)." \
+            "Aplicaciones de Pliego $VERSION para Android y Windows (comparten esta misma release)." \
+            "" \
+            "- APK Android (contenedor WebView de la PWA, sin Gradle): https://github.com/$GITHUB_REPOSITORY/releases/latest/download/Pliego.apk" \
+            "- Instalador Windows x64: https://github.com/$GITHUB_REPOSITORY/releases/latest/download/Pliego-Setup.exe" \
+            "- Windows x64 portable: https://github.com/$GITHUB_REPOSITORY/releases/latest/download/Pliego-$VERSION-portable.exe" \
+            "" \
+            "Android: descarga el APK en el móvil y ábrelo; si Android lo pide, permite instalar apps de esta fuente. Requiere Android 8.0 (API 26) o superior; las actualizaciones se instalan encima de la versión anterior." \
+            "Windows: ejecuta Pliego-Setup-$VERSION.exe y sigue el asistente (instalación por usuario, sin administrador) o usa la versión portable. Windows x64. La app no está firmada: SmartScreen puede avisar la primera vez («Más información › Ejecutar de todas formas»)." \
             "" \
             "- Versión: $VERSION" \
-            "- Commit: $GITHUB_SHA" \
-            "- Descarga fija: https://github.com/$GITHUB_REPOSITORY/releases/latest/download/Pliego.apk" \
-            "" \
-            "Para instalar: descarga el APK en el móvil y ábrelo; si Android lo pide, permite instalar apps de esta fuente." \
-            "Requiere Android 8.0 (API 26) o superior. Las actualizaciones se instalan encima de la versión anterior.")"
-          if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" "$APK#Pliego.apk" --clobber
-          else
-            gh release create "$TAG" "$APK#Pliego.apk" \
-              --title "Pliego $VERSION · APK Android" \
-              --notes "$NOTES" \
-              --latest
-          fi
-          gh release edit "$TAG" --latest
+            "- Commit: $GITHUB_SHA")"
+          # La release apk-v<versión> es compartida con windows.yml y ambos
+          # flujos pueden arrancar a la vez: si el otro la está creando, se
+          # reintenta; si ya existe, se reutiliza. Los assets se suben con
+          # --clobber para que relanzar el flujo no falle.
+          ensure_release() {
+            for attempt in $(seq 1 12); do
+              if gh release view "$TAG" > /dev/null 2>&1; then return 0; fi
+              if gh release create "$TAG" --title "$TITLE" --notes "$NOTES" --latest > /dev/null 2>&1; then
+                echo "Release $TAG creada."
+                return 0
+              fi
+              echo "Aún no existe $TAG (intento $attempt); puede estar creándola el flujo de Windows. Reintentando…"
+              sleep 5
+            done
+            gh release view "$TAG" > /dev/null 2>&1
+          }
+          upload_asset() {
+            for attempt in $(seq 1 12); do
+              if gh release upload "$TAG" "$1" --clobber; then return 0; fi
+              echo "No se pudo subir $1 (intento $attempt). Reintentando…"
+              sleep 5
+            done
+            return 1
+          }
+          update_release() {
+            for attempt in $(seq 1 6); do
+              if gh release edit "$TAG" --title "$TITLE" --notes "$NOTES" --latest; then return 0; fi
+              sleep 5
+            done
+            return 1
+          }
+          ensure_release
+          upload_asset "$APK#Pliego.apk"
+          update_release
           {
             echo "### Pliego $VERSION · APK Android"
             echo ""
             echo "- Descarga fija: https://github.com/$GITHUB_REPOSITORY/releases/latest/download/Pliego.apk"
+            echo "- Instalador Windows: https://github.com/$GITHUB_REPOSITORY/releases/latest/download/Pliego-Setup.exe"
             echo "- Release: https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG"
             echo "- SHA-256: \`$(sha256sum "$APK" | cut -d' ' -f1)\`"
             echo "- Tamaño: $(du -h "$APK" | cut -f1)"

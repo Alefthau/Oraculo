@@ -7,11 +7,14 @@ import { useToast } from '@/components/ui/Toast';
 import { promptInstall } from '@/pwa/installPrompt';
 import { useInstallPrompt } from '@/pwa/useInstallPrompt';
 import { copy } from '@/translations';
-import { isAndroidApp, isStandalone, supportsIndexedDb, supportsServiceWorker } from '@/utils/env';
+import { isAndroidApp, isDesktopApp, isStandalone, supportsIndexedDb, supportsServiceWorker } from '@/utils/env';
 import { SettingsBlock } from '../usePreferenceActions';
 
 const CREDITS = [
-  { title: 'Tecnología', text: 'React 19, TypeScript, Vite 8, IndexedDB y Workbox (PWA). Sin dependencias de interfaz ajenas.' },
+  {
+    title: 'Tecnología',
+    text: 'React 19, TypeScript, Vite 8, IndexedDB y Workbox (PWA); Electron en la app de Windows. Sin dependencias de interfaz ajenas.',
+  },
   { title: 'Tipografías', text: 'Literata e Inter, autoalojadas, bajo SIL Open Font License 1.1.' },
   { title: 'Iconos', text: 'Lucide, bajo licencia ISC.' },
   {
@@ -35,6 +38,7 @@ export function InformacionSection() {
 
   const standalone = isStandalone();
   const androidApp = isAndroidApp();
+  const desktopApp = isDesktopApp();
   const swSupported = supportsServiceWorker();
   const swActive = swSupported && typeof navigator !== 'undefined' ? Boolean(navigator.serviceWorker?.controller) : false;
   const idbSupported = supportsIndexedDb();
@@ -87,7 +91,13 @@ export function InformacionSection() {
           </div>
           <div className="detail-list__row">
             <dt>Publicación</dt>
-            <dd>{androidApp ? 'App Android · GitHub Releases' : 'GitHub Pages · subruta /Oraculo/'}</dd>
+            <dd>
+              {androidApp
+                ? 'App Android · GitHub Releases'
+                : desktopApp
+                  ? 'App de Windows · GitHub Releases'
+                  : 'GitHub Pages · subruta /Oraculo/'}
+            </dd>
           </div>
           <div className="detail-list__row">
             <dt>Almacenamiento local</dt>
@@ -100,8 +110,10 @@ export function InformacionSection() {
           <div className="detail-list__row">
             <dt>Modo sin conexión</dt>
             <dd>
-              <StatusPill tone={androidApp ? 'success' : swActive ? 'success' : swSupported ? 'neutral' : 'danger'}>
-                {androidApp
+              <StatusPill
+                tone={androidApp || desktopApp ? 'success' : swActive ? 'success' : swSupported ? 'neutral' : 'danger'}
+              >
+                {androidApp || desktopApp
                   ? 'Integrado en la app: funciona sin conexión'
                   : swActive
                     ? 'Activo en este dispositivo'
@@ -116,13 +128,21 @@ export function InformacionSection() {
 
       <SettingsBlock
         title="Instalación"
-        description="Pliego es una PWA: se puede instalar como aplicación y abrirse a pantalla completa, sin barra del navegador."
+        description={
+          desktopApp
+            ? 'Pliego se instala en Windows con su instalador o se abre directamente en la versión portable.'
+            : 'Pliego es una PWA: se puede instalar como aplicación y abrirse a pantalla completa, sin barra del navegador.'
+        }
       >
         {standalone ? (
           <div className="install-state">
             <StatusPill tone="success">Instalada</StatusPill>
             <span className="install-state__text">
-              {androidApp ? 'Estás usando la app Android de Pliego.' : 'Estás usando Pliego como aplicación instalada.'}
+              {androidApp
+                ? 'Estás usando la app Android de Pliego.'
+                : desktopApp
+                  ? 'Estás usando la app de Windows de Pliego.'
+                  : 'Estás usando Pliego como aplicación instalada.'}
             </span>
           </div>
         ) : installPrompt ? (

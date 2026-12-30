@@ -12,9 +12,34 @@ export interface PliegoAndroidBridge {
   version?: () => string;
 }
 
+/** Archivo que el menú de escritorio entrega a la app para importarlo. */
+export interface DesktopImportFile {
+  name: string;
+  type: string;
+  lastModified: number;
+  data: Uint8Array;
+}
+
+/** Puente que expone el contenedor Electron de Pliego (ver windows/). */
+export interface PliegoDesktopBridge {
+  /** Plataforma del sistema ('win32', 'darwin', 'linux'). */
+  platform?: string;
+  /** Guarda una exportación con el diálogo nativo y devuelve la ruta o ''. */
+  saveFile?: (name: string, mime: string, base64: string) => Promise<string>;
+  /** Abre un enlace http(s), mailto o tel en el navegador del sistema. */
+  openExternal?: (url: string) => Promise<boolean>;
+  /** Comunica el tema activo ('light' | 'sepia' | 'dark') a la ventana. */
+  setTheme?: (theme: string) => void;
+  /** Versión de la app de escritorio. */
+  version?: () => Promise<string>;
+  /** Recibe los archivos elegidos desde Archivo › Importar libros… */
+  onImportFiles?: (callback: (files: DesktopImportFile[]) => void) => () => void;
+}
+
 declare global {
   interface Window {
     PliegoAndroid?: PliegoAndroidBridge;
+    PliegoDesktop?: PliegoDesktopBridge;
   }
 }
 
@@ -32,10 +57,20 @@ export function androidBridge(): PliegoAndroidBridge | null {
   return isAndroidApp() ? (window.PliegoAndroid ?? null) : null;
 }
 
+/** True dentro de la app de escritorio (Electron con el puente PliegoDesktop). */
+export function isDesktopApp(): boolean {
+  return isBrowser() && typeof window.PliegoDesktop === 'object' && window.PliegoDesktop !== null;
+}
+
+/** Puente de escritorio, o null si Pliego corre en un navegador normal. */
+export function desktopBridge(): PliegoDesktopBridge | null {
+  return isDesktopApp() ? (window.PliegoDesktop ?? null) : null;
+}
+
 /** True si la app se abrió como aplicación instalada (standalone o app Android). */
 export function isStandalone(): boolean {
   if (!isBrowser()) return false;
-  if (isAndroidApp()) return true;
+  if (isAndroidApp() || isDesktopApp()) return true;
   const media = window.matchMedia?.('(display-mode: standalone)').matches ?? false;
   const iosStandalone = (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
   return media || iosStandalone;
@@ -46,8 +81,8 @@ export function supportsIndexedDb(): boolean {
 }
 
 export function supportsServiceWorker(): boolean {
-  // La app Android sirve la web desde sus propios assets: no registra service worker.
-  return isBrowser() && !isAndroidApp() && 'serviceWorker' in navigator;
+  // Android y escritorio sirven la web desde sus propios recursos: no registran service worker.
+  return isBrowser() && !isAndroidApp() && !isDesktopApp() && 'serviceWorker' in navigator;
 }
 
 /** Convierte una promesa en un timeout controlado (para pruebas de conexión). */

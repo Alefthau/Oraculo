@@ -1,0 +1,171 @@
+# Compila la app de Windows de Pliego (Electron) y la publica en GitHub Releases.
+#
+# - Se ejecuta con cada push a `main` y a mano («Run workflow»).
+# - La web se compila con la configuración de escritorio
+#   (`npm run build:desktop` → base '/', servida desde app://pliego/ dentro de
+#   Electron) y se empaqueta como recurso extra (resources/web).
+# - `npm run dist` en windows/ genera con electron-builder:
+#     windows/dist/Pliego-Setup-<versión>.exe     (instalador NSIS en español,
+#                                                  instalación por usuario, sin admin)
+#     windows/dist/Pliego-<versión>-portable.exe  (versión portable, sin instalar)
+# - Los .exe quedan como artefactos de la ejecución y como assets de la MISMA
+#   release `apk-v<versión>` que usa el APK de Android (android.yml), con URLs
+#   fijas de descarga:
+#     https://github.com/Alefthau/Oraculo/releases/latest/download/Pliego-Setup.exe
+#     https://github.com/Alefthau/Oraculo/releases/latest/download/Pliego.apk
+# - La release es compartida: ambos flujos pueden ejecutarse a la vez, así que
+#   la release se crea con reintentos (si ya existe, se reutiliza) y cada asset
+#   se sube con --clobber.
+# - No hay firma de código: los ejecutables salen sin firmar y SmartScreen
+#   avisará la primera vez que se ejecuten («Más información › Ejecutar de
+#   todas formas»). Solo se compila para Windows x64.
+name: App Windows (Electron)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Necesita escribir en Releases para publicar los ejecutables.
+permissions:
+  contents: write
+
+# Un paquete de Windows a la vez; si llega otro push, se cancela el anterior.
+concurrency:
+  group: windows-exe-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Compilar y publicar la app de Windows
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            windows/package-lock.json
+
+      - name: Instalar dependencias de la web
+        run: npm ci
+
+      - name: Compilar la web para escritorio (base /)
+        run: npm run build:desktop
+
+      - name: Instalar dependencias de Electron
+        working-directory: windows
+        run: npm ci
+
+      - name: Empaquetar el instalador y el portable de Windows
+        working-directory: windows
+        env:
+          # Sin certificado de firma: electron-builder no debe buscar ninguno.
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npm run dist
+
+      - name: Comprobar los ejecutables generados
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(node -p "require('./package.json').version")"
+          SETUP="windows/dist/Pliego-Setup-$VERSION.exe"
+          PORTABLE="windows/dist/Pliego-$VERSION-portable.exe"
+          for file in "$SETUP" "$PORTABLE"; do
+            if [ ! -f "$file" ]; then
+              echo "ERROR: no se generó $file" >&2
+              ls -la windows/dist >&2 || true
+              exit 1
+            fi
+          done
+          # Copia con nombre fijo para el enlace estable …/latest/download/Pliego-Setup.exe
+          cp "$SETUP" windows/dist/Pliego-Setup.exe
+          ls -lh "$SETUP" "$PORTABLE" windows/dist/Pliego-Setup.exe
+
+      - name: Guardar los ejecutables como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pliego-windows-exe
+          path: |
+            windows/dist/Pliego-Setup-*.exe
+            windows/dist/Pliego-*-portable.exe
+            windows/dist/Pliego-Setup.exe
+          if-no-files-found: error
+
+      - name: Publicar en GitHub Releases
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION="$(node -p "require('./package.json').version")"
+          TAG="apk-v$VERSION"
+          TITLE="Pliego $VERSION · Android y Windows"
+          SETUP="windows/dist/Pliego-Setup-$VERSION.exe"
+          PORTABLE="windows/dist/Pliego-$VERSION-portable.exe"
+          STABLE="windows/dist/Pliego-Setup.exe"
+          NOTES="$(printf '%s\n' \
+            "Aplicaciones de Pliego $VERSION para Android y Windows (comparten esta misma release)." \
+            "" \
+            "- APK Android (contenedor WebView de la PWA, sin Gradle): https://github.com/$GITHUB_REPOSITORY/releases/latest/download/Pliego.apk" \
+            "- Instalador Windows x64: https://github.com/$GITHUB_REPOSITORY/releases/latest/download/Pliego-Setup.exe" \
+            "- Windows x64 portable: https://github.com/$GITHUB_REPOSITORY/releases/latest/download/Pliego-$VERSION-portable.exe" \
+            "" \
+            "Android: descarga el APK en el móvil y ábrelo; si Android lo pide, permite instalar apps de esta fuente. Requiere Android 8.0 (API 26) o superior; las actualizaciones se instalan encima de la versión anterior." \
+            "Windows: ejecuta Pliego-Setup-$VERSION.exe y sigue el asistente (instalación por usuario, sin administrador) o usa la versión portable. Windows x64. La app no está firmada: SmartScreen puede avisar la primera vez («Más información › Ejecutar de todas formas»)." \
+            "" \
+            "- Versión: $VERSION" \
+            "- Commit: $GITHUB_SHA")"
+          # La release apk-v<versión> es compartida con android.yml y ambos
+          # flujos pueden arrancar a la vez: si el otro la está creando, se
+          # reintenta; si ya existe, se reutiliza. Los assets se suben con
+          # --clobber para que relanzar el flujo no falle.
+          ensure_release() {
+            for attempt in $(seq 1 12); do
+              if gh release view "$TAG" > /dev/null 2>&1; then return 0; fi
+              if gh release create "$TAG" --title "$TITLE" --notes "$NOTES" --latest > /dev/null 2>&1; then
+                echo "Release $TAG creada."
+                return 0
+              fi
+              echo "Aún no existe $TAG (intento $attempt); puede estar creándola el flujo de Android. Reintentando…"
+              sleep 5
+            done
+            gh release view "$TAG" > /dev/null 2>&1
+          }
+          upload_asset() {
+            for attempt in $(seq 1 12); do
+              if gh release upload "$TAG" "$1" --clobber; then return 0; fi
+              echo "No se pudo subir $1 (intento $attempt). Reintentando…"
+              sleep 5
+            done
+            return 1
+          }
+          update_release() {
+            for attempt in $(seq 1 6); do
+              if gh release edit "$TAG" --title "$TITLE" --notes "$NOTES" --latest; then return 0; fi
+              sleep 5
+            done
+            return 1
+          }
+          ensure_release
+          upload_asset "$SETUP#Pliego-Setup-$VERSION.exe"
+          upload_asset "$PORTABLE#Pliego-$VERSION-portable.exe"
+          upload_asset "$STABLE#Pliego-Setup.exe"
+          update_release
+          {
+            echo "### Pliego $VERSION · App Windows (Electron)"
+            echo ""
+            echo "- Instalador (enlace fijo): https://github.com/$GITHUB_REPOSITORY/releases/latest/download/Pliego-Setup.exe"
+            echo "- Portable: https://github.com/$GITHUB_REPOSITORY/releases/latest/download/Pliego-$VERSION-portable.exe"
+            echo "- Release: https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG"
+            echo "- Instalador: $(du -h "$SETUP" | cut -f1) · sha256 \`$(sha256sum "$SETUP" | cut -d' ' -f1)\`"
+            echo "- Portable: $(du -h "$PORTABLE" | cut -f1) · sha256 \`$(sha256sum "$PORTABLE" | cut -d' ' -f1)\`"
+            echo "- Sin firma de código (SmartScreen avisará la primera vez). Windows x64."
+          } >> "$GITHUB_STEP_SUMMARY"

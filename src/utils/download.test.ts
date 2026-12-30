@@ -3,6 +3,7 @@ import { downloadBlob, downloadText } from './download';
 
 afterEach(() => {
   delete window.PliegoAndroid;
+  delete window.PliegoDesktop;
   vi.restoreAllMocks();
 });
 
@@ -49,5 +50,30 @@ describe('descargas', () => {
 
     await vi.waitFor(() => expect(saveFile).toHaveBeenCalledTimes(1));
     expect(saveFile).toHaveBeenCalledWith('datos.csv', 'text/csv', 'YSxi');
+  });
+
+  it('en la app de escritorio guarda con PliegoDesktop.saveFile y no usa enlaces', async () => {
+    const saveFile = vi.fn(async () => 'C:\\Users\\Alba\\Descargas\\glosario.json');
+    const androidSave = vi.fn(() => 'Descargas/Pliego/glosario.json');
+    window.PliegoDesktop = { platform: 'win32', saveFile };
+    window.PliegoAndroid = { saveFile: androidSave };
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+
+    downloadText('glosario.json', 'hola mundo', 'application/json;charset=utf-8');
+
+    await vi.waitFor(() => expect(saveFile).toHaveBeenCalledTimes(1));
+    expect(saveFile).toHaveBeenCalledWith('glosario.json', 'application/json;charset=utf-8', 'aG9sYSBtdW5kbw==');
+    expect(androidSave).not.toHaveBeenCalled();
+    expect(click).not.toHaveBeenCalled();
+  });
+
+  it('en escritorio mantiene el tipo MIME y usa octet-stream si el blob no tiene tipo', async () => {
+    const saveFile = vi.fn(async () => '');
+    window.PliegoDesktop = { platform: 'win32', saveFile };
+
+    downloadBlob('datos.bin', new Blob([new Uint8Array([1, 2, 3])]));
+
+    await vi.waitFor(() => expect(saveFile).toHaveBeenCalledTimes(1));
+    expect(saveFile).toHaveBeenCalledWith('datos.bin', 'application/octet-stream', 'AQID');
   });
 });

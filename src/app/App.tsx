@@ -1,6 +1,7 @@
 import { HashRouter } from 'react-router-dom';
 import { ToastProvider } from '@/components/ui/Toast';
 import { TranslationNotice } from '@/components/translation/TranslationNotice';
+import { DesktopImportBridge } from '@/desktop/DesktopImportBridge';
 import { LibraryProvider } from '@/library/LibraryContext';
 import { AppRoutes } from '@/navigation/AppRouter';
 import { PreferencesProvider } from '@/settings/PreferencesContext';
@@ -24,6 +25,7 @@ export function App() {
               <AppRoutes />
               <TranslationNotice />
               <PwaUpdater />
+              <DesktopImportBridge />
             </HashRouter>
           </LibraryProvider>
         </ToastProvider>

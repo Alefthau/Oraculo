@@ -1,4 +1,4 @@
-import { androidBridge } from './env';
+import { androidBridge, desktopBridge } from './env';
 
 function blobToBase64(blob: Blob): Promise<string> {
   return new Promise<string>((resolve, reject) => {
@@ -16,12 +16,24 @@ function blobToBase64(blob: Blob): Promise<string> {
 /**
  * Guarda un archivo en el dispositivo.
  *
+ * - En la app de escritorio usa el puente `PliegoDesktop.saveFile`, que abre
+ *   el diálogo nativo «Guardar como» y escribe el archivo elegido.
  * - En la app Android usa el puente nativo `PliegoAndroid.saveFile`, que lo
  *   deja en Descargas/Pliego (las descargas normales del WebView no funcionan
  *   con blobs).
  * - En el navegador descarga con un enlace temporal, como siempre.
  */
 export function downloadBlob(filename: string, blob: Blob): void {
+  const desktop = desktopBridge();
+  if (desktop?.saveFile) {
+    const saveFile = desktop.saveFile.bind(desktop);
+    void blobToBase64(blob)
+      .then((base64) => saveFile(filename, blob.type || 'application/octet-stream', base64))
+      .catch((error: unknown) => {
+        console.warn('[Pliego] No se pudo guardar el archivo con el diálogo del sistema.', error);
+      });
+    return;
+  }
   const bridge = androidBridge();
   if (bridge?.saveFile) {
     const saveFile = bridge.saveFile.bind(bridge);

@@ -40,12 +40,20 @@ function extensionOf(name: string): string {
 
 export function isCbzFile(file: { name: string; type?: string }): boolean {
   const type = (file.type ?? '').toLowerCase();
-  return extensionOf(file.name) === 'cbz' || type === 'application/vnd.comicbook+zip' || type === 'application/x-cbz';
+  const extension = extensionOf(file.name);
+  // La extensión manda: algunos navegadores (Chromium) etiquetan los .cbz como
+  // «application/x-cbr», y sin esto se intentarían abrir como RAR.
+  if (extension === 'cbz') return true;
+  if (extension === 'cbr') return false;
+  return type === 'application/vnd.comicbook+zip' || type === 'application/x-cbz';
 }
 
 export function isCbrFile(file: { name: string; type?: string }): boolean {
   const type = (file.type ?? '').toLowerCase();
-  return extensionOf(file.name) === 'cbr' || type === 'application/vnd.comicbook-rar' || type === 'application/x-cbr';
+  const extension = extensionOf(file.name);
+  if (extension === 'cbr') return true;
+  if (extension === 'cbz') return false;
+  return type === 'application/vnd.comicbook-rar' || type === 'application/x-cbr';
 }
 
 export function isComicFile(file: { name: string; type?: string }): boolean {

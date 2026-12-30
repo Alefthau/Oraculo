@@ -1,0 +1,90 @@
+{
+  "name": "pliego-desktop",
+  "productName": "Pliego",
+  "private": true,
+  "version": "0.10.0",
+  "description": "Pliego para Windows: aplicación de escritorio (Electron) de la biblioteca personal, lector y traducción de libros.",
+  "author": "Alefthau",
+  "license": "MIT",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "sync-version": "node scripts/sync-version.mjs",
+    "dev": "node scripts/dev.mjs",
+    "start": "electron .",
+    "pack": "npm run sync-version && electron-builder --dir",
+    "dist": "npm run sync-version && electron-builder --win nsis portable --x64",
+    "dist:linux": "npm run sync-version && electron-builder --linux dir"
+  },
+  "devDependencies": {
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.alefthau.pliego",
+    "productName": "Pliego",
+    "copyright": "Copyright © 2026 Alefthau",
+    "asar": true,
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../dist",
+        "to": "web",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "executableName": "Pliego",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "artifactName": "Pliego-Setup-${version}.${ext}",
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "Pliego",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "installerLanguages": [
+        "es_ES"
+      ],
+      "language": "1034"
+    },
+    "portable": {
+      "artifactName": "Pliego-${version}-portable.${ext}"
+    },
+    "linux": {
+      "icon": "build/icon.png",
+      "category": "Office",
+      "target": [
+        "dir"
+      ]
+    }
+  }
+}

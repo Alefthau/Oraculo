@@ -8,10 +8,14 @@ import { VitePWA } from 'vite-plugin-pwa';
  * https://alefthau.github.io/Oraculo/
  *
  * - `base` toma el subpath del repositorio (se puede cambiar con VITE_BASE).
+ * - La app de escritorio (Electron, ver windows/) se compila con
+ *   `vite build --mode desktop`: sirve dist/ desde el origen propio
+ *   `app://pliego/`, así que ahí la base es '/'. El resto de compilaciones
+ *   (GitHub Pages y APK, que pasan VITE_BASE=/) no cambian.
  * - El enrutado usa HashRouter, así que no hacen falta reglas de reescritura
  *   en el servidor ni un 404.html especial: todas las rutas viven tras «#».
  */
-const base = process.env.VITE_BASE ?? '/Oraculo/';
+const desktopMode = process.env.PLIEGO_TARGET === 'desktop';
 /** Fecha de compilación visible en Ajustes › Información. */
 const buildDate = new Date().toISOString().slice(0, 10);
 
@@ -30,12 +34,15 @@ function stripCspInDev(): Plugin {
   };
 }
 
-export default defineConfig({
-  base,
-  define: {
-    __APP_BUILD__: JSON.stringify(`compilación del ${buildDate}`),
-  },
-  plugins: [
+export default defineConfig(({ mode }) => {
+  const desktop = desktopMode || mode === 'desktop';
+  const base = process.env.VITE_BASE ?? (desktop ? '/' : '/Oraculo/');
+  return {
+    base,
+    define: {
+      __APP_BUILD__: JSON.stringify(`compilación del ${buildDate}`),
+    },
+    plugins: [
     react(),
     stripCspInDev(),
     VitePWA({
@@ -86,15 +93,16 @@ export default defineConfig({
       },
       devOptions: { enabled: false },
     }),
-  ],
-  resolve: {
-    alias: {
-      '@': fileURLToPath(new URL('./src', import.meta.url)),
+    ],
+    resolve: {
+      alias: {
+        '@': fileURLToPath(new URL('./src', import.meta.url)),
+      },
     },
-  },
-  build: {
-    target: 'es2022',
-    sourcemap: false,
-    chunkSizeWarningLimit: 900,
-  },
+    build: {
+      target: 'es2022',
+      sourcemap: false,
+      chunkSizeWarningLimit: 900,
+    },
+  };
 });

@@ -1,6 +1,6 @@
 /// <reference types="vite-plugin-pwa/client" />
 import { registerSW } from 'virtual:pwa-register';
-import { isAndroidApp } from '@/utils/env';
+import { isAndroidApp, isDesktopApp } from '@/utils/env';
 
 export interface NotifyOptions {
   tone?: 'success' | 'error' | 'info';
@@ -23,7 +23,9 @@ export function registerFolioServiceWorker(notify: Notify): void {
   // En la app Android la web se sirve desde los assets del APK: un service
   // worker no aportaría nada y podría interceptar peticiones que el WebView
   // no sabe servir. Las actualizaciones llegan al instalar un APK nuevo.
-  if (isAndroidApp()) return;
+  // En la app de escritorio pasa lo mismo: dist/ viaja dentro de la app
+  // (origen app://pliego/) y las actualizaciones llegan con una versión nueva.
+  if (isAndroidApp() || isDesktopApp()) return;
 
   try {
     const updateSW = registerSW({
