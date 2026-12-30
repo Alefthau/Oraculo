@@ -115,6 +115,7 @@ El preload (`electron/preload.cjs`) expone con `contextBridge` un puente mínimo
 | `setTheme(tema)` | Comunica el tema activo para el fondo de la ventana y las barras del sistema. |
 | `version()` | Versión de la app de escritorio. |
 | `onImportFiles(callback)` | Recibe los archivos elegidos en «Archivo › Importar libros…». Devuelve una función para dejar de escuchar. |
+| `setKeepScreenOn(activo)` | 0.15.0: mantiene la pantalla encendida mientras se lee. Envía `pliego:keep-screen-on` al proceso principal, que arranca o para un `powerSaveBlocker` de tipo `prevent-display-sleep`; se limpia al cerrar la ventana y en `before-quit`. |
 
 Los enlaces externos de la interfaz se abren en el navegador del sistema (`setWindowOpenHandler`); la ventana no puede navegar a otras URLs (`will-navigate` lo bloquea y abre el enlace fuera). No se permiten `webview` ni ventanas nuevas dentro de Electron.
 
@@ -146,7 +147,8 @@ En Linux no se pueden generar los `.exe` de Windows (electron-builder necesita W
 
 - **Sin firma de código**: los ejecutables no están firmados. La primera vez que se ejecutan, SmartScreen mostrará un aviso («Windows protegió tu PC»): hay que pulsar «Más información › Ejecutar de todas formas». No es un error de la app; desaparece si algún día se firma con un certificado de código.
 - **Solo Windows x64**: no se genera versión para Windows ARM64 ni para 32 bits, ni instalador para macOS/Linux (Linux solo se usa para validar el empaquetado).
-- **Sin actualización automática**: para actualizar se descarga e instala la nueva versión desde GitHub Releases; los datos se conservan.
+- **Sin actualización automática**: para actualizar se descarga e instala la nueva versión desde GitHub Releases; los datos se conservan. (La actualización automática de la 0.15.0 es de la PWA en el navegador; la app de escritorio no registra service worker.)
+- **Voz y pantalla encendida (0.15.0)**: la lectura en voz alta usa la Web Speech API de Chromium (las voces instaladas en Windows, sin claves ni cuentas); depende de que el sistema tenga voces y de su calidad. `setKeepScreenOn` se apoya en `powerSaveBlocker` de Electron; la sintaxis de `main.cjs` y `preload.cjs` se comprobó con `node --check` y el contrato está cubierto por pruebas unitarias, pero la app de escritorio no se ha vuelto a arrancar en Electron para esta entrega ni se ha probado en un Windows real.
 - **Sin diálogo «Compartir» del sistema**: en escritorio las exportaciones se guardan con «Guardar como» y los enlaces se abren en el navegador del sistema. Las funciones de Android específicas del móvil (barras del sistema, botón atrás físico, selector de archivos del WebView) no aplican.
 - La app no se ha probado en un Windows real en este entorno de desarrollo (Linux): la verificación local cubre la web, el APK y la app Electron empaquetada en Linux; la compilación y ejecución en Windows queda a cargo de GitHub Actions y del usuario.
 

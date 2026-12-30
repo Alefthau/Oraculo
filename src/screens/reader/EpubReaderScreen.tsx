@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   Bookmark,
   CircleAlert,
+  Headphones,
   Highlighter,
   List,
   LoaderCircle,
@@ -19,11 +20,13 @@ import { ROUTES } from '@/navigation/routes';
 import type {
   EpubAnnotationClick,
   EpubSelectionInfo,
+  ReaderPosition,
   ReaderSearchResult,
 } from '@/reader/epub/EpubReaderEngine';
 import { mapReaderKey, type ReaderKeyAction, type ReaderTapZone } from '@/reader/epub/readerKeys';
 import { READER_THEME_COLORS } from '@/reader/epub/epubTheme';
 import type { TocEntry } from '@/reader/epub/epubToc';
+import { useKeepScreenAwake } from '@/reader/screen/useKeepScreenAwake';
 import { bookTextAnnotations, isTextAnnotation } from '@/services/reading/annotationQueries';
 import { bilingualEntries as buildBilingualEntries } from '@/services/translations/translationService';
 import { DEFAULT_READING_PREFERENCES } from '@/settings/preferences';
@@ -33,6 +36,7 @@ import { ReaderAnnotationEditor, type AnnotationEditorValues } from './ReaderAnn
 import { ReaderAnnotationsPanel } from './ReaderAnnotationsPanel';
 import { ReaderBookmarksPanel } from './ReaderBookmarksPanel';
 import { ReaderBottomBar } from './ReaderBottomBar';
+import { ReaderListenPanel } from './ReaderListenPanel';
 import { ReaderSearchPanel } from './ReaderSearchPanel';
 import { ReaderSelectionMenu, type SelectionAnchorRect } from './ReaderSelectionMenu';
 import { ReaderSettingsPanel } from './ReaderSettingsPanel';
@@ -40,11 +44,14 @@ import { ReaderSheet } from './ReaderSheet';
 import { ReaderTocPanel } from './ReaderTocPanel';
 import { ReaderTopBar } from './ReaderTopBar';
 import { ReaderTranslationPanel, type ReaderTranslationSource } from './ReaderTranslationPanel';
+import { ReaderTtsBar } from './ReaderTtsBar';
 import { readBilingualPreference, writeBilingualPreference } from './bilingualPreference';
 import type { ReaderPanelKind } from './panels';
 import { useEpubReader, type ReaderActions } from './useEpubReader';
+import { useEpubTts } from './useEpubTts';
 
 const HIGHLIGHT_MS = 6000;
+const PAGE_TURN_MS = 460;
 
 const PANEL_META: Record<ReaderPanelKind, { title: string; subtitle: string; icon: ReactNode }> = {
   toc: { title: 'Índice', subtitle: 'Capítulos y secciones del libro', icon: <List size={18} /> },
@@ -56,6 +63,11 @@ const PANEL_META: Record<ReaderPanelKind, { title: string; subtitle: string; ico
     icon: <Highlighter size={18} />,
   },
   settings: { title: 'Ajustes de lectura', subtitle: 'Tipografía, tema y disposición', icon: <SlidersHorizontal size={18} /> },
+  listen: {
+    title: 'Escuchar',
+    subtitle: 'Lee el libro en voz alta con la voz de tu dispositivo',
+    icon: <Headphones size={18} />,
+  },
 };
 
 /**
@@ -70,6 +82,7 @@ export function EpubReaderScreen() {
   const { toast } = useToast();
   const { books, annotations, addAnnotation, updateAnnotation, removeAnnotation, translationSegments } = useLibrary();
   const { preferences, updatePreferences, updateReading } = usePreferences();
+  useKeepScreenAwake(preferences.reading.keepScreenAwake);
   const book = useMemo(() => books.find((item) => item.id === bookId), [books, bookId]);
 
   const [panel, setPanel] = useState<ReaderPanelKind | null>(null);
@@ -86,9 +99,13 @@ export function EpubReaderScreen() {
   const prefsRef = useRef(preferences);
   prefsRef.current = preferences;
   const actionsRef = useRef<ReaderActions | null>(null);
+  const positionRef = useRef<ReaderPosition | null>(null);
   const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const highlightApplyRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const jumpedAnnRef = useRef<string | null>(null);
+  const pageTurnTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pageTurnKeyRef = useRef(0);
+  const [pageTurn, setPageTurn] = useState<{ direction: 'next' | 'prev'; key: number } | null>(null);
   const overlayOpenRef = useRef(false);
   overlayOpenRef.current = Boolean(selection || noteDraft || editing || translationSource);
 
@@ -105,19 +122,52 @@ export function EpubReaderScreen() {
 
   useEffect(() => clearHighlightTimers, [clearHighlightTimers]);
 
+  useEffect(
+    () => () => {
+      if (pageTurnTimerRef.current) clearTimeout(pageTurnTimerRef.current);
+    },
+    [],
+  );
+
+  // Hoja que gira al pasar de página (solo EPUB paginado y sin movimiento reducido).
+  const triggerPageTurn = useCallback((direction: 'next' | 'prev') => {
+    pageTurnKeyRef.current += 1;
+    setPageTurn({ direction, key: pageTurnKeyRef.current });
+    if (pageTurnTimerRef.current) clearTimeout(pageTurnTimerRef.current);
+    pageTurnTimerRef.current = setTimeout(() => {
+      pageTurnTimerRef.current = null;
+      setPageTurn(null);
+    }, PAGE_TURN_MS);
+  }, []);
+
+  const turnPage = useCallback(
+    (direction: 'next' | 'prev') => {
+      const actions = actionsRef.current;
+      if (!actions) return;
+      const position = positionRef.current;
+      if (direction === 'next' ? position?.atEnd : position?.atStart) return;
+      const reading = prefsRef.current.reading;
+      if (reading.pageTurnEffect && !prefsRef.current.reducedMotion && reading.layout === 'paginated') {
+        triggerPageTurn(direction);
+      }
+      if (direction === 'next') actions.next();
+      else actions.prev();
+    },
+    [triggerPageTurn],
+  );
+
   // Toques en el área de lectura: laterales pasan de página, el centro oculta las barras.
   const handleTapZone = useCallback((zone: ReaderTapZone) => {
-    const actions = actionsRef.current;
-    if (!actions) return;
+    if (!actionsRef.current) return;
     setSelection(null);
     if (prefsRef.current.reading.layout === 'scrolled') {
       setChromeVisible((visible) => !visible);
       return;
     }
-    if (zone === 'left') actions.prev();
-    else if (zone === 'right') actions.next();
+    if (zone === 'left') turnPage('prev');
+    else if (zone === 'right') turnPage('next');
     else setChromeVisible((visible) => !visible);
-  }, []);
+  }, [turnPage]);
 
   // Teclado (dentro del iframe del libro y en la ventana).
   const handleKeyAction = useCallback((action: ReaderKeyAction) => {
@@ -129,11 +179,11 @@ export function EpubReaderScreen() {
       return;
     }
     if (panelRef.current) return;
-    if (action === 'next') actions.next();
-    else if (action === 'prev') actions.prev();
+    if (action === 'next') turnPage('next');
+    else if (action === 'prev') turnPage('prev');
     else if (action === 'start') actions.goToStart();
     else if (action === 'end') actions.goToEnd();
-  }, []);
+  }, [turnPage]);
 
   const handleSelection = useCallback((next: EpubSelectionInfo | null) => {
     setSelection(next);
@@ -165,6 +215,20 @@ export function EpubReaderScreen() {
     bilingualEntries: bilingualList,
   });
   actionsRef.current = reader.actions;
+  positionRef.current = reader.position;
+
+  const tts = useEpubTts(reader.actions, {
+    sectionIndex: reader.position?.sectionIndex ?? null,
+    language: book?.language,
+    ready: reader.status === 'ready',
+  });
+
+  // Un error de la voz se avisa con un toast si el panel de escuchar está cerrado.
+  useEffect(() => {
+    if (!tts.error) return;
+    if (panelRef.current === 'listen') return;
+    toast(tts.error, { tone: 'error' });
+  }, [tts.error, toast]);
 
   // Al cambiar de página o de capítulo se oculta el menú de selección.
   const positionCfi = reader.position?.cfi ?? null;
@@ -457,6 +521,12 @@ export function EpubReaderScreen() {
         <div ref={reader.containerRef} className="reader__stage" />
       </div>
 
+      {pageTurn && (
+        <div key={pageTurn.key} className="reader-page-turn" data-direction={pageTurn.direction} aria-hidden="true">
+          <div className="reader-page-turn__sheet" />
+        </div>
+      )}
+
       {reader.status === 'loading' && (
         <div className="reader-overlay reader-overlay--loading" role="status" aria-live="polite">
           <LoaderCircle size={30} className="spin reader-overlay__spinner" aria-hidden="true" />
@@ -511,14 +581,22 @@ export function EpubReaderScreen() {
           <ReaderBottomBar
             visible={chromeVisible}
             position={reader.position}
-            onPrev={() => reader.actions.prev()}
-            onNext={() => reader.actions.next()}
+            onPrev={() => turnPage('prev')}
+            onNext={() => turnPage('next')}
             onPrevChapter={() => reader.actions.previousChapter()}
             onNextChapter={() => reader.actions.nextChapter()}
             onOpenToc={() => openPanel('toc')}
             onSeek={(percent) => {
               void reader.actions.goToPercentage(percent);
             }}
+          />
+          <ReaderTtsBar
+            status={tts.status}
+            raised={chromeVisible}
+            onPause={tts.pause}
+            onResume={tts.resume}
+            onStop={tts.stop}
+            onOpen={() => openPanel('listen')}
           />
         </>
       )}
@@ -566,6 +644,7 @@ export function EpubReaderScreen() {
             onBilingual={handleBilingualToggle}
           />
         )}
+        {panel === 'listen' && <ReaderListenPanel tts={tts} />}
       </ReaderSheet>
 
       {reader.status === 'ready' && selection && !noteDraft && !editing && (

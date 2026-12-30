@@ -20,6 +20,7 @@ import { ReaderError, toReaderError } from './epubErrors';
 import { findTextMatches, normalizeQuery } from './epubSearch';
 import { buildReaderCss, readerFontBaseUrl } from './epubTheme';
 import { mapReaderKey, type ReaderKeyAction, type ReaderTapZone } from './readerKeys';
+import { extractSpeechChunks, type SpeechChunk } from '@/reader/tts/speechText';
 import {
   extractEpubParagraph,
   extractSelectionMarkup,
@@ -257,6 +258,7 @@ export class EpubReaderEngine {
   private annotationList: EpubAnnotationMark[] = [];
   private bilingualEnabled = false;
   private bilingualEntries: EpubBilingualEntry[] = [];
+  private speechHighlight: Element | null = null;
   private readonly annotationMarks = new Map<string, { cfi: string; type: 'highlight' | 'underline' }>();
   private resizeObserver: ResizeObserver | null = null;
   private resizeTimer: number | null = null;
@@ -1151,6 +1153,119 @@ export class EpubReaderEngine {
     return this.reading.layout;
   }
 
+  // ------------------------------------------------------ lectura en voz alta
+
+  /** Bloques con texto del capítulo que se está viendo, en orden de lectura. */
+  getSpeechChunks(): SpeechChunk[] {
+    if (this.destroyed) return [];
+    const sectionIndex = this.position?.sectionIndex ?? null;
+    if (sectionIndex === null) return [];
+    const contents = this.contentsList();
+    const current =
+      contents.find((item) => item.sectionIndex === sectionIndex) ??
+      (contents.length === 1 ? contents[0] : undefined);
+    const doc = current?.document;
+    if (!doc) return [];
+    return extractSpeechChunks(doc);
+  }
+
+  /**
+   * Índice del primer bloque visible en la página actual, para empezar a
+   * escuchar desde donde se está leyendo. Devuelve 0 si no se puede medir.
+   */
+  getSpeechStartIndex(): number {
+    if (this.destroyed) return 0;
+    const chunks = this.getSpeechChunks();
+    if (chunks.length === 0) return 0;
+    const view = this.container.getBoundingClientRect();
+    const scrolled = this.reading.layout === 'scrolled';
+    for (let index = 0; index < chunks.length; index += 1) {
+      const rect = this.elementClientRect(chunks[index].element);
+      if (!rect) return 0;
+      if (scrolled) {
+        if (rect.bottom > view.top + 4) return index;
+      } else if (rect.right > view.left + 4 && rect.left < view.right - 4 && rect.bottom > view.top + 4) {
+        return index;
+      }
+    }
+    return 0;
+  }
+
+  /**
+   * Marca el bloque que se está escuchando y, si quedó fuera de la página
+   * visible, pasa página hasta mostrarlo (hasta 8 intentos).
+   */
+  async revealSpeechChunk(element: Element | null): Promise<void> {
+    if (this.destroyed || !element) return;
+    this.clearSpeechHighlight();
+    if (!element.isConnected) return;
+    try {
+      element.classList.add('pliego-tts-current');
+    } catch {
+      return;
+    }
+    this.speechHighlight = element;
+
+    if (this.reading.layout === 'scrolled') {
+      try {
+        element.scrollIntoView({ block: 'center', behavior: 'auto' });
+      } catch {
+        // Sin scrollIntoView el texto se sigue leyendo igualmente.
+      }
+      return;
+    }
+
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      if (this.destroyed || !element.isConnected) return;
+      const rect = this.elementClientRect(element);
+      if (!rect) return;
+      const view = this.container.getBoundingClientRect();
+      const visible =
+        rect.right > view.left + 4 &&
+        rect.left < view.right - 4 &&
+        rect.bottom > view.top + 4 &&
+        rect.top < view.bottom - 4;
+      if (visible) return;
+      const before = this.lastCfi;
+      try {
+        if (rect.left >= view.right - 4) await this.rendition.next();
+        else await this.rendition.prev();
+      } catch {
+        return;
+      }
+      if (this.lastCfi === before) return;
+    }
+  }
+
+  /** Quita la marca del bloque que se estaba escuchando. */
+  clearSpeechHighlight(): void {
+    if (!this.speechHighlight) return;
+    try {
+      this.speechHighlight.classList.remove('pliego-tts-current');
+    } catch {
+      // El documento ya se descargó.
+    }
+    this.speechHighlight = null;
+  }
+
+  /** Rectángulo de un elemento del libro en coordenadas de la ventana del lector. */
+  private elementClientRect(element: Element): { left: number; right: number; top: number; bottom: number } | null {
+    try {
+      const frame = element.ownerDocument?.defaultView?.frameElement as HTMLElement | null | undefined;
+      if (!frame || !this.container.contains(frame)) return null;
+      const frameRect = frame.getBoundingClientRect();
+      const rect = element.getBoundingClientRect();
+      return {
+        left: frameRect.left + rect.left,
+        right: frameRect.left + rect.right,
+        top: frameRect.top + rect.top,
+        bottom: frameRect.top + rect.bottom,
+      };
+    } catch {
+      return null;
+    }
+  }
+
   isDestroyed(): boolean {
     return this.destroyed;
   }
@@ -1166,6 +1281,7 @@ export class EpubReaderEngine {
     }
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
+    this.clearSpeechHighlight();
     for (const cleanup of this.cleanups.splice(0)) {
       try {
         cleanup();

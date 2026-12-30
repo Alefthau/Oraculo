@@ -1101,7 +1101,7 @@ def test_desktop(browser: Browser) -> None:
     search_text = " ".join(page.locator("main").inner_text().split())
     check("Sharpe's Tiger" in search_text, "La búsqueda global también ignora acentos al buscar por etiqueta")
 
-    # 15. Ninguna pantalla principal habla de fases y la versión es 0.14.0.
+    # 15. Ninguna pantalla principal habla de fases y la versión es 0.15.0.
     screens = [
         ("#/", "Biblioteca"),
         ("#/diario", "Diario"),
@@ -1118,11 +1118,11 @@ def test_desktop(browser: Browser) -> None:
         page.wait_for_timeout(550)
         body = page.locator("body").inner_text()
         check("Fase" not in body and "hoja de ruta" not in body.lower(), f"«{name}» no menciona fases ni hoja de ruta")
-    check(text_of(page, ".sidebar__version") == "Pliego 0.14.0", f"El pie de la barra lateral dice «Pliego 0.14.0» ({text_of(page, '.sidebar__version')})")
+    check(text_of(page, ".sidebar__version") == "Pliego 0.15.0", f"El pie de la barra lateral dice «Pliego 0.15.0» ({text_of(page, '.sidebar__version')})")
     page.goto(BASE_URL + "#/settings/informacion", wait_until="networkidle")
     page.wait_for_timeout(600)
     info_text = " ".join(page.locator("main").inner_text().split())
-    check("Versión 0.14.0" in info_text, f"Ajustes › Información muestra «Versión 0.14.0» ({info_text[:160]})")
+    check("Versión 0.15.0" in info_text, f"Ajustes › Información muestra «Versión 0.15.0» ({info_text[:160]})")
     page.goto(BASE_URL + "#/sources", wait_until="networkidle")
     page.wait_for_timeout(600)
     sources_text = " ".join(page.locator("main").inner_text().split())

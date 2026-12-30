@@ -35,6 +35,8 @@ describe('normalizePreferences', () => {
         justify: true,
         paragraphSpacing: 1.2,
         layout: 'scrolled',
+        pageTurnEffect: false,
+        keepScreenAwake: false,
       },
     });
     expect(prefs.theme).toBe('sepia');
@@ -61,6 +63,8 @@ describe('normalizePreferences', () => {
       justify: true,
       paragraphSpacing: 1.2,
       layout: 'scrolled',
+      pageTurnEffect: false,
+      keepScreenAwake: false,
     });
   });
 
@@ -132,6 +136,18 @@ describe('normalizePreferences', () => {
     expect(normalizePreferences({ reading: { paragraphSpacing: -3 } }).reading.paragraphSpacing).toBe(
       READING_LIMITS.paragraphSpacing.min,
     );
+  });
+
+  it('activa por defecto el efecto de pasar página y la pantalla encendida', () => {
+    const defaults = normalizePreferences({});
+    expect(defaults.reading.pageTurnEffect).toBe(true);
+    expect(defaults.reading.keepScreenAwake).toBe(true);
+    expect(
+      normalizePreferences({ reading: { pageTurnEffect: false, keepScreenAwake: false } }).reading,
+    ).toMatchObject({ pageTurnEffect: false, keepScreenAwake: false });
+    expect(
+      normalizePreferences({ reading: { pageTurnEffect: 'no', keepScreenAwake: 0 } }).reading,
+    ).toMatchObject({ pageTurnEffect: true, keepScreenAwake: true });
   });
 
   it('redondea el interlineado a dos decimales', () => {

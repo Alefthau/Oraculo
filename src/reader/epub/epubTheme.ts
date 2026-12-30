@@ -275,6 +275,12 @@ body .pliego-bilingual-translation::before {
 }
 body .pliego-bilingual-translation em { font-style: italic !important; }
 body .pliego-bilingual-translation strong { font-weight: 700 !important; }
+/* Lectura en voz alta: marca el bloque que se está escuchando. */
+body .pliego-tts-current {
+  background: ${colors.highlight} !important;
+  box-shadow: 0 0 0 0.16em ${colors.highlight};
+  border-radius: 3px;
+}
 `;
 }
 

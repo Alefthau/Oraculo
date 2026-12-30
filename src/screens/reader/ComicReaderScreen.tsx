@@ -7,6 +7,7 @@ import type { ComicFit } from '@/models';
 import { ROUTES } from '@/navigation/routes';
 import { READER_THEME_COLORS } from '@/reader/epub/epubTheme';
 import { usePreferences } from '@/settings/PreferencesContext';
+import { useKeepScreenAwake } from '@/reader/screen/useKeepScreenAwake';
 import { COMIC_DOUBLE_MIN_WIDTH, useComicReader, type ComicPageDims } from './useComicReader';
 import type { ComicPanelKind } from './comicPanels';
 import { ComicSettingsPanel } from './ComicSettingsPanel';
@@ -102,6 +103,7 @@ export function ComicReaderScreen() {
   const { status, pageCount, currentPage, spread, zoomPercent, urls, dims, actions } = reader;
   const { preferences, updateComic } = usePreferences();
   const comic = preferences.comic;
+  useKeepScreenAwake(preferences.reading.keepScreenAwake);
   const direction = comic.direction;
 
   const [panel, setPanel] = useState<ComicPanelKind | null>(null);

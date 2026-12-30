@@ -10,6 +10,7 @@
  *   - openExternal: abre enlaces http(s)/mailto/tel fuera de la app.
  *   - oauthWindow: abre la ventana aislada de inicio de sesión (Google Drive y Box).
  *   - setTheme: comunica el tema activo a la ventana.
+ *   - setKeepScreenOn: mantiene la pantalla encendida mientras se lee.
  *   - version: versión de la app de escritorio.
  *   - onImportFiles: recibe los archivos elegidos en Archivo › Importar libros…
  */
@@ -45,6 +46,7 @@ contextBridge.exposeInMainWorld('PliegoDesktop', {
       title: String((request && request.title) || 'Iniciar sesión'),
     }),
   setTheme: (theme) => ipcRenderer.send('pliego:theme', String(theme || 'light')),
+  setKeepScreenOn: (on) => ipcRenderer.send('pliego:keep-screen-on', Boolean(on)),
   version: () => ipcRenderer.invoke('pliego:version'),
   onImportFiles: (callback) => {
     if (typeof callback !== 'function') return () => {};

@@ -18,6 +18,8 @@ import android.os.Environment;
 import android.os.SystemClock;
 import android.provider.DocumentsContract;
 import android.provider.MediaStore;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import android.util.Base64;
 import android.util.Log;
 import android.view.View;
@@ -66,6 +68,9 @@ import java.util.Map;
  *   openExternal(url)               abre un enlace http(s)/mailto/tel fuera
  *   setTheme(tema)                  sincroniza las barras con el tema de la web
  *   pickFolder()                    abre el selector de carpetas del sistema
+ *   ttsSpeak(texto, idioma, vel.)   lee en voz alta con el TextToSpeech del sistema
+ *   ttsStop()                       detiene la lectura en voz alta
+ *   setKeepScreenOn(activo)         mantiene la pantalla encendida mientras se lee
  *   version()                       versión de la app (versionName)
  */
 public class MainActivity extends Activity {
@@ -141,6 +146,14 @@ public class MainActivity extends Activity {
     private int folderTokenSeq = 0;
     private long lastBackPress = 0L;
     private String versionName = "0.5.0";
+    /** Motor de voz del sistema (gratuito, incluido en Android). */
+    private TextToSpeech tts;
+    private boolean ttsReady = false;
+    private boolean ttsFailed = false;
+    private String pendingTtsText;
+    private String pendingTtsLang;
+    private float pendingTtsRate = 1f;
+    private int ttsSequence = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -197,6 +210,7 @@ public class MainActivity extends Activity {
         }
 
         configureWebView();
+        initTts();
 
         if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) {
             webView.loadUrl(START_URL);
@@ -707,6 +721,17 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        pendingTtsText = null;
+        if (tts != null) {
+            try {
+                tts.stop();
+                tts.shutdown();
+            } catch (Exception e) {
+                Log.w(TAG, "No se pudo cerrar la voz", e);
+            }
+            tts = null;
+            ttsReady = false;
+        }
         if (webView != null) {
             webView.setWebChromeClient(null);
             webView.destroy();
@@ -773,6 +798,184 @@ public class MainActivity extends Activity {
         public String version() {
             return versionName;
         }
+
+        /**
+         * Lee un fragmento de texto con el motor de voz del sistema (TextToSpeech,
+         * gratuito y ya incluido en Android). Devuelve false si no hay voz
+         * disponible o el texto está vacío. El resultado llega a
+         * window.__pliegoTtsEvent con {type: start|done|error, message}.
+         */
+        @JavascriptInterface
+        public boolean ttsSpeak(final String text, final String lang, final float rate) {
+            if (text == null) return false;
+            final String clean = text.trim();
+            if (clean.isEmpty()) return false;
+            if (ttsFailed || tts == null) return false;
+            if (!ttsReady) {
+                // El motor aún se está iniciando: se guarda el último fragmento.
+                pendingTtsText = clean;
+                pendingTtsLang = lang;
+                pendingTtsRate = rate;
+                return true;
+            }
+            return speakNow(clean, lang, rate);
+        }
+
+        /** Detiene la lectura en voz alta en curso. */
+        @JavascriptInterface
+        public void ttsStop() {
+            pendingTtsText = null;
+            if (tts != null && ttsReady) {
+                try {
+                    tts.stop();
+                } catch (Exception e) {
+                    Log.w(TAG, "No se pudo detener la voz", e);
+                }
+            }
+        }
+
+        /** Mantiene la pantalla encendida mientras se lee (FLAG_KEEP_SCREEN_ON). */
+        @JavascriptInterface
+        public void setKeepScreenOn(final boolean on) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (webView != null) webView.setKeepScreenOn(on);
+                }
+            });
+        }
+    }
+
+    /* ---------- lectura en voz alta (TextToSpeech) ---------- */
+
+    private void initTts() {
+        try {
+            tts = new TextToSpeech(this, new TextToSpeech.OnInitListener() {
+                @Override
+                public void onInit(int status) {
+                    if (status == TextToSpeech.SUCCESS && tts != null) {
+                        ttsReady = true;
+                        ttsFailed = false;
+                        applyTtsListener();
+                        if (pendingTtsText != null) {
+                            String text = pendingTtsText;
+                            String lang = pendingTtsLang;
+                            float rate = pendingTtsRate;
+                            pendingTtsText = null;
+                            speakNow(text, lang, rate);
+                        }
+                    } else {
+                        ttsReady = false;
+                        ttsFailed = true;
+                        pendingTtsText = null;
+                        deliverTtsEvent("error", "No se pudo iniciar el motor de voz del dispositivo.");
+                    }
+                }
+            });
+        } catch (Exception e) {
+            ttsFailed = true;
+            Log.w(TAG, "No se pudo crear TextToSpeech", e);
+        }
+    }
+
+    private void applyTtsListener() {
+        if (tts == null) return;
+        tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+            @Override
+            public void onStart(String utteranceId) {
+                deliverTtsEvent("start", null);
+            }
+
+            @Override
+            public void onDone(String utteranceId) {
+                deliverTtsEvent("done", null);
+            }
+
+            @Override
+            public void onError(String utteranceId) {
+                deliverTtsEvent("error", "La voz del dispositivo no pudo leer el texto.");
+            }
+        });
+    }
+
+    private boolean speakNow(final String text, final String lang, final float rate) {
+        if (tts == null || !ttsReady) return false;
+        try {
+            float safeRate = Math.min(3f, Math.max(0.5f, rate));
+            tts.setSpeechRate(safeRate);
+            int availability = applyTtsLanguage(lang);
+            if (availability == TextToSpeech.LANG_MISSING_DATA
+                    || availability == TextToSpeech.LANG_NOT_SUPPORTED) {
+                // Sin datos del idioma del libro: se prueba con el del sistema.
+                int fallback = applyTtsLanguage(Locale.getDefault().toLanguageTag());
+                if (fallback == TextToSpeech.LANG_MISSING_DATA
+                        || fallback == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    deliverTtsEvent("error", "El dispositivo no tiene una voz instalada para este idioma.");
+                    return false;
+                }
+            }
+            String utteranceId = "pliego-" + (++ttsSequence);
+            int result = tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId);
+            if (result != TextToSpeech.SUCCESS) {
+                deliverTtsEvent("error", "No se pudo iniciar la voz del dispositivo.");
+                return false;
+            }
+            return true;
+        } catch (Exception e) {
+            Log.w(TAG, "TextToSpeech falló", e);
+            deliverTtsEvent("error", "No se pudo iniciar la voz del dispositivo.");
+            return false;
+        }
+    }
+
+    /** Fija el idioma pedido (BCP 47 o etiqueta simple) si el motor lo admite. */
+    private int applyTtsLanguage(String lang) {
+        Locale locale = Locale.forLanguageTag(lang == null ? "" : lang.replace('_', '-'));
+        if (locale.getLanguage() == null || locale.getLanguage().isEmpty()) {
+            locale = Locale.getDefault();
+        }
+        int availability = tts.isLanguageAvailable(locale);
+        if (availability >= TextToSpeech.LANG_AVAILABLE) {
+            tts.setLanguage(locale);
+        }
+        return availability;
+    }
+
+    /** Avisa a la página del estado de la voz: start, done o error. */
+    private void deliverTtsEvent(final String type, final String message) {
+        final String json;
+        try {
+            JSONObject event = new JSONObject();
+            event.put("type", type);
+            if (message != null) event.put("message", message);
+            json = event.toString();
+        } catch (Exception e) {
+            return;
+        }
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (webView == null) return;
+                webView.evaluateJavascript(
+                        "window.__pliegoTtsEvent && window.__pliegoTtsEvent("
+                                + JSONObject.quote(json) + ");",
+                        null);
+            }
+        });
+    }
+
+    @Override
+    protected void onPause() {
+        // La voz no debe seguir sonando con la app en segundo plano.
+        pendingTtsText = null;
+        if (tts != null && ttsReady) {
+            try {
+                tts.stop();
+            } catch (Exception e) {
+                Log.w(TAG, "No se pudo detener la voz", e);
+            }
+        }
+        super.onPause();
     }
 
     private void toast(final String message) {

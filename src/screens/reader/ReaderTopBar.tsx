@@ -1,4 +1,4 @@
-import { ArrowLeft, Bookmark, Highlighter, List, Search, SlidersHorizontal } from 'lucide-react';
+import { ArrowLeft, Bookmark, Headphones, Highlighter, List, Search, SlidersHorizontal } from 'lucide-react';
 import { IconButton } from '@/components/ui/Button';
 import { cn } from '@/utils/cn';
 import type { ReaderPanelKind } from './panels';
@@ -12,7 +12,7 @@ export interface ReaderTopBarProps {
   onOpenPanel: (panel: ReaderPanelKind) => void;
 }
 
-/** Barra superior del lector: volver, título, índice, búsqueda, anotaciones, marcadores y opciones. */
+/** Barra superior del lector: volver, título, índice, búsqueda, anotaciones, marcadores, escuchar y opciones. */
 export function ReaderTopBar({ visible, title, chapter, activePanel, onBack, onOpenPanel }: ReaderTopBarProps) {
   return (
     <header className={cn('reader-top', !visible && 'is-hidden')} aria-hidden={!visible} inert={!visible ? true : undefined}>
@@ -57,6 +57,14 @@ export function ReaderTopBar({ visible, title, chapter, activePanel, onBack, onO
           onClick={() => onOpenPanel('bookmarks')}
         >
           <Bookmark size={20} strokeWidth={1.9} />
+        </IconButton>
+        <IconButton
+          label="Escuchar el libro"
+          variant={activePanel === 'listen' ? 'soft' : 'ghost'}
+          active={activePanel === 'listen'}
+          onClick={() => onOpenPanel('listen')}
+        >
+          <Headphones size={20} strokeWidth={1.9} />
         </IconButton>
         <IconButton
           label="Opciones de lectura"

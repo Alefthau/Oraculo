@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useToast } from '@/components/ui/Toast';
 import { registerFolioServiceWorker } from './registerServiceWorker';
 
-/** Componente invisible: registra el service worker y avisa de actualizaciones. */
+/** Componente invisible: registra el service worker (actualización automática) y avisa cuando la app queda lista sin conexión. */
 export function PwaUpdater() {
   const { toast } = useToast();
   const toastRef = useRef(toast);

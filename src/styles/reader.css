@@ -2172,3 +2172,165 @@
     animation-duration: 2.4s;
   }
 }
+
+/* ---------- Lectura en voz alta ---------- */
+.reader-listen {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.reader-listen__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.reader-listen__status {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.reader-listen__snippet {
+  display: -webkit-box;
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-family: var(--font-reading);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.reader-listen__notice,
+.reader-listen__error {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.reader-listen__notice {
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+.reader-listen__error {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  border: 1px solid color-mix(in srgb, var(--danger) 30%, var(--line));
+  background: var(--danger-soft);
+  color: var(--ink);
+}
+.reader-listen__error svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--danger);
+}
+/* Barra flotante con los controles mientras se escucha el libro. */
+.reader-ttsbar {
+  position: absolute;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 22;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 24px);
+  padding: 5px 6px 5px 14px;
+  border: 1px solid var(--reader-rule);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--reader-paper) 94%, transparent);
+  color: var(--reader-ink);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  transform: translateX(-50%);
+  transition: bottom var(--dur) var(--ease);
+}
+.reader-ttsbar.is-raised {
+  bottom: 102px;
+}
+.reader-ttsbar__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.reader-ttsbar__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+/* Efecto de pasar página: una hoja que gira sobre el lomo (solo EPUB paginado). */
+.reader-page-turn {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  overflow: hidden;
+  pointer-events: none;
+  perspective: 1800px;
+  perspective-origin: 50% 50%;
+}
+.reader-page-turn__sheet {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--reader-paper) 68%, #000 32%),
+    var(--reader-paper) 42%,
+    color-mix(in srgb, var(--reader-paper) 94%, #000 6%)
+  );
+  box-shadow: 0 0 40px rgba(0, 0, 0, 0.35);
+  backface-visibility: hidden;
+  will-change: transform, opacity;
+  animation: reader-page-turn-next 460ms cubic-bezier(0.32, 0.06, 0.32, 1) both;
+}
+.reader-page-turn[data-direction='prev'] .reader-page-turn__sheet {
+  animation-name: reader-page-turn-prev;
+}
+@keyframes reader-page-turn-next {
+  from {
+    transform: rotateY(0deg);
+    opacity: 0.95;
+  }
+  to {
+    transform: rotateY(-96deg);
+    opacity: 0;
+  }
+}
+@keyframes reader-page-turn-prev {
+  from {
+    transform: rotateY(-96deg);
+    opacity: 0;
+  }
+  to {
+    transform: rotateY(0deg);
+    opacity: 0.95;
+  }
+}
+@media (min-width: 900px) {
+  .reader-sheet--listen .reader-sheet__panel {
+    width: min(420px, 100%);
+  }
+}
+@media (max-width: 640px) {
+  .reader-listen__actions .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-height: 44px;
+  }
+}

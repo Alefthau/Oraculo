@@ -15,6 +15,7 @@ import type {
 } from '@/reader/epub/EpubReaderEngine';
 import type { ReaderKeyAction, ReaderTapZone } from '@/reader/epub/readerKeys';
 import type { TocEntry } from '@/reader/epub/epubToc';
+import type { SpeechChunk } from '@/reader/tts/speechText';
 import {
   PROGRESS_WRITE_DELAY_MS,
   createProgressWriter,
@@ -35,14 +36,21 @@ export interface ReaderActions {
   goToEntry: (entry: TocEntry) => Promise<boolean>;
   goToCfi: (cfi: string) => Promise<boolean>;
   goToPercentage: (percent: number) => Promise<boolean>;
-  nextChapter: () => void;
-  previousChapter: () => void;
+  nextChapter: () => Promise<boolean>;
+  previousChapter: () => Promise<boolean>;
   goToStart: () => void;
   goToEnd: () => void;
   search: (query: string, options?: ReaderSearchOptions) => Promise<ReaderSearchResult[]>;
   highlightSearch: (cfi: string) => void;
   clearSearchHighlight: () => void;
   clearSelection: () => void;
+  /** Bloques con texto del capítulo visible, para la lectura en voz alta. */
+  speechChunks: () => SpeechChunk[];
+  /** Primer bloque visible en la página actual. */
+  speechStartIndex: () => number;
+  /** Resalta el bloque que se escucha y pasa página si hace falta mostrarlo. */
+  revealSpeechChunk: (element: Element | null) => Promise<void>;
+  clearSpeechHighlight: () => void;
 }
 
 export interface ReaderHandlers {
@@ -322,10 +330,12 @@ export function useEpubReader(bookId: string, handlers?: ReaderHandlers): UseEpu
         return engine ? engine.goToPercentage(percent) : false;
       },
       nextChapter: () => {
-        void engineRef.current?.nextChapter();
+        const engine = engineRef.current;
+        return engine ? engine.nextChapter() : Promise.resolve(false);
       },
       previousChapter: () => {
-        void engineRef.current?.previousChapter();
+        const engine = engineRef.current;
+        return engine ? engine.previousChapter() : Promise.resolve(false);
       },
       goToStart: () => {
         void engineRef.current?.goToStart();
@@ -345,6 +355,21 @@ export function useEpubReader(bookId: string, handlers?: ReaderHandlers): UseEpu
       },
       clearSelection: () => {
         engineRef.current?.clearSelection();
+      },
+      speechChunks: () => {
+        const engine = engineRef.current;
+        return engine ? engine.getSpeechChunks() : [];
+      },
+      speechStartIndex: () => {
+        const engine = engineRef.current;
+        return engine ? engine.getSpeechStartIndex() : 0;
+      },
+      revealSpeechChunk: async (element) => {
+        const engine = engineRef.current;
+        if (engine) await engine.revealSpeechChunk(element);
+      },
+      clearSpeechHighlight: () => {
+        engineRef.current?.clearSpeechHighlight();
       },
     };
     actionsRef.current = actions;

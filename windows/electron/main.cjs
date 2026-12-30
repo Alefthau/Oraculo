@@ -13,7 +13,7 @@
  *   (electron/preload.cjs → window.PliegoDesktop).
  */
 
-const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, protocol, shell, screen } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, powerSaveBlocker, protocol, shell, screen } = require('electron');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const path = require('node:path');
@@ -230,6 +230,24 @@ function safeFileName(name) {
 
 let mainWindow = null;
 let isQuitting = false;
+/** Bloqueo de suspensión de pantalla mientras se lee (prevent-display-sleep). */
+let keepScreenBlockerId = null;
+function setKeepScreenOn(on) {
+  try {
+    if (on) {
+      if (keepScreenBlockerId === null || !powerSaveBlocker.isStarted(keepScreenBlockerId)) {
+        keepScreenBlockerId = powerSaveBlocker.start('prevent-display-sleep');
+      }
+      return;
+    }
+    if (keepScreenBlockerId !== null) {
+      if (powerSaveBlocker.isStarted(keepScreenBlockerId)) powerSaveBlocker.stop(keepScreenBlockerId);
+      keepScreenBlockerId = null;
+    }
+  } catch (error) {
+    console.warn('[Pliego] No se pudo cambiar el estado de la pantalla:', error);
+  }
+}
 
 function createWindow() {
   const state = loadWindowState();
@@ -297,6 +315,8 @@ function createWindow() {
 
   win.on('close', () => saveWindowState(win));
   win.on('closed', () => {
+    // Si la ventana que leía se cierra, la pantalla puede volver a apagarse.
+    setKeepScreenOn(false);
     if (mainWindow === win) mainWindow = null;
   });
 
@@ -543,6 +563,11 @@ function registerIpc() {
     win.setBackgroundColor(background);
     nativeTheme.themeSource = value === 'dark' ? 'dark' : 'light';
   });
+
+  // Ajustes de lectura › Mantener la pantalla encendida mientras se lee.
+  ipcMain.on('pliego:keep-screen-on', (_event, on) => {
+    setKeepScreenOn(Boolean(on));
+  });
 }
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
@@ -565,6 +590,7 @@ if (!gotSingleInstanceLock) {
 
   app.on('before-quit', () => {
     isQuitting = true;
+    setKeepScreenOn(false);
     if (mainWindow && !mainWindow.isDestroyed()) saveWindowState(mainWindow);
   });
 

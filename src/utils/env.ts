@@ -16,6 +16,16 @@ export interface PliegoAndroidBridge {
    * lista de archivos (ruta relativa, nombre, tipo, tamaño y URL local).
    */
   pickFolder?: () => boolean;
+  /**
+   * Lee un texto en voz alta con el TextToSpeech del dispositivo. Devuelve
+   * true si la petición se aceptó. El progreso llega a
+   * window.__pliegoTtsEvent con { type: 'start' | 'done' | 'error' }.
+   */
+  ttsSpeak?: (text: string, lang: string, rate: number) => boolean;
+  /** Detiene la lectura en curso del TextToSpeech. */
+  ttsStop?: () => void;
+  /** Mantiene la pantalla encendida mientras la app está en primer plano. */
+  setKeepScreenOn?: (on: boolean) => void;
 }
 
 /** Archivo que el menú de escritorio entrega a la app para importarlo. */
@@ -40,6 +50,8 @@ export interface PliegoDesktopBridge {
   version?: () => Promise<string>;
   /** Recibe los archivos elegidos desde Archivo › Importar libros… */
   onImportFiles?: (callback: (files: DesktopImportFile[]) => void) => () => void;
+  /** Evita que la pantalla se apague (prevent-display-sleep) mientras se lee. */
+  setKeepScreenOn?: (on: boolean) => void;
 }
 
 declare global {

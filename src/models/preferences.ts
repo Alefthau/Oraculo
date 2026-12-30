@@ -51,6 +51,10 @@ export interface ReadingPreferences {
   paragraphSpacing: number;
   /** Disposición del texto: paginación horizontal o desplazamiento vertical. */
   layout: ReadingLayout;
+  /** Efecto de pasar página al avanzar o retroceder (solo EPUB paginado). */
+  pageTurnEffect: boolean;
+  /** Mantener la pantalla encendida mientras se lee. */
+  keepScreenAwake: boolean;
 }
 
 export const TRANSLATION_STYLES = ['faithful', 'natural', 'literary', 'simple'] as const;

@@ -29,6 +29,8 @@ export const DEFAULT_READING_PREFERENCES = {
   justify: false,
   paragraphSpacing: 0.6,
   layout: 'paginated',
+  pageTurnEffect: true,
+  keepScreenAwake: true,
 } as const satisfies Preferences['reading'];
 
 export const DEFAULT_TRANSLATION_PREFERENCES: TranslationPreferences = {
@@ -290,6 +292,14 @@ export function normalizePreferences(input: unknown): Preferences {
           ) * 10,
         ) / 10,
       layout: isReadingLayout(reading.layout) ? reading.layout : DEFAULT_PREFERENCES.reading.layout,
+      pageTurnEffect:
+        typeof reading.pageTurnEffect === 'boolean'
+          ? reading.pageTurnEffect
+          : DEFAULT_PREFERENCES.reading.pageTurnEffect,
+      keepScreenAwake:
+        typeof reading.keepScreenAwake === 'boolean'
+          ? reading.keepScreenAwake
+          : DEFAULT_PREFERENCES.reading.keepScreenAwake,
     },
     translation: normalizeTranslation(raw.translation, raw.translationTargetLanguage),
     comic: normalizeComic(raw.comic),

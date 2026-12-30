@@ -14,8 +14,10 @@ type Notify = (message: string, options?: NotifyOptions) => void;
  * Registra el service worker que genera vite-plugin-pwa.
  *
  * - La primera visita deja la app lista para funcionar sin conexión.
- * - Cuando hay una versión nueva, no se recarga sola: avisa con un toast y
- *   el usuario decide cuándo actualizar (registerType: 'prompt').
+ * - La actualización es automática (registerType: 'autoUpdate' + skipWaiting y
+ *   clientsClaim en el service worker): al publicar una versión nueva, el
+ *   service worker nuevo toma el control y la página se recarga sola con la
+ *   versión al día, sin que haga falta pulsar nada.
  */
 export function registerFolioServiceWorker(notify: Notify): void {
   if (!import.meta.env.PROD) return;
@@ -28,20 +30,8 @@ export function registerFolioServiceWorker(notify: Notify): void {
   if (isAndroidApp() || isDesktopApp()) return;
 
   try {
-    const updateSW = registerSW({
+    registerSW({
       immediate: true,
-      onNeedRefresh() {
-        notify('Nueva versión de Pliego disponible.', {
-          tone: 'info',
-          duration: 15000,
-          action: {
-            label: 'Actualizar',
-            onClick: () => {
-              void updateSW(true);
-            },
-          },
-        });
-      },
       onOfflineReady() {
         notify('Pliego ya está listo para funcionar sin conexión.', { tone: 'success' });
       },

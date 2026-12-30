@@ -46,7 +46,7 @@ export default defineConfig(({ mode }) => {
     react(),
     stripCspInDev(),
     VitePWA({
-      registerType: 'prompt',
+      registerType: 'autoUpdate',
       injectRegister: null,
       includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
       manifest: {
@@ -54,7 +54,7 @@ export default defineConfig(({ mode }) => {
         name: 'Pliego — Biblioteca personal',
         short_name: 'Pliego',
         description:
-          'Tu biblioteca digital personal: organiza tus libros, sigue tu lectura y, muy pronto, traduce y escucha.',
+          'Tu biblioteca digital personal: organiza tus libros, sigue tu lectura, traduce y escucha en voz alta.',
         lang: 'es',
         dir: 'ltr',
         start_url: base,
@@ -74,7 +74,7 @@ export default defineConfig(({ mode }) => {
         globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2,webmanifest,wasm}'],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
-        skipWaiting: false,
+        skipWaiting: true,
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         // Los recursos de PDF.js (cmaps, fuentes estándar, wasm) no entran en la
         // instalación inicial para no inflar la caché: se guardan la primera vez

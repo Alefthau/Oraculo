@@ -32,6 +32,7 @@ import {
 } from '@/reader/pdf/pdfView';
 import { bookTextAnnotations, normalizeAnnotationColor } from '@/services/reading/annotationQueries';
 import { usePreferences } from '@/settings/PreferencesContext';
+import { useKeepScreenAwake } from '@/reader/screen/useKeepScreenAwake';
 import { copyTextToClipboard } from '@/utils/clipboard';
 import { PdfBookmarksPanel } from './PdfBookmarksPanel';
 import { PdfBottomBar } from './PdfBottomBar';
@@ -168,6 +169,7 @@ export function PdfReaderScreen() {
   const { toast } = useToast();
   const { books, annotations, addAnnotation, updateAnnotation, removeAnnotation } = useLibrary();
   const { preferences } = usePreferences();
+  useKeepScreenAwake(preferences.reading.keepScreenAwake);
   const book = useMemo(() => books.find((item) => item.id === bookId), [books, bookId]);
 
   const reader = usePdfReader(bookId);

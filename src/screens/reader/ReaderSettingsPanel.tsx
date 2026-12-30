@@ -88,7 +88,9 @@ export function ReaderSettingsPanel({
     reading.margin === DEFAULT_READING_PREFERENCES.margin &&
     reading.justify === DEFAULT_READING_PREFERENCES.justify &&
     reading.paragraphSpacing === DEFAULT_READING_PREFERENCES.paragraphSpacing &&
-    reading.layout === DEFAULT_READING_PREFERENCES.layout;
+    reading.layout === DEFAULT_READING_PREFERENCES.layout &&
+    reading.pageTurnEffect === DEFAULT_READING_PREFERENCES.pageTurnEffect &&
+    reading.keepScreenAwake === DEFAULT_READING_PREFERENCES.keepScreenAwake;
 
   return (
     <div className="reader-settings">
@@ -204,6 +206,28 @@ export function ReaderSettingsPanel({
         <p className="reader-field__hint">
           {READING_LAYOUT_OPTIONS.find((option) => option.value === reading.layout)?.description}.
         </p>
+      </section>
+
+      <section className="reader-field">
+        <Switch
+          checked={reading.pageTurnEffect}
+          onChange={(next) => onReading({ pageTurnEffect: next })}
+          label="Efecto de pasar página"
+          description={
+            reading.layout === 'paginated'
+              ? 'Al cambiar de página, una hoja gira como en un libro de papel. Solo en el lector EPUB.'
+              : 'Al cambiar de página, una hoja gira como en un libro de papel. Solo se aplica en la disposición paginada.'
+          }
+        />
+      </section>
+
+      <section className="reader-field">
+        <Switch
+          checked={reading.keepScreenAwake}
+          onChange={(next) => onReading({ keepScreenAwake: next })}
+          label="Mantener la pantalla encendida"
+          description="Evita que la pantalla se apague mientras lees. Al salir del lector vuelve a comportarse como siempre."
+        />
       </section>
 
       {onBilingual && (
