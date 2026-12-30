@@ -11,9 +11,9 @@ export const es = {
     tagline: 'Biblioteca personal',
     description:
       'Tu biblioteca digital personal: ordena tus libros, sigue tu lectura y, muy pronto, traduce y escucha.',
-    version: '0.8.0',
-    phase: 9,
-    phaseTitle: 'Catálogos OPDS y servidores Calibre',
+    version: '0.9.0',
+    phase: 3,
+    phaseTitle: 'Metadatos, series y portadas',
     totalPhases: 15,
   },
   nav: {

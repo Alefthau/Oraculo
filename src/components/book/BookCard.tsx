@@ -9,6 +9,7 @@ import { useTranslationQueue } from '@/services/translations/book/useTranslation
 import { ProgressBar } from '@/components/ui/Progress';
 import { useToast } from '@/components/ui/Toast';
 import { cn } from '@/utils/cn';
+import { SeriesBadge } from '@/components/metadata/SeriesBadge';
 import { BookCover } from './BookCover';
 
 function useLookup(): LibraryLookup {
@@ -51,6 +52,7 @@ export function BookCard({ book, showProgress = true }: BookCardProps) {
         <div className="book-card__meta">
           <h3 className="book-card__title">{book.title}</h3>
           <p className="book-card__author">{authorLine}</p>
+          <SeriesBadge book={book} linkToSeries={false} className="book-card__series" />
           {translating && (
             <p className="book-card__translating" data-testid="book-translating">
               <Languages size={12} aria-hidden="true" />
@@ -130,6 +132,7 @@ export function BookRow({ book, showProgress = true }: BookCardProps) {
             {authorLine}
             {book.isDemo && <span className="book-row__demo"> · Demo</span>}
           </p>
+          <SeriesBadge book={book} linkToSeries={false} className="book-row__series" />
         </div>
         <div className="book-row__status">
           <span className="book-row__status-text">

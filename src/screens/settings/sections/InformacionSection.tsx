@@ -19,6 +19,10 @@ const CREDITS = [
     text: 'libarchive.js (MIT) con libarchive (BSD de dos cláusulas) en WebAssembly para leer CBR en el dispositivo, y JSZip (MIT) para abrir CBZ y construir los EPUB convertidos. Ninguno envía datos fuera del dispositivo.',
   },
   {
+    title: 'Metadatos y portadas (Open Library)',
+    text: 'Los metadatos y las portadas se consultan en Open Library (openlibrary.org) y covers.openlibrary.org, un proyecto gratuito y abierto de Internet Archive que no pide cuenta, clave ni tarjeta. Solo se envían las consultas de búsqueda de los libros que elijas; los resultados y las portadas se guardan en tu dispositivo.',
+  },
+  {
     title: 'Datos de demostración',
     text: 'Obras de dominio público de Cervantes, Clarín, Galdós, Bécquer, Zorrilla, Calderón de la Barca, Unamuno, Valera, Washington Irving, Lazarillo de Tormes y Emilia Pardo Bazán.',
   },

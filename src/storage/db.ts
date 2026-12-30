@@ -8,8 +8,7 @@
  */
 
 export const DB_NAME = 'folio';
-export const DB_VERSION = 5;
-
+export const DB_VERSION = 6;
 export const STORES = {
   books: 'books',
   files: 'files',
@@ -40,6 +39,25 @@ export const STORES = {
    * nunca se escribe aquí ni en localStorage.
    */
   secrets: 'secrets',
+  // ---- Metadatos, series y portadas (versión 6, aditivo) ----
+  /** Obras canónicas de los proveedores de metadatos. */
+  works: 'works',
+  /** Ediciones concretas de una obra (editorial, año, idioma, ISBN, páginas). */
+  editions: 'editions',
+  /** Series canonizadas por nombre normalizado + autoría principal. */
+  series: 'series',
+  /** Relación obra ↔ serie (clave compuesta workId + seriesId; posición real). */
+  workSeries: 'workSeries',
+  /** Portadas descargadas y validadas, con su miniatura (id = sha256). */
+  coverFiles: 'coverFiles',
+  /** Identificadores externos del libro (ISBN, obra, edición, portada). */
+  externalIds: 'externalIds',
+  /** Procedencia de cada campo de la ficha: campo → valor → fuente. */
+  fieldSources: 'fieldSources',
+  /** Trabajos de búsqueda de metadatos en lote (cola persistente). */
+  metadataJobs: 'metadataJobs',
+  /** Respuestas JSON brutas de los proveedores, con TTL de 30 días. */
+  providerCache: 'providerCache',
 } as const;
 
 export type StoreName = (typeof STORES)[keyof typeof STORES];
@@ -109,6 +127,45 @@ function upgradeDatabase(db: IDBDatabase): void {
   }
   if (!db.objectStoreNames.contains(STORES.secrets)) {
     db.createObjectStore(STORES.secrets, { keyPath: 'id' });
+  }
+  if (!db.objectStoreNames.contains(STORES.works)) {
+    const works = db.createObjectStore(STORES.works, { keyPath: 'id' });
+    works.createIndex('providerKey', 'providerKey');
+  }
+  if (!db.objectStoreNames.contains(STORES.editions)) {
+    const editions = db.createObjectStore(STORES.editions, { keyPath: 'id' });
+    editions.createIndex('workId', 'workId');
+    editions.createIndex('isbn', 'isbn');
+  }
+  if (!db.objectStoreNames.contains(STORES.series)) {
+    const series = db.createObjectStore(STORES.series, { keyPath: 'id' });
+    series.createIndex('normalizedName', 'normalizedName');
+  }
+  if (!db.objectStoreNames.contains(STORES.workSeries)) {
+    const workSeries = db.createObjectStore(STORES.workSeries, { keyPath: ['workId', 'seriesId'] });
+    workSeries.createIndex('workId', 'workId');
+    workSeries.createIndex('seriesId', 'seriesId');
+  }
+  if (!db.objectStoreNames.contains(STORES.coverFiles)) {
+    db.createObjectStore(STORES.coverFiles, { keyPath: 'id' });
+  }
+  if (!db.objectStoreNames.contains(STORES.externalIds)) {
+    const externalIds = db.createObjectStore(STORES.externalIds, { keyPath: 'id' });
+    externalIds.createIndex('bookId', 'bookId');
+    externalIds.createIndex('value', 'value');
+  }
+  if (!db.objectStoreNames.contains(STORES.fieldSources)) {
+    const fieldSources = db.createObjectStore(STORES.fieldSources, { keyPath: 'id' });
+    fieldSources.createIndex('bookId', 'bookId');
+  }
+  if (!db.objectStoreNames.contains(STORES.metadataJobs)) {
+    const metadataJobs = db.createObjectStore(STORES.metadataJobs, { keyPath: 'id' });
+    metadataJobs.createIndex('bookId', 'bookId');
+    metadataJobs.createIndex('status', 'status');
+  }
+  if (!db.objectStoreNames.contains(STORES.providerCache)) {
+    const providerCache = db.createObjectStore(STORES.providerCache, { keyPath: 'id' });
+    providerCache.createIndex('expiresAt', 'expiresAt');
   }
 }
 
@@ -197,6 +254,60 @@ async function withStore<T>(
   const result = await action(store, tx);
   if (mode === 'readwrite') await transactionDone(tx);
   return result;
+}
+
+/** Acceso a varios almacenes dentro de una única transacción atómica. */
+export interface TransactionContext {
+  get<T>(storeName: StoreName, key: IDBValidKey): Promise<T | undefined>;
+  getAll<T>(storeName: StoreName): Promise<T[]>;
+  getAllByIndex<T>(storeName: StoreName, indexName: string, key: IDBValidKey): Promise<T[]>;
+  put<T>(storeName: StoreName, value: T): Promise<void>;
+  remove(storeName: StoreName, key: IDBValidKey): Promise<void>;
+}
+
+/**
+ * Ejecuta una acción dentro de una sola transacción de IndexedDB sobre varios
+ * almacenes: o se guarda todo, o no se guarda nada (rollback automático si la
+ * acción lanza o si falla cualquier petición).
+ *
+ * La acción debe esperar solo peticiones de esta misma transacción (`tx.*`):
+ * cualquier espera ajena (red, temporizadores) cerraría la transacción antes
+ * de tiempo. Por eso los datos externos (portada, candidato) se preparan antes.
+ */
+export async function runTransaction<T>(
+  storeNames: StoreName[],
+  mode: IDBTransactionMode,
+  action: (tx: TransactionContext) => Promise<T>,
+): Promise<T> {
+  const db = await openDatabase();
+  const tx = db.transaction(storeNames, mode);
+  const done = transactionDone(tx);
+  // Evita un rechazo sin capturar si la acción falla antes de esperar `done`.
+  done.catch(() => undefined);
+  const context: TransactionContext = {
+    get: <R>(storeName: StoreName, key: IDBValidKey) =>
+      requestToPromise<R | undefined>(tx.objectStore(storeName).get(key) as IDBRequest<R | undefined>),
+    getAll: <R>(storeName: StoreName) =>
+      requestToPromise<R[]>(tx.objectStore(storeName).getAll() as IDBRequest<R[]>),
+    getAllByIndex: <R>(storeName: StoreName, indexName: string, key: IDBValidKey) =>
+      requestToPromise<R[]>(tx.objectStore(storeName).index(indexName).getAll(key) as IDBRequest<R[]>),
+    put: async <R>(storeName: StoreName, value: R): Promise<void> => {
+      await requestToPromise(tx.objectStore(storeName).put(value as unknown as object));
+    },
+    remove: (storeName: StoreName, key: IDBValidKey) => requestToPromise(tx.objectStore(storeName).delete(key)),
+  };
+  try {
+    const result = await action(context);
+    await done;
+    return result;
+  } catch (error) {
+    try {
+      tx.abort();
+    } catch {
+      // La transacción ya estaba cerrada.
+    }
+    throw error;
+  }
 }
 
 export async function getAll<T>(storeName: StoreName): Promise<T[]> {

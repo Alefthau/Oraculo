@@ -58,14 +58,16 @@ export const FEATURES: Record<FeatureId, FeatureCopy> = {
   },
   metadata: {
     id: 'metadata',
-    title: 'Editar metadatos',
+    title: 'Metadatos, series y portadas',
     phase: 3,
     summary:
-      'La edición de la ficha desde la propia aplicación llegará en la Fase 3. Podrás corregir cualquier dato y organizar autores, géneros y etiquetas.',
+      'La Fase 3 ya está disponible: «Buscar metadatos en Internet» consulta Open Library (gratuito, sin cuenta ni clave), muestra candidatos con su porcentaje de coincidencia, aplica los datos elegidos en una sola transacción y descarga la portada. Cada campo indica su procedencia y se puede bloquear para que no se sobrescriba. Las series se detectan, se editan a mano y tienen su propia vista con los huecos visibles; la biblioteca permite buscar metadatos en lote.',
     bullets: [
-      'Corregir título, autor, editorial, idioma, ISBN y sinopsis',
-      'Gestionar autores, géneros y etiquetas',
-      'Reasignar colecciones',
+      'Candidatos de Open Library con desglose de coincidencia (título, autoría, idioma, año, editorial y páginas)',
+      'Aplicar solo con confirmación o automáticamente desde el 95 %; entre el 70 % y el 94 % queda para revisar',
+      'Portadas descargadas y validadas, guardadas en el dispositivo; si no hay portada válida se genera la tipográfica',
+      'Series con posición real (precuelas y ómnibus incluidos), editor en línea y vista de serie con huecos',
+      'Campos bloqueados que nunca se pisan y tabla campo → valor → fuente en la ficha',
     ],
   },
   download: {

@@ -9,3 +9,4 @@ export * from './progress';
 export * from './annotation';
 export * from './translation';
 export * from './preferences';
+export * from './metadata';

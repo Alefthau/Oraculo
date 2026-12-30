@@ -19,15 +19,20 @@ import {
   authorsRepository,
   booksRepository,
   collectionsRepository,
+  externalIdsRepository,
+  fieldSourcesRepository,
   filesRepository,
   glossaryRepository,
   loadLibrarySnapshot,
+  metadataJobsRepository,
   progressRepository,
   sourcesRepository,
   tagsRepository,
   translationBlocksRepository,
   translationSegmentsRepository,
   translationsRepository,
+  workSeriesRepository,
+  worksRepository,
   type LibrarySnapshot,
 } from '@/storage/repositories';
 import {
@@ -305,6 +310,21 @@ export async function removeBook(bookId: string): Promise<void> {
     await filesRepository.remove(convertedFileRef);
   }
   await progressRepository.remove(bookId);
+  // Metadatos (v6): la procedencia de campos, los identificadores externos,
+  // los trabajos en cola y el vínculo con la serie del libro se van con él.
+  for (const source of await fieldSourcesRepository.getByBook(bookId)) await fieldSourcesRepository.remove(source.id);
+  for (const external of await externalIdsRepository.getByBook(bookId)) await externalIdsRepository.remove(external.id);
+  for (const job of await metadataJobsRepository.getByBook(bookId)) await metadataJobsRepository.remove(job.id);
+  if (book?.workId) {
+    const others = (await booksRepository.getAll()).filter((item) => item.id !== bookId && item.workId === book.workId);
+    if (others.length === 0) {
+      const links = await workSeriesRepository.getByWork(book.workId);
+      for (const link of links) {
+        if (!link.bookId || link.bookId === bookId) await workSeriesRepository.remove(link.workId, link.seriesId);
+      }
+    }
+    if (book.workId.startsWith('local:')) await worksRepository.remove(book.workId);
+  }
   await booksRepository.remove(bookId);
 }
 

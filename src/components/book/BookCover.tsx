@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { Book } from '@/models';
 import { cn } from '@/utils/cn';
 import { hashPick } from '@/utils/hash';
+import { useCoverUrl } from './useCoverUrl';
 
 /**
  * Portada de un libro.
@@ -128,10 +129,11 @@ export interface BookCoverProps {
 }
 
 export function BookCover({ book, authorLine, className }: BookCoverProps) {
-  if (book.coverRef) {
+  const coverUrl = useCoverUrl(book.coverRef);
+  if (coverUrl) {
     return (
       <span className={cn('cover cover--image', className)} aria-hidden="true">
-        <img src={book.coverRef} alt="" className="cover__img" loading="lazy" decoding="async" />
+        <img src={coverUrl} alt="" className="cover__img" loading="lazy" decoding="async" />
       </span>
     );
   }

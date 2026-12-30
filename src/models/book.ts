@@ -1,4 +1,5 @@
 import type { ID, ISODateString, LanguageCode } from './common';
+import type { MetadataStatus } from './metadata';
 
 /** Formatos que Pliego reconocerá a lo largo de la hoja de ruta. */
 export const BOOK_FORMATS = [
@@ -87,6 +88,25 @@ export interface Book {
   /** Marca de datos de demostración (no son libros reales del usuario). */
   isDemo?: boolean;
   metadata?: BookMetadata;
+  // ---- Metadatos, series y portadas (aditivo, 0.9.0) ----
+  /** Obra canónica del proveedor a la que apunta este libro. */
+  workId?: ID;
+  /** Edición concreta del proveedor que aportó los datos. */
+  editionId?: ID;
+  /** sha256 de la portada descargada (almacén `coverFiles`). */
+  coverHash?: string;
+  /** URL de origen de la portada (atribución «Open Library»). */
+  coverSourceUrl?: string;
+  /** Estado de la búsqueda de metadatos en Internet. */
+  metadataStatus?: MetadataStatus;
+  /** Confianza (0–100) del último candidato aplicado o propuesto. */
+  metadataConfidence?: number;
+  /** Campos que el usuario ha bloqueado: nunca se sobrescriben automáticamente. */
+  lockedFields?: string[];
+  /** Nombre original del archivo importado (ayuda a buscar por nombre limpio). */
+  fileName?: string;
+  /** Año de publicación como número (derivado de publicationDate si falta). */
+  publishYear?: number;
 }
 
 export interface BookMetadata {

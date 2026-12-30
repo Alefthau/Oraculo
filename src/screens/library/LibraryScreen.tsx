@@ -1,14 +1,15 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { BookPlus, Cloud, LayoutGrid, List, Plus, Search, Sparkles, X } from 'lucide-react';
+import { BookPlus, Cloud, Globe, LayoutGrid, List, Plus, Search, Sparkles, X } from 'lucide-react';
 import { Badge, Chip } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Select, SegmentedControl } from '@/components/ui/Controls';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/States';
 import { useToast } from '@/components/ui/Toast';
-import { BookCard, BookGrid, BookRow, ContinueCard } from '@/components/book/BookCard';
+import { BookCard, BookGrid, BookRow, ContinueCard, CoverStack } from '@/components/book/BookCard';
 import { EmptyShelf } from '@/components/book/EmptyShelf';
 import { AddBooksDialog } from '@/components/feedback/AddBooksDialog';
+import { ActiveMetadataBanner, MetadataBatchDialog, needsMetadata } from '@/components/metadata/MetadataBatchDialog';
 import { ActiveTranslationsBanner } from '@/components/translation/TranslationJobsPanel';
 import { PageHeader, SectionHeader } from '@/components/layout/PageHeader';
 import { useLibrary } from '@/library/LibraryContext';
@@ -31,6 +32,7 @@ import {
 } from '@/models';
 import { isComicFormat, type Book } from '@/models/book';
 import { ROUTES } from '@/navigation/routes';
+import { deriveSeriesLabel } from '@/services/metadata/series';
 import { usePreferences } from '@/settings/PreferencesContext';
 import { copy } from '@/translations';
 
@@ -84,12 +86,15 @@ function LibrarySkeleton() {
 export function LibraryScreen() {
   const library = useLibrary();
   const { status, error, books, collections, authorsById, tagsById, progressByBookId, reload, loadDemo, removeDemo } = library;
+  const { series, workSeries } = library;
   const { preferences, updatePreferences } = usePreferences();
   const { toast } = useToast();
   const navigate = useNavigate();
   const [filter, setFilter] = useState<LibraryFilter>('all');
   const [formatFilter, setFormatFilter] = useState<FormatFilter>('all');
   const [addOpen, setAddOpen] = useState(false);
+  const [batchOpen, setBatchOpen] = useState(false);
+  const [onlyMissing, setOnlyMissing] = useState(false);
   const [busyDemo, setBusyDemo] = useState(false);
 
   const lookup = useMemo(() => ({ authorsById, tagsById }), [authorsById, tagsById]);
@@ -107,9 +112,36 @@ export function LibraryScreen() {
     return counts;
   }, [books, progressByBookId]);
   const visibleBooks = useMemo(
-    () => filterBooks(sorted, filter, progressByBookId).filter((book) => matchesFormatFilter(book, formatFilter)),
-    [sorted, filter, progressByBookId, formatFilter],
+    () =>
+      filterBooks(sorted, filter, progressByBookId)
+        .filter((book) => matchesFormatFilter(book, formatFilter))
+        .filter((book) => !onlyMissing || needsMetadata(book)),
+    [sorted, filter, progressByBookId, formatFilter, onlyMissing],
   );
+  const missingCount = useMemo(() => books.filter(needsMetadata).length, [books]);
+  const seriesCards = useMemo(() => {
+    const cards: Array<{ id: string; name: string; authorName?: string; label: string; countText: string; books: Book[] }> = [];
+    for (const item of series) {
+      const links = workSeries.filter((link) => link.seriesId === item.id);
+      if (links.length === 0) continue;
+      const inSeries: Book[] = [];
+      for (const link of links) {
+        const book = books.find((candidate) => candidate.id === link.bookId || (Boolean(link.workId) && candidate.workId === link.workId));
+        if (book && !inSeries.some((existing) => existing.id === book.id)) inSeries.push(book);
+      }
+      if (inSeries.length === 0) continue;
+      const total = item.totalBooks ?? links.reduce<number | undefined>((max, link) => (link.totalBooks != null && (max == null || link.totalBooks > max) ? link.totalBooks : max), undefined);
+      cards.push({
+        id: item.id,
+        name: item.name,
+        authorName: item.authorName,
+        label: deriveSeriesLabel({ position: null, total: total && total >= 2 ? total : undefined, isComplete: item.isComplete }),
+        countText: total && total >= 2 ? `${inSeries.length} de ${total} libros` : plural(inSeries.length, 'libro', 'libros'),
+        books: inSeries,
+      });
+    }
+    return cards.sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  }, [series, workSeries, books]);
 
   const handleLoadDemo = async () => {
     setBusyDemo(true);
@@ -197,13 +229,19 @@ export function LibraryScreen() {
         title={copy.library.title}
         subtitle={subtitleParts.join(' · ')}
         actions={
-          <Button variant="secondary" icon={<Search size={17} />} onClick={() => navigate(ROUTES.search)}>
-            Buscar
-          </Button>
+          <>
+            <Button variant="secondary" icon={<Globe size={17} />} onClick={() => setBatchOpen(true)}>
+              Metadatos en lote
+            </Button>
+            <Button variant="secondary" icon={<Search size={17} />} onClick={() => navigate(ROUTES.search)}>
+              Buscar
+            </Button>
+          </>
         }
       />
 
       <ActiveTranslationsBanner />
+      <ActiveMetadataBanner onOpen={() => setBatchOpen(true)} />
 
       {stats.demo > 0 && (
         <div className="demo-banner" role="status">
@@ -257,6 +295,26 @@ export function LibraryScreen() {
         </section>
       )}
 
+      {seriesCards.length > 0 && (
+        <section className="shelf-section" aria-labelledby="series-title" data-testid="library-series">
+          <SectionHeader title="Tus series" count={seriesCards.length} id="series-title" />
+          <div className="series-cards" role="list">
+            {seriesCards.map((card) => (
+              <Link key={card.id} to={ROUTES.series(card.id)} className="series-card" role="listitem" data-testid="series-card">
+                <CoverStack books={card.books} />
+                <span className="series-card__body">
+                  <span className="series-card__name">{card.name}</span>
+                  <span className="series-card__meta">
+                    {card.label} · {card.countText}
+                  </span>
+                  {card.authorName && <span className="series-card__author">{card.authorName}</span>}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
       <section className="shelf-section shelf-section--all" aria-labelledby="all-title">
         <SectionHeader
           title={copy.library.allBooks}
@@ -276,6 +334,9 @@ export function LibraryScreen() {
                 {LIBRARY_FILTER_LABELS[key]}
               </Chip>
             ))}
+            <Chip active={onlyMissing} count={missingCount} onClick={() => setOnlyMissing((value) => !value)}>
+              Sin metadatos
+            </Chip>
           </div>
           <div className="library-toolbar__controls">
             <Select
@@ -313,6 +374,7 @@ export function LibraryScreen() {
                 onClick={() => {
                   setFilter('all');
                   setFormatFilter('all');
+                  setOnlyMissing(false);
                 }}
               >
                 Ver todos
@@ -332,14 +394,19 @@ export function LibraryScreen() {
       </section>
 
       <div className="library-foot">
-        <Badge tone="outline">Fase 12 · Traducción completa</Badge>
+        <Badge tone="outline">Fase 3 · Metadatos y series</Badge>
         <span>
-          Biblioteca local, lectura de EPUB y PDF, anotaciones, traducción breve y traducción completa de libros con cola y EPUB
-          traducido ya disponibles.
+          Biblioteca local, lectura de EPUB y PDF, anotaciones, metadatos y portadas desde Open Library, series con vista propia y
+          traducción completa de libros ya disponibles.
         </span>
       </div>
 
       <AddBooksDialog open={addOpen} onClose={() => setAddOpen(false)} />
+      <MetadataBatchDialog
+        open={batchOpen}
+        onClose={() => setBatchOpen(false)}
+        onReview={(bookId) => navigate(`${ROUTES.book(bookId)}?metadatos=revisar`)}
+      />
     </div>
   );
 }

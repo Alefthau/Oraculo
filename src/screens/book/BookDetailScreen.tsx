@@ -1,16 +1,17 @@
-import { useMemo, useState, type CSSProperties } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Bookmark,
   BookOpen,
   ChevronLeft,
   Download,
   FolderPlus,
+  Globe,
   Heart,
   Languages,
-  Pencil,
   Plus,
   Trash2,
+  TriangleAlert,
   X,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
@@ -23,6 +24,10 @@ import { BookCover } from '@/components/book/BookCover';
 import { CollectionPickerDialog } from '@/components/feedback/CollectionPickerDialog';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { PendingFeatureDialog } from '@/components/feedback/PendingFeatureDialog';
+import { MetadataFieldsTable } from '@/components/metadata/MetadataFieldsTable';
+import { MetadataSearchDialog } from '@/components/metadata/MetadataSearchDialog';
+import { SeriesBadge } from '@/components/metadata/SeriesBadge';
+import { SeriesEditor } from '@/components/metadata/SeriesEditor';
 import { TranslateBookDialog } from '@/components/translation/TranslateBookDialog';
 import { TranslationJobsPanel } from '@/components/translation/TranslationJobsPanel';
 import { useLibrary } from '@/library/LibraryContext';
@@ -36,6 +41,7 @@ import {
   isComicFormat,
   isReadableFormat,
   type Annotation,
+  type CanonicalCandidate,
   type ReadingStatus,
 } from '@/models';
 import { ROUTES } from '@/navigation/routes';
@@ -48,6 +54,7 @@ import { TRANSLATION_SCOPE_LABELS } from '@/models';
 import { jobIsActive, jobsForBook } from '@/services/translations/book/jobView';
 import { translationQueue } from '@/services/translations/book/queue';
 import { useTranslationQueue } from '@/services/translations/book/useTranslationQueue';
+import { useMetadataQueue } from '@/services/metadata/useMetadataQueue';
 
 interface PendingState {
   feature: FeatureId;
@@ -84,9 +91,14 @@ export function BookDetailScreen() {
   const [removeOpen, setRemoveOpen] = useState(false);
   const [clearTranslationsOpen, setClearTranslationsOpen] = useState(false);
   const [translateOpen, setTranslateOpen] = useState(false);
+  const [metadataOpen, setMetadataOpen] = useState(false);
+  const [reviewCandidate, setReviewCandidate] = useState<{ candidate: CanonicalCandidate; score?: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [clearBusy, setClearBusy] = useState(false);
   const queue = useTranslationQueue();
+  const metadataQueueState = useMetadataQueue();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const reviewRequested = searchParams.get('metadatos') === 'revisar';
 
   const book = useMemo(() => books.find((item) => item.id === bookId), [books, bookId]);
   const translatedFrom = useMemo(
@@ -99,6 +111,20 @@ export function BookDetailScreen() {
   );
   const bookJobs = useMemo(() => (book ? jobsForBook(queue.jobs, book.id) : []), [book, queue.jobs]);
   const runningJob = bookJobs.find((job) => jobIsActive(job));
+  const reviewJob = useMemo(() => {
+    if (!book) return undefined;
+    return metadataQueueState.jobs
+      .filter((job) => job.bookId === book.id && job.status === 'review' && job.candidate)
+      .sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''))[0];
+  }, [metadataQueueState.jobs, book]);
+  useEffect(() => {
+    if (!reviewRequested || !reviewJob?.candidate) return;
+    setReviewCandidate({ candidate: reviewJob.candidate, score: reviewJob.score });
+    setMetadataOpen(true);
+    const next = new URLSearchParams(searchParams);
+    next.delete('metadatos');
+    setSearchParams(next, { replace: true });
+  }, [reviewRequested, reviewJob, searchParams, setSearchParams]);
   const lookup = useMemo(() => ({ authorsById, tagsById }), [authorsById, tagsById]);
   const bookAnnotations = useMemo(
     () => (book ? sortAnnotations(bookTextAnnotations(library.annotations, book.id)) : []),
@@ -328,11 +354,15 @@ export function BookDetailScreen() {
             <BookCover book={book} authorLine={authorLine} />
           </div>
           <p className="detail__cover-caption">
-            {book.coverRef
-              ? 'Portada tomada del archivo'
-              : book.isDemo
-                ? 'Portada generada · Datos de demostración'
-                : 'Portada generada por Pliego'}
+            {book.coverSourceUrl
+              ? 'Portada de Open Library'
+              : book.coverRef?.startsWith('coverfile:')
+                ? 'Portada descargada'
+                : book.coverRef
+                  ? 'Portada tomada del archivo'
+                  : book.isDemo
+                    ? 'Portada generada · Datos de demostración'
+                    : 'Portada generada por Pliego'}
           </p>
         </aside>
 
@@ -343,6 +373,12 @@ export function BookDetailScreen() {
             {book.isDemo && <Badge tone="brass">Demostración</Badge>}
             {book.originalBookId && <Badge tone="accent">Traducción</Badge>}
             {runningJob && <Badge tone="brass">Traduciendo…</Badge>}
+            {reviewJob && (
+              <Badge tone="warning" icon={<TriangleAlert size={12} aria-hidden="true" />}>
+                Por revisar
+              </Badge>
+            )}
+            <SeriesBadge book={book} />
           </div>
 
           <div className="detail__heading">
@@ -417,10 +453,36 @@ export function BookDetailScreen() {
             <Button variant="secondary" icon={<FolderPlus size={17} />} onClick={() => setPickerOpen(true)}>
               Añadir a colección
             </Button>
-            <Button variant="secondary" icon={<Pencil size={16} />} phase={3} onClick={() => setPending({ feature: 'metadata' })}>
-              Editar metadatos
+            <Button
+              variant="secondary"
+              icon={<Globe size={16} />}
+              onClick={() => {
+                setReviewCandidate(null);
+                setMetadataOpen(true);
+              }}
+            >
+              Buscar metadatos en Internet
             </Button>
+            {reviewJob?.candidate && (
+              <Button
+                variant="soft"
+                icon={<TriangleAlert size={16} />}
+                onClick={() => {
+                  setReviewCandidate({ candidate: reviewJob.candidate!, score: reviewJob.score });
+                  setMetadataOpen(true);
+                }}
+              >
+                Revisar candidato
+              </Button>
+            )}
           </div>
+
+          <section className="detail-section detail-metadata" aria-labelledby="metadata-title">
+            <h2 id="metadata-title" className="detail-section__title">
+              Metadatos y series
+            </h2>
+            <MetadataFieldsTable book={book} />
+          </section>
 
           <div className="detail__columns">
             <div className="detail__main">
@@ -431,7 +493,7 @@ export function BookDetailScreen() {
                 {book.description ? (
                   <p className="detail__synopsis">{book.description}</p>
                 ) : (
-                  <p className="detail__muted">Este libro aún no tiene sinopsis. Podrás añadirla al editar sus metadatos (Fase 3).</p>
+                  <p className="detail__muted">Este libro aún no tiene sinopsis. Búscala con «Buscar metadatos en Internet».</p>
                 )}
               </section>
 
@@ -651,6 +713,13 @@ export function BookDetailScreen() {
                 </p>
               </section>
 
+              <section className="panel" aria-labelledby="series-panel-title" data-testid="series-panel">
+                <h2 id="series-panel-title" className="panel__title">
+                  Serie
+                </h2>
+                <SeriesEditor book={book} />
+              </section>
+
               <section className="panel" aria-labelledby="collections-title">
                 <div className="panel__head">
                   <h2 id="collections-title" className="panel__title">
@@ -694,6 +763,16 @@ export function BookDetailScreen() {
         onClose={() => setPending(null)}
       />
       <TranslateBookDialog open={translateOpen} book={book} onClose={() => setTranslateOpen(false)} />
+      <MetadataSearchDialog
+        open={metadataOpen}
+        book={book}
+        initialCandidate={reviewCandidate?.candidate}
+        initialScore={reviewCandidate?.score}
+        onClose={() => {
+          setMetadataOpen(false);
+          setReviewCandidate(null);
+        }}
+      />
       <CollectionPickerDialog open={pickerOpen} bookId={book.id} onClose={() => setPickerOpen(false)} />
       <ConfirmDialog
         open={removeOpen}

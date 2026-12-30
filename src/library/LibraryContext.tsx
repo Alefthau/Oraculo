@@ -13,18 +13,22 @@ import type {
   Author,
   Book,
   Collection,
+  FieldSource,
   GlossaryEntry,
   LibrarySource,
   LoadStatus,
   ReadingProgress,
   ReadingStatus,
+  Series,
   Tag,
   Translation,
   TranslationSegment,
+  WorkSeries,
 } from '@/models';
 import { StorageError } from '@/storage/db';
 import * as libraryService from '@/services/library/libraryService';
 import { translationQueue } from '@/services/translations/book/queue';
+import { metadataQueue } from '@/services/metadata/queue';
 import { usePreferences } from '@/settings/PreferencesContext';
 
 export type AnnotationPatch = Partial<Pick<Annotation, 'note' | 'chapter' | 'percentage' | 'color'>>;
@@ -45,6 +49,12 @@ export interface LibraryContextValue {
   glossary: GlossaryEntry[];
   /** Traducciones breves guardadas (caché por libro y segmento). */
   translationSegments: TranslationSegment[];
+  /** Series canonizadas (nombre normalizado + autoría principal). */
+  series: Series[];
+  /** Vínculos obra ↔ serie (posición real, total, terminada, origen). */
+  workSeries: WorkSeries[];
+  /** Procedencia de cada campo de la ficha (campo → valor → fuente). */
+  fieldSources: FieldSource[];
   authorsById: Record<string, Author>;
   tagsById: Record<string, Tag>;
   progressByBookId: Record<string, ReadingProgress | undefined>;
@@ -105,6 +115,9 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const [translations, setTranslations] = useState<Translation[]>([]);
   const [glossary, setGlossary] = useState<GlossaryEntry[]>([]);
   const [translationSegments, setTranslationSegments] = useState<TranslationSegment[]>([]);
+  const [series, setSeries] = useState<Series[]>([]);
+  const [workSeries, setWorkSeries] = useState<WorkSeries[]>([]);
+  const [fieldSources, setFieldSources] = useState<FieldSource[]>([]);
 
   const applySnapshot = useCallback((snapshot: Awaited<ReturnType<typeof libraryService.fetchLibrary>>) => {
     setBooks(snapshot.books);
@@ -117,6 +130,9 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     setTranslations(snapshot.translations);
     setGlossary(snapshot.glossary);
     setTranslationSegments(snapshot.translationSegments);
+    setSeries(snapshot.series);
+    setWorkSeries(snapshot.workSeries);
+    setFieldSources(snapshot.fieldSources);
   }, []);
 
   const reload = useCallback(async () => {
@@ -142,6 +158,9 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   // la biblioteca sin volver a pintar el esqueleto de carga.
   useEffect(() => {
     void translationQueue.init();
+    // Cola de metadatos en lote (v6): recupera los trabajos guardados y sigue
+    // con los que quedaron en cola.
+    void metadataQueue.init();
     const handleLibraryChanged = () => {
       void libraryService
         .fetchLibrary()
@@ -264,6 +283,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     setProgress((prev) => prev.filter((item) => item.bookId !== bookId));
     setAnnotations((prev) => prev.filter((item) => item.bookId !== bookId));
     setTranslationSegments((prev) => prev.filter((item) => item.bookId !== bookId));
+    setFieldSources((prev) => prev.filter((item) => item.bookId !== bookId));
     setCollections((prev) =>
       prev.map((collection) =>
         collection.bookIds.includes(bookId)
@@ -271,7 +291,15 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
           : collection,
       ),
     );
-  }, []);
+    // Los vínculos con series y los trabajos de metadatos se recargan tal
+    // como quedaron tras el borrado.
+    try {
+      const snapshot = await libraryService.fetchLibrary();
+      applySnapshot(snapshot);
+    } catch {
+      // La vista ya está actualizada con el libro retirado.
+    }
+  }, [applySnapshot]);
 
   const recordProgress = useCallback(
     async (bookId: string, position: libraryService.ReadingPositionInput) => {
@@ -379,6 +407,9 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       translations,
       glossary,
       translationSegments,
+      series,
+      workSeries,
+      fieldSources,
       authorsById,
       tagsById,
       progressByBookId,
@@ -418,6 +449,9 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       translations,
       glossary,
       translationSegments,
+      series,
+      workSeries,
+      fieldSources,
       authorsById,
       tagsById,
       progressByBookId,

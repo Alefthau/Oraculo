@@ -4,13 +4,22 @@ import type {
   Book,
   BookFile,
   Collection,
+  CoverFile,
+  Edition,
+  ExternalId,
+  FieldSource,
   GlossaryEntry,
   LibrarySource,
+  MetadataJob,
+  ProviderCacheEntry,
   ReadingProgress,
+  Series,
   Tag,
   Translation,
   TranslationBlock,
   TranslationSegment,
+  Work,
+  WorkSeries,
 } from '@/models';
 import {
   STORES,
@@ -64,6 +73,50 @@ export const translationBlocksRepository = {
 /** Glosario global: términos original → traducción preferida. */
 export const glossaryRepository = createRepository<GlossaryEntry>(STORES.glossary);
 
+// ---- Metadatos, series y portadas (versión 6) ----
+export const worksRepository = createRepository<Work>(STORES.works);
+export const editionsRepository = {
+  ...createRepository<Edition>(STORES.editions),
+  getByWork: (workId: string) => getAllByIndex<Edition>(STORES.editions, 'workId', workId),
+  getByIsbn: (isbn: string) => getAllByIndex<Edition>(STORES.editions, 'isbn', isbn),
+};
+export const seriesRepository = {
+  ...createRepository<Series>(STORES.series),
+  getByNormalizedName: (normalizedName: string) => getAllByIndex<Series>(STORES.series, 'normalizedName', normalizedName),
+};
+/** Relación obra ↔ serie: clave compuesta [workId, seriesId]. */
+export const workSeriesRepository = {
+  getAll: () => getAll<WorkSeries>(STORES.workSeries),
+  get: (workId: string, seriesId: string) => getOne<WorkSeries>(STORES.workSeries, [workId, seriesId]),
+  getByWork: (workId: string) => getAllByIndex<WorkSeries>(STORES.workSeries, 'workId', workId),
+  getBySeries: (seriesId: string) => getAllByIndex<WorkSeries>(STORES.workSeries, 'seriesId', seriesId),
+  save: (value: WorkSeries) => putOne(STORES.workSeries, value),
+  saveMany: (values: WorkSeries[]) => putMany(STORES.workSeries, values),
+  remove: (workId: string, seriesId: string) => removeOne(STORES.workSeries, [workId, seriesId]),
+  clear: () => clearStore(STORES.workSeries),
+};
+export const coverFilesRepository = createRepository<CoverFile>(STORES.coverFiles);
+export const externalIdsRepository = {
+  ...createRepository<ExternalId>(STORES.externalIds),
+  getByBook: (bookId: string) => getAllByIndex<ExternalId>(STORES.externalIds, 'bookId', bookId),
+};
+export const fieldSourcesRepository = {
+  ...createRepository<FieldSource>(STORES.fieldSources),
+  getByBook: (bookId: string) => getAllByIndex<FieldSource>(STORES.fieldSources, 'bookId', bookId),
+};
+export const metadataJobsRepository = {
+  ...createRepository<MetadataJob>(STORES.metadataJobs),
+  getByBook: (bookId: string) => getAllByIndex<MetadataJob>(STORES.metadataJobs, 'bookId', bookId),
+  getByStatus: (status: MetadataJob['status']) => getAllByIndex<MetadataJob>(STORES.metadataJobs, 'status', status),
+};
+export const providerCacheRepository = {
+  get: (id: string) => getOne<ProviderCacheEntry>(STORES.providerCache, id),
+  save: (entry: ProviderCacheEntry) => putOne(STORES.providerCache, entry),
+  remove: (id: string) => removeOne(STORES.providerCache, id),
+  getAll: () => getAll<ProviderCacheEntry>(STORES.providerCache),
+  clear: () => clearStore(STORES.providerCache),
+};
+
 /** El progreso usa `bookId` como clave primaria (un registro por libro). */
 export const progressRepository = {
   getAll: () => getAll<ReadingProgress>(STORES.progress),
@@ -86,11 +139,27 @@ export interface LibrarySnapshot {
   translations: Translation[];
   translationSegments: TranslationSegment[];
   glossary: GlossaryEntry[];
+  series: Series[];
+  workSeries: WorkSeries[];
+  fieldSources: FieldSource[];
 }
 
 export async function loadLibrarySnapshot(): Promise<LibrarySnapshot> {
-  const [books, authors, collections, tags, sources, progress, annotations, translations, translationSegments, glossary] =
-    await Promise.all([
+  const [
+    books,
+    authors,
+    collections,
+    tags,
+    sources,
+    progress,
+    annotations,
+    translations,
+    translationSegments,
+    glossary,
+    series,
+    workSeries,
+    fieldSources,
+  ] = await Promise.all([
       booksRepository.getAll(),
       authorsRepository.getAll(),
       collectionsRepository.getAll(),
@@ -101,8 +170,25 @@ export async function loadLibrarySnapshot(): Promise<LibrarySnapshot> {
       translationsRepository.getAll(),
       translationSegmentsRepository.getAll(),
       glossaryRepository.getAll(),
+      seriesRepository.getAll(),
+      workSeriesRepository.getAll(),
+      fieldSourcesRepository.getAll(),
     ]);
-  return { books, authors, collections, tags, sources, progress, annotations, translations, translationSegments, glossary };
+  return {
+    books,
+    authors,
+    collections,
+    tags,
+    sources,
+    progress,
+    annotations,
+    translations,
+    translationSegments,
+    glossary,
+    series,
+    workSeries,
+    fieldSources,
+  };
 }
 
 /** Borra todos los registros de datos (incluida la configuración). */
