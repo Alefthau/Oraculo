@@ -2,7 +2,7 @@
   "name": "pliego-desktop",
   "productName": "Pliego",
   "private": true,
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "Pliego para Windows: aplicación de escritorio (Electron) de la biblioteca personal, lector y traducción de libros.",
   "author": "Alefthau",
   "license": "MIT",

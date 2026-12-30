@@ -7,7 +7,7 @@ Recorre la compilación de producción servida bajo /Oraculo/ con Chromium
 
   * que la biblioteca vacía y la biblioteca de demostración se muestran bien;
   * que los datos sobreviven a una recarga (IndexedDB);
-  * que se navega por Ficha, Colecciones, Fuentes, Búsqueda, Ajustes (9 secciones) y 404;
+  * que se navega por Ficha, Colecciones, Fuentes, Búsqueda, Ajustes (10 secciones) y 404;
   * que los tres temas se aplican;
   * que los botones de funciones pendientes abren su ficha (sin simular nada);
   * que no hay errores de consola ni excepciones en la página;
@@ -185,17 +185,19 @@ def test_desktop(browser) -> None:
     # 7. Fuentes.
     go(page, "#/sources", ".sources-page")
     check(page.locator(".source-card--active").count() >= 1, "La biblioteca local figura como fuente activa")
-    check(page.locator(".source-card--upcoming").count() == 2, "Solo Google Drive y Box siguen como pendientes de conectar")
+    check(page.locator(".source-card--cloud").count() == 2, "Google Drive y Box aparecen como cuentas en la nube")
     sources_text = page.locator(".sources-page").inner_text()
-    check("Pendiente de conectar con tu cuenta" in sources_text, "Drive y Box se muestran como pendientes de conectar con la cuenta")
+    check("Configura tu cuenta en Ajustes › Nube" in sources_text, "Sin credenciales, Drive y Box piden configurarse en Ajustes › Nube")
+    check("No configurada" in sources_text, "Las cuentas sin configurar se muestran como «No configurada»")
     shot(page, "05-fuentes.png")
     page.get_by_role("button", name="Añadir nueva fuente").click()
     add_dialog = page.get_by_role("dialog", name="Añadir nueva fuente")
     add_dialog.wait_for(timeout=6000)
     add_text = add_dialog.inner_text()
-    check(add_dialog.locator(".source-option").count() == 2, "Añadir fuente ofrece dos tipos de catálogo")
+    check(add_dialog.locator(".source-option").count() == 4, "Añadir fuente ofrece Drive, Box, catálogo OPDS y servidor Calibre")
+    check("Google Drive" in add_text and "Box" in add_text, "Fuentes ofrece Google Drive y Box")
     check("Catálogo OPDS" in add_text and "Servidor Calibre" in add_text, "Fuentes ofrece catálogo OPDS y servidor Calibre")
-    check("OAuth" in add_text, "Drive y Box se explican como pendientes de OAuth")
+    check("OAuth" in add_text, "Drive y Box se explican con OAuth oficial")
     add_dialog.get_by_role("button", name="Entendido").click()
     add_dialog.wait_for(state="detached", timeout=5000)
 
@@ -213,7 +215,7 @@ def test_desktop(browser) -> None:
     # 10. Ajustes › Apariencia y los tres temas.
     go(page, "#/settings/apariencia", ".settings-page, .settings-layout, .theme-cards")
     check(page.locator(".theme-card").count() == 3, "Apariencia ofrece los tres temas")
-    check(page.locator(".settings-nav__link").count() == 9, "Ajustes tiene 9 secciones")
+    check(page.locator(".settings-nav__link").count() == 10, "Ajustes tiene 10 secciones (incluida Nube)")
     shot(page, "08-ajustes-apariencia-claro.png")
 
     page.get_by_role("radiogroup", name="Tema de la aplicación").get_by_role("radio", name="Oscuro").click()

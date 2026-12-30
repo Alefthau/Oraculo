@@ -32,9 +32,9 @@ export const SOURCE_PROVIDERS_INFO: Record<SourceProvider, SourceProviderInfo> =
     name: 'Google Drive',
     tagline: 'Carpeta en la nube',
     description:
-      'Conecta una carpeta de Google Drive con el inicio de sesión oficial de Google y permisos mínimos. Pliego listará los libros y los descargará cuando los abras.',
-    available: false,
-    capabilities: ['Elegir carpeta', 'Listar archivos y subcarpetas', 'Descarga bajo demanda', 'Sincronizar cambios'],
+      'Conecta una carpeta de Google Drive con el inicio de sesión oficial de Google y permiso de solo lectura. Pliego explora la carpeta, lista los libros y los descarga cuando los añades a la biblioteca.',
+    available: true,
+    capabilities: ['Elegir carpeta', 'Listar archivos y subcarpetas', 'Descarga bajo demanda', 'Importar a la biblioteca'],
     oauth: true,
   },
   box: {
@@ -43,8 +43,8 @@ export const SOURCE_PROVIDERS_INFO: Record<SourceProvider, SourceProviderInfo> =
     tagline: 'Carpeta en la nube',
     description:
       'Conecta una carpeta de Box mediante OAuth oficial para navegar por tus archivos, consultar metadatos y descargar libros bajo demanda.',
-    available: false,
-    capabilities: ['Elegir carpeta', 'Listar y consultar archivos', 'Descarga bajo demanda', 'Sincronizar cambios'],
+    available: true,
+    capabilities: ['Elegir carpeta', 'Listar archivos y subcarpetas', 'Descarga bajo demanda', 'Importar a la biblioteca'],
     oauth: true,
   },
   opds: {

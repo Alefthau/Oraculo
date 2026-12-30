@@ -13,6 +13,7 @@ export const ROUTES = {
   sharedLibrary: '/compartir',
   openCatalog: '/abrir-catalogo',
   sourceBrowser: (id: string) => `/sources/${encodeURIComponent(id)}`,
+  cloudBrowser: (id: string) => `/sources/${encodeURIComponent(id)}/carpeta`,
   translations: '/translations',
   settings: '/settings',
   settingsSection: (section: string) => `/settings/${section}`,
@@ -27,6 +28,7 @@ export const ROUTE_PATTERNS = {
   series: '/series/:seriesId',
   settingsSection: '/settings/:section',
   sourceBrowser: '/sources/:sourceId',
+  cloudBrowser: '/sources/:sourceId/carpeta',
   reader: '/read/:bookId',
 } as const;
 

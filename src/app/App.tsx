@@ -7,6 +7,10 @@ import { AppRoutes } from '@/navigation/AppRouter';
 import { PreferencesProvider } from '@/settings/PreferencesContext';
 import { PwaUpdater } from '@/pwa/PwaUpdater';
 import { AppErrorBoundary } from './AppErrorBoundary';
+import { captureBoxCallbackFromLocation } from '@/cloud';
+
+// Vuelta de Box en web: guarda code/state antes de montar el enrutador y deja la URL limpia en Fuentes.
+captureBoxCallbackFromLocation();
 
 /**
  * Árbol de la aplicación:

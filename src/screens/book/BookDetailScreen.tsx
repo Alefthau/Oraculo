@@ -26,6 +26,7 @@ import { BookCover } from '@/components/book/BookCover';
 import { TagEditor } from '@/components/book/TagEditor';
 import { CollectionPickerDialog } from '@/components/feedback/CollectionPickerDialog';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
+import { Dialog } from '@/components/ui/Dialog';
 import { PendingFeatureDialog } from '@/components/feedback/PendingFeatureDialog';
 import { MetadataFieldsTable } from '@/components/metadata/MetadataFieldsTable';
 import { MetadataSearchDialog } from '@/components/metadata/MetadataSearchDialog';
@@ -93,6 +94,7 @@ export function BookDetailScreen() {
   } = library;
 
   const [pending, setPending] = useState<PendingState | null>(null);
+  const [downloadInfoOpen, setDownloadInfoOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [removeOpen, setRemoveOpen] = useState(false);
   const [clearTranslationsOpen, setClearTranslationsOpen] = useState(false);
@@ -355,8 +357,8 @@ export function BookDetailScreen() {
   }
 
   const downloadSummary = book.isDemo
-    ? 'Los libros de demostración son fichas de ejemplo: no incluyen ningún archivo descargable. La descarga bajo demanda llegará al conectar fuentes en la nube (Google Drive y Box, próximamente).'
-    : 'La descarga bajo demanda llegará al conectar fuentes en la nube (Google Drive y Box, próximamente). Los libros de la biblioteca local ya están en este dispositivo.';
+    ? 'Los libros de demostración son fichas de ejemplo: no incluyen ningún archivo descargable. Para descargar libros de la nube, añade una carpeta de Google Drive o Box en Fuentes y ábrela desde allí.'
+    : 'Este libro ya está en tu biblioteca, en este dispositivo. Para descargar libros de la nube, añade una carpeta de Google Drive o Box en Fuentes y ábrela desde allí.';
 
   return (
     <article className="detail">
@@ -431,7 +433,7 @@ export function BookDetailScreen() {
               variant="secondary"
               size="lg"
               icon={<Download size={17} />}
-              onClick={() => setPending({ feature: 'download', summary: downloadSummary })}
+              onClick={() => setDownloadInfoOpen(true)}
             >
               Descargar
             </Button>
@@ -784,6 +786,21 @@ export function BookDetailScreen() {
         </div>
       </div>
 
+      <Dialog
+        open={downloadInfoOpen}
+        onClose={() => setDownloadInfoOpen(false)}
+        title="Descargar"
+        description="Copia local"
+        icon={<Download size={20} />}
+        size="sm"
+        footer={
+          <Button variant="primary" onClick={() => setDownloadInfoOpen(false)}>
+            Entendido
+          </Button>
+        }
+      >
+        <p className="pending__summary">{downloadSummary}</p>
+      </Dialog>
       <PendingFeatureDialog
         feature={pending?.feature ?? null}
         title={pending?.title}

@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   BookOpen,
@@ -7,6 +7,7 @@ import {
   Cloud,
   Globe,
   HardDrive,
+  LockOpen,
   Pencil,
   PlugZap,
   RefreshCw,
@@ -25,11 +26,7 @@ import { PageHeader, SectionHeader } from '@/components/layout/PageHeader';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { useLibrary } from '@/library/LibraryContext';
 import { ROUTES } from '@/navigation/routes';
-import {
-  SOURCE_PROVIDER_ORDER,
-  SOURCE_PROVIDERS_INFO,
-  type SourceProviderInfo,
-} from '@/services/sources/sourceRegistry';
+import { SOURCE_PROVIDERS_INFO } from '@/services/sources/sourceRegistry';
 import {
   checkOpdsSource,
   createOpdsSource,
@@ -41,9 +38,32 @@ import {
   updateOpdsSource,
   type OpdsSourcePatch,
 } from '@/services/sources/opdsSources';
+import {
+  checkCloudSource,
+  cloudProviderLabel,
+  completeBoxWebConnectAndSave,
+  connectCloudProvider,
+  disconnectCloudProvider,
+  getCloudProviderStatus,
+  isCloudProvider,
+  openCloudPermissionsPage,
+  removeCloudSource,
+} from '@/services/sources/cloudSources';
+import {
+  clearPendingBoxCallback,
+  getPendingBoxCallback,
+  toCloudError,
+  type BoxCallbackParams,
+  type CloudConnectionStatus,
+  type CloudProviderId,
+} from '@/cloud';
+import { secretVault } from '@/services/security/secretVault';
+import { describeVaultError } from '@/screens/settings/openrouter/useOpenRouterVault';
 import { SOURCE_STATUS_LABELS, type LibrarySource, type SourceProvider, type SourceStatus } from '@/models';
 import { formatRelativeDate } from '@/utils/format';
 import { cn } from '@/utils/cn';
+import { CloudProviderCard } from './CloudProviderCard';
+import { CloudFolderDialog } from './CloudFolderDialog';
 
 const PROVIDER_ICONS: Record<SourceProvider, LucideIcon> = {
   local: HardDrive,
@@ -65,6 +85,8 @@ const PROVIDER_KIND_LABEL: Record<'opds' | 'calibre', string> = {
   opds: 'Catálogo OPDS',
   calibre: 'Servidor Calibre',
 };
+
+const CLOUD_PROVIDER_IDS: CloudProviderId[] = ['googleDrive', 'box'];
 
 function providerIcon(provider: SourceProvider) {
   const Icon = PROVIDER_ICONS[provider];
@@ -247,6 +269,12 @@ function SourceFormDialog({ open, provider, editing, busy, error, onSubmit, onBa
   );
 }
 
+interface FolderDialogState {
+  provider: CloudProviderId;
+  mode: 'add' | 'change';
+  source: LibrarySource | null;
+}
+
 export function SourcesScreen() {
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -260,22 +288,24 @@ export function SourcesScreen() {
   const [formBusy, setFormBusy] = useState(false);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [checkingId, setCheckingId] = useState<string | null>(null);
-  const [statusInfo, setStatusInfo] = useState<SourceProviderInfo | null>(null);
   const [syncing, setSyncing] = useState(false);
 
-  const localSource = useMemo(
-    () => sources.find((source) => source.provider === 'local') ?? sources[0],
-    [sources],
-  );
+  // Nube (Google Drive y Box)
+  const [statuses, setStatuses] = useState<Record<CloudProviderId, CloudConnectionStatus | null>>({ googleDrive: null, box: null });
+  const [cloudBusy, setCloudBusy] = useState<CloudProviderId | null>(null);
+  const [disconnectingCloud, setDisconnectingCloud] = useState<CloudProviderId | null>(null);
+  const [disconnectBusy, setDisconnectBusy] = useState(false);
+  const [folderDialog, setFolderDialog] = useState<FolderDialogState | null>(null);
+  const [boxCallback, setBoxCallback] = useState<BoxCallbackParams | null>(() => getPendingBoxCallback());
+  const [boxBusy, setBoxBusy] = useState(false);
+  const [boxError, setBoxError] = useState<string | null>(null);
+  const [boxErrorCode, setBoxErrorCode] = useState<string | null>(null);
+  const [boxUnlockPassword, setBoxUnlockPassword] = useState('');
+
+  const localSource = useMemo(() => sources.find((source) => source.provider === 'local') ?? sources[0], [sources]);
   const catalogSources = useMemo(() => sources.filter((source) => isOpdsProvider(source.provider)), [sources]);
-  const activeCount = 1 + catalogSources.length;
-  const upcoming = useMemo(
-    () =>
-      SOURCE_PROVIDER_ORDER.filter((provider) => provider === 'googleDrive' || provider === 'box').map(
-        (provider) => SOURCE_PROVIDERS_INFO[provider],
-      ),
-    [],
-  );
+  const cloudSources = useMemo(() => sources.filter((source) => isCloudProvider(source.provider)), [sources]);
+  const activeCount = 1 + catalogSources.length + cloudSources.length;
   const demoCount = useMemo(() => books.filter((book) => book.isDemo).length, [books]);
   const booksBySource = useMemo(() => {
     const counts = new Map<string, number>();
@@ -286,10 +316,23 @@ export function SourcesScreen() {
     return counts;
   }, [books]);
 
+  const refreshCloudStatuses = useCallback(async () => {
+    try {
+      const [google, box] = await Promise.all([getCloudProviderStatus('googleDrive'), getCloudProviderStatus('box')]);
+      setStatuses({ googleDrive: google, box });
+    } catch {
+      setStatuses({ googleDrive: null, box: null });
+    }
+  }, []);
+
   // Al entrar se refresca el estado real de las fuentes (por si se comprobaron al navegar).
   useEffect(() => {
     void reload().catch(() => undefined);
   }, [reload]);
+
+  useEffect(() => {
+    void refreshCloudStatuses();
+  }, [refreshCloudStatuses, sources]);
 
   // «Editar fuente» desde el navegador OPDS: /sources?edit=<id>
   const editParam = searchParams.get('edit');
@@ -305,10 +348,22 @@ export function SourcesScreen() {
     setSearchParams({}, { replace: true });
   }, [editParam, sources, setSearchParams]);
 
+  // «Cambiar carpeta» desde el navegador de una carpeta: /sources?change=<id>
+  const changeParam = searchParams.get('change');
+  useEffect(() => {
+    if (!changeParam) return;
+    const target = sources.find((source) => source.id === changeParam && isCloudProvider(source.provider));
+    if (target && isCloudProvider(target.provider)) {
+      setFolderDialog({ provider: target.provider, mode: 'change', source: target });
+    }
+    setSearchParams({}, { replace: true });
+  }, [changeParam, sources, setSearchParams]);
+
   const handleRefresh = async () => {
     setSyncing(true);
     try {
       await reload();
+      await refreshCloudStatuses();
       toast('Fuentes actualizadas.');
     } catch {
       toast('No se pudo actualizar la biblioteca local.', { tone: 'error' });
@@ -378,12 +433,22 @@ export function SourcesScreen() {
   const handleCheck = async (source: LibrarySource) => {
     setCheckingId(source.id);
     try {
-      const feed = await checkOpdsSource(source);
-      toast(`«${source.displayName}» responde: ${feed.title}.`);
-      await reload();
+      if (isCloudProvider(source.provider)) {
+        await checkCloudSource(source);
+        toast(`«${source.displayName}» responde: la carpeta es accesible.`);
+        await reload();
+        await refreshCloudStatuses();
+      } else {
+        const feed = await checkOpdsSource(source);
+        toast(`«${source.displayName}» responde: ${feed.title}.`);
+        await reload();
+      }
     } catch (caught) {
-      toast(toOpdsError(caught).message, { tone: 'error' });
+      toast(isCloudProvider(source.provider) ? toCloudError(caught, source.provider as CloudProviderId).message : toOpdsError(caught).message, {
+        tone: 'error',
+      });
       await reload().catch(() => undefined);
+      await refreshCloudStatuses();
     } finally {
       setCheckingId(null);
     }
@@ -393,10 +458,16 @@ export function SourcesScreen() {
     if (!deleting) return;
     setDeleteBusy(true);
     try {
-      await deleteOpdsSource(deleting.id);
-      toast(`Fuente «${deleting.displayName}» eliminada. Los libros descargados siguen en tu biblioteca.`);
+      if (isCloudProvider(deleting.provider)) {
+        await removeCloudSource(deleting.id);
+        toast(`Carpeta «${deleting.displayName}» quitada de Fuentes. Los libros importados siguen en tu biblioteca.`);
+      } else {
+        await deleteOpdsSource(deleting.id);
+        toast(`Fuente «${deleting.displayName}» eliminada. Los libros descargados siguen en tu biblioteca.`);
+      }
       setDeleting(null);
       await reload();
+      await refreshCloudStatuses();
     } catch {
       toast('No se pudo eliminar la fuente.', { tone: 'error' });
     } finally {
@@ -404,18 +475,111 @@ export function SourcesScreen() {
     }
   };
 
+  const handleCloudConnect = async (providerId: CloudProviderId) => {
+    setCloudBusy(providerId);
+    try {
+      const label = await connectCloudProvider(providerId);
+      toast(`Cuenta conectada: ${label}.`, { tone: 'success' });
+      await reload().catch(() => undefined);
+      await refreshCloudStatuses();
+    } catch (caught) {
+      toast(toCloudError(caught, providerId).message, { tone: 'error' });
+      await refreshCloudStatuses();
+    } finally {
+      setCloudBusy(null);
+    }
+  };
+
+  const handleCloudDisconnect = async () => {
+    if (!disconnectingCloud) return;
+    setDisconnectBusy(true);
+    try {
+      await disconnectCloudProvider(disconnectingCloud);
+      toast('Cuenta desconectada. Los tokens se borraron de este dispositivo.', { tone: 'success' });
+      setDisconnectingCloud(null);
+      await reload().catch(() => undefined);
+      await refreshCloudStatuses();
+    } catch (caught) {
+      toast(toCloudError(caught, disconnectingCloud).message, { tone: 'error' });
+    } finally {
+      setDisconnectBusy(false);
+    }
+  };
+
+  const handleCloudRevoke = (providerId: CloudProviderId) => {
+    const url = openCloudPermissionsPage(providerId);
+    toast(`Se abrió la página de permisos (${url}) en una pestaña nueva. Revoca allí el acceso de Pliego si quieres.`);
+  };
+
+  const handleFolderDone = async (saved: LibrarySource, mode: 'add' | 'change') => {
+    setFolderDialog(null);
+    await reload().catch(() => undefined);
+    await refreshCloudStatuses();
+    toast(mode === 'add' ? `Carpeta «${saved.displayName}» añadida a tus fuentes.` : `Carpeta cambiada a «${saved.displayName}».`, {
+      tone: 'success',
+    });
+  };
+
+  const completeBox = async (callback: BoxCallbackParams) => {
+    setBoxBusy(true);
+    setBoxError(null);
+    setBoxErrorCode(null);
+    try {
+      const label = await completeBoxWebConnectAndSave(callback);
+      toast(`Cuenta de Box conectada: ${label}.`, { tone: 'success' });
+      clearPendingBoxCallback();
+      setBoxCallback(null);
+      setBoxUnlockPassword('');
+      await reload().catch(() => undefined);
+      await refreshCloudStatuses();
+    } catch (caught) {
+      const cloudError = toCloudError(caught, 'box');
+      setBoxError(cloudError.message);
+      setBoxErrorCode(cloudError.code);
+      // Si se acaba de desbloquear la bóveda en el diálogo, las tarjetas de
+      // Fuentes tienen que reflejar el estado real (sin conectar / conectada).
+      await refreshCloudStatuses().catch(() => undefined);
+    } finally {
+      setBoxBusy(false);
+    }
+  };
+
+  const handleBoxUnlock = async () => {
+    if (!boxCallback) return;
+    if (!boxUnlockPassword) {
+      setBoxError('Escribe tu contraseña de desbloqueo de la bóveda.');
+      return;
+    }
+    try {
+      await secretVault.unlock(boxUnlockPassword);
+      setBoxUnlockPassword('');
+      await completeBox(boxCallback);
+    } catch (caught) {
+      setBoxError(describeVaultError(caught));
+    }
+  };
+
+  const closeBoxDialog = () => {
+    clearPendingBoxCallback();
+    setBoxCallback(null);
+    setBoxError(null);
+    setBoxErrorCode(null);
+    setBoxUnlockPassword('');
+  };
+
   if (status === 'error') {
     return <ErrorState title="No se pudieron cargar las fuentes" text={error ?? undefined} onRetry={() => void reload()} />;
   }
 
   const bookCount = books.length;
+  const cloudNeedsVault = boxErrorCode === 'vault-locked';
 
   return (
     <div className="sources-page">
       <PageHeader
         eyebrow="Conectores"
         title="Fuentes"
-        subtitle="De dónde vienen tus libros. La biblioteca local guarda lo que descargas; los catálogos OPDS y los servidores Calibre se añaden con su dirección y se comprueban de verdad."
+        subtitle="De dónde vienen tus libros. La biblioteca local guarda lo que descargas; los catálogos OPDS, los servidores Calibre y tus carpetas de Google Drive o Box se añaden de verdad y se comprueban."
         actions={
           <>
             <Button variant="secondary" icon={<Share2 size={17} />} onClick={() => navigate(ROUTES.sharedLibrary)}>
@@ -569,36 +733,33 @@ export function SourcesScreen() {
         </div>
       </section>
 
-      <section aria-labelledby="upcoming-sources-title">
-        <SectionHeader title="Próximos conectores" count={upcoming.length} id="upcoming-sources-title" />
+      <section aria-labelledby="cloud-sources-title">
+        <SectionHeader title="Cuentas en la nube" count={CLOUD_PROVIDER_IDS.length} id="cloud-sources-title" />
         <p className="section-lead">
-          Google Drive y Box necesitan el inicio de sesión oficial (OAuth) de cada proveedor. Hasta que esté disponible, quedan
-          pendientes de conectar con tu cuenta; la app no simula conexiones.
+          Google Drive y Box se conectan con el inicio de sesión oficial (OAuth) usando tu propia aplicación gratuita: guarda tus
+          credenciales cifradas en Ajustes › Nube y elige aquí la carpeta que quieras explorar. Si falta algo, la tarjeta lo dice y no se
+          simula ninguna conexión.
         </p>
         <div className="source-grid">
-          {upcoming.map((info) => (
-            <article key={info.provider} className="source-card source-card--upcoming">
-              <div className="source-card__icon">{providerIcon(info.provider)}</div>
-              <div className="source-card__main">
-                <div className="source-card__head">
-                  <div>
-                    <h3 className="source-card__name">{info.name}</h3>
-                    <p className="source-card__tagline">{info.tagline}</p>
-                  </div>
-                  <Badge tone="outline">Próximamente</Badge>
-                </div>
-                <p className="source-card__desc">{info.description}</p>
-                <div className="source-card__status">
-                  <StatusPill tone="neutral">Pendiente de conectar con tu cuenta</StatusPill>
-                  <span className="source-card__status-note">OAuth oficial · sin credenciales guardadas</span>
-                </div>
-                <div className="source-card__actions">
-                  <Button variant="ghost" onClick={() => setStatusInfo(info)}>
-                    Ver estado
-                  </Button>
-                </div>
-              </div>
-            </article>
+          {CLOUD_PROVIDER_IDS.map((providerId) => (
+            <CloudProviderCard
+              key={providerId}
+              provider={providerId}
+              status={statuses[providerId]}
+              sources={cloudSources.filter((source) => source.provider === providerId)}
+              booksBySource={booksBySource}
+              connecting={cloudBusy === providerId}
+              checkingId={checkingId}
+              onConfigure={() => navigate(ROUTES.settingsSection('nube'))}
+              onConnect={() => void handleCloudConnect(providerId)}
+              onDisconnect={() => setDisconnectingCloud(providerId)}
+              onRevoke={() => handleCloudRevoke(providerId)}
+              onAddFolder={() => setFolderDialog({ provider: providerId, mode: 'add', source: null })}
+              onExplore={(source) => navigate(ROUTES.cloudBrowser(source.id))}
+              onChangeFolder={(source) => setFolderDialog({ provider: providerId, mode: 'change', source })}
+              onCheck={(source) => void handleCheck(source)}
+              onRemove={(source) => setDeleting(source)}
+            />
           ))}
         </div>
       </section>
@@ -607,7 +768,7 @@ export function SourcesScreen() {
         open={addOpen}
         onClose={() => setAddOpen(false)}
         title="Añadir nueva fuente"
-        description="Elige qué tipo de catálogo quieres añadir"
+        description="Elige qué tipo de fuente quieres añadir"
         icon={<PlugZap size={20} />}
         size="md"
         footer={
@@ -617,6 +778,49 @@ export function SourcesScreen() {
         }
       >
         <ul className="source-options">
+          {CLOUD_PROVIDER_IDS.map((providerId) => {
+            const cloudStatus = statuses[providerId];
+            const connected = Boolean(cloudStatus?.connected && !cloudStatus.expired && !cloudStatus.vaultLocked);
+            return (
+              <li className="source-option" key={providerId}>
+                <span className="source-option__icon">{providerIcon(providerId)}</span>
+                <span className="source-option__text">
+                  <span className="source-option__name">
+                    {cloudProviderLabel(providerId)}
+                    <Badge tone={connected ? 'success' : 'outline'}>{connected ? 'Conectada' : 'OAuth oficial'}</Badge>
+                  </span>
+                  <span className="source-option__desc">
+                    {providerId === 'googleDrive'
+                      ? 'Conecta tu cuenta de Google con tu propio Client ID y elige una carpeta de Drive para explorarla y descargar sus libros.'
+                      : 'Conecta tu cuenta de Box con tu propia Custom App (OAuth 2.0 + PKCE) y elige una carpeta para explorarla y descargar sus libros.'}
+                  </span>
+                </span>
+                {connected ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setAddOpen(false);
+                      setFolderDialog({ provider: providerId, mode: 'add', source: null });
+                    }}
+                  >
+                    Añadir carpeta
+                  </Button>
+                ) : (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setAddOpen(false);
+                      navigate(ROUTES.settingsSection('nube'));
+                    }}
+                  >
+                    Configurar
+                  </Button>
+                )}
+              </li>
+            );
+          })}
           <li className="source-option">
             <span className="source-option__icon">{providerIcon('opds')}</span>
             <span className="source-option__text">
@@ -649,8 +853,8 @@ export function SourcesScreen() {
           </li>
         </ul>
         <p className="source-options__note">
-          La biblioteca local ya está activa y no necesita configuración. Google Drive y Box necesitan el inicio de sesión oficial
-          (OAuth) de cada proveedor y siguen pendientes de conectar con tu cuenta.
+          La biblioteca local ya está activa y no necesita configuración. Google Drive y Box necesitan tu propia aplicación gratuita:
+          guarda las credenciales cifradas en Ajustes › Nube y vuelve aquí para elegir la carpeta.
         </p>
       </Dialog>
 
@@ -682,57 +886,120 @@ export function SourcesScreen() {
         />
       )}
 
+      {folderDialog && (
+        <CloudFolderDialog
+          open={folderDialog !== null}
+          provider={folderDialog.provider}
+          mode={folderDialog.mode}
+          source={folderDialog.source}
+          onClose={() => setFolderDialog(null)}
+          onDone={(saved, mode) => void handleFolderDone(saved, mode)}
+          onReconnect={() => void handleCloudConnect(folderDialog.provider)}
+        />
+      )}
+
       <ConfirmDialog
         open={deleting !== null}
-        title={deleting ? `Eliminar «${deleting.displayName}»` : 'Eliminar fuente'}
-        description={
-          <p>
-            Se quitará la fuente y su contraseña guardada. Los libros que ya descargaste siguen en tu biblioteca local y se pueden
-            leer como cualquier otro.
-          </p>
+        title={
+          deleting
+            ? isCloudProvider(deleting.provider)
+              ? `Quitar «${deleting.displayName}»`
+              : `Eliminar «${deleting.displayName}»`
+            : 'Eliminar fuente'
         }
-        confirmLabel="Eliminar fuente"
+        description={
+          deleting && isCloudProvider(deleting.provider) ? (
+            <p>
+              Se quitará la carpeta de Fuentes. Los libros que ya importaste siguen en tu biblioteca local y se pueden leer como cualquier
+              otro. La cuenta de {cloudProviderLabel(deleting.provider)} seguirá conectada.
+            </p>
+          ) : (
+            <p>
+              Se quitará la fuente y su contraseña guardada. Los libros que ya descargaste siguen en tu biblioteca local y se pueden leer
+              como cualquier otro.
+            </p>
+          )
+        }
+        confirmLabel={deleting && isCloudProvider(deleting.provider) ? 'Quitar carpeta' : 'Eliminar fuente'}
         busy={deleteBusy}
         onConfirm={() => void handleDelete()}
         onClose={() => setDeleting(null)}
       />
 
-      <Dialog
-        open={statusInfo !== null}
-        onClose={() => setStatusInfo(null)}
-        title={statusInfo ? `Estado de ${statusInfo.name}` : 'Estado de la fuente'}
-        description={statusInfo ? 'Próximamente · Pendiente de conectar con tu cuenta' : undefined}
-        icon={statusInfo ? providerIcon(statusInfo.provider) : undefined}
-        size="sm"
-        footer={<Button onClick={() => setStatusInfo(null)}>Cerrar</Button>}
-      >
-        {statusInfo && (
+      <ConfirmDialog
+        open={disconnectingCloud !== null}
+        title={`¿Desconectar ${disconnectingCloud ? cloudProviderLabel(disconnectingCloud) : 'la cuenta'}?`}
+        description={
           <>
-            <dl className="detail-list detail-list--compact">
-              <div className="detail-list__row">
-                <dt>Estado</dt>
-                <dd>
-                  <StatusPill tone="neutral">Pendiente de conectar con tu cuenta</StatusPill>
-                </dd>
-              </div>
-              <div className="detail-list__row">
-                <dt>Autenticación</dt>
-                <dd>OAuth oficial del proveedor (aún no disponible en la app)</dd>
-              </div>
-              <div className="detail-list__row">
-                <dt>Última sincronización</dt>
-                <dd>Nunca</dd>
-              </div>
-              <div className="detail-list__row">
-                <dt>Credenciales guardadas</dt>
-                <dd>Ninguna</dd>
-              </div>
-            </dl>
-            <p className="source-status__note">
-              Cuando el conector tenga su inicio de sesión oficial podrás conectar tu cuenta y elegir una carpeta. Mientras tanto no
-              se puede configurar ni sincronizar, y no se muestra ninguna conexión ficticia.
-            </p>
+            <p>Se revocan los tokens y se borran de este dispositivo. Las carpetas añadidas siguen en Fuentes como «No conectada».</p>
+            <p>Los libros que ya importaste siguen en tu biblioteca y se pueden leer como cualquier otro.</p>
           </>
+        }
+        confirmLabel="Desconectar"
+        busy={disconnectBusy}
+        onConfirm={() => void handleCloudDisconnect()}
+        onClose={() => setDisconnectingCloud(null)}
+      />
+
+      <Dialog
+        open={boxCallback !== null}
+        onClose={boxBusy ? () => undefined : closeBoxDialog}
+        title="Completar conexión con Box"
+        description="Box ha devuelto el control a Pliego. Falta canjear el código de autorización para guardar el acceso cifrado."
+        icon={<Box size={20} />}
+        size="md"
+        footer={
+          <>
+            <Button onClick={closeBoxDialog} disabled={boxBusy}>
+              Cancelar
+            </Button>
+            {cloudNeedsVault ? (
+              <Button variant="primary" icon={<LockOpen size={16} />} loading={boxBusy} onClick={() => void handleBoxUnlock()}>
+                Desbloquear y completar
+              </Button>
+            ) : (
+              <Button
+                variant="primary"
+                loading={boxBusy}
+                onClick={() => {
+                  if (boxCallback) void completeBox(boxCallback);
+                }}
+              >
+                Completar conexión
+              </Button>
+            )}
+          </>
+        }
+      >
+        {cloudNeedsVault && (
+          <div className="field">
+            <label className="field__label" htmlFor="box-callback-vault-password">
+              Contraseña de la bóveda
+            </label>
+            <input
+              id="box-callback-vault-password"
+              className="input"
+              type="password"
+              autoComplete="current-password"
+              placeholder="Tu contraseña de desbloqueo"
+              value={boxUnlockPassword}
+              disabled={boxBusy}
+              onChange={(event) => setBoxUnlockPassword(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') void handleBoxUnlock();
+              }}
+            />
+            <p className="field__hint">
+              El verificador PKCE de esta autorización está cifrado en la bóveda. Desbloquéala para terminar la conexión; la contraseña no se
+              guarda ni se envía a Box.
+            </p>
+          </div>
+        )}
+        {boxError && (
+          <p className="cloud-notice cloud-notice--danger" role="alert">
+            <TriangleAlert size={16} aria-hidden="true" />
+            <span>{boxError}</span>
+          </p>
         )}
       </Dialog>
     </div>

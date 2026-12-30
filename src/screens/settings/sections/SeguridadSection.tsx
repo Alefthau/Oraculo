@@ -20,18 +20,18 @@ const FACTS = [
   },
   {
     icon: KeyRound,
-    title: 'Tu clave de OpenRouter, cifrada',
-    text: 'Si guardas una clave de OpenRouter se cifra con AES-GCM de 256 bits en este dispositivo; la clave de cifrado se deriva con PBKDF2 (310.000 iteraciones y sal aleatoria) de tu contraseña de desbloqueo. Al volver a abrir Pliego queda bloqueada hasta que la escribas. Si eliges «no recordar», solo vive en memoria. Nunca se guarda en claro ni en localStorage.',
+    title: 'Tus claves, cifradas en la bóveda',
+    text: 'La clave de OpenRouter y las credenciales y tokens de Google Drive y Box se cifran con AES-GCM de 256 bits en este dispositivo; la clave de cifrado se deriva con PBKDF2 (310.000 iteraciones y sal aleatoria) de tu contraseña de desbloqueo. Al volver a abrir Pliego la bóveda queda bloqueada hasta que la escribas. Si eliges «no recordar» para OpenRouter, su clave solo vive en memoria. Nunca se guarda nada en claro ni en localStorage.',
   },
   {
     icon: Lock,
-    title: 'Solo habla con openrouter.ai, y solo cuando se lo pides',
-    text: 'La única conexión saliente es a https://openrouter.ai cuando cargas el catálogo de modelos o pruebas la conexión. La clave viaja únicamente como Authorization: Bearer y nunca se escribe en la consola ni en el código.',
+    title: 'Solo habla con quien tú conectas',
+    text: 'Pliego solo sale a internet cuando lo pides: a https://openrouter.ai si usas la traducción, a los catálogos OPDS o Calibre que añadas y a las APIs oficiales de Google Drive (googleapis.com, accounts.google.com) o Box (api.box.com, account.box.com) si conectas tu cuenta. Los tokens viajan solo como Authorization: Bearer y nunca se escriben en la consola ni en el código.',
   },
   {
     icon: EyeOff,
     title: 'Nunca te pedirá tu contraseña',
-    text: 'Cuando se conecten Google Drive y Box (próximamente) se usará el inicio de sesión oficial (OAuth). La contraseña de desbloqueo de la bóveda no se guarda ni se envía a ningún sitio: solo abre tu clave cifrada en este dispositivo.',
+    text: 'Google Drive y Box usan el inicio de sesión oficial (OAuth) de cada proveedor: tu contraseña de Google o Box se escribe en su propia página, nunca en Pliego. La contraseña de desbloqueo de la bóveda no se guarda ni se envía a ningún sitio: solo abre tus secretos cifrados en este dispositivo.',
   },
 ] as const;
 
@@ -84,16 +84,18 @@ export function SeguridadSection() {
             <dd>No se guarda: solo deriva la clave de cifrado en este dispositivo</dd>
           </div>
           <div className="detail-list__row">
-            <dt>Único destino externo</dt>
+            <dt>Destinos externos</dt>
             <dd>
-              <code className="code-inline">{OPENROUTER_ENDPOINT}</code>
+              <code className="code-inline">{OPENROUTER_ENDPOINT}</code> · <code className="code-inline">googleapis.com</code> ·{' '}
+              <code className="code-inline">accounts.google.com</code> · <code className="code-inline">api.box.com</code> ·{' '}
+              <code className="code-inline">account.box.com</code>
             </dd>
           </div>
         </dl>
         <p className="settings-hint">
-          Para guardar, reemplazar, bloquear o eliminar la clave, ve a Ajustes › Traducción. Al eliminar el último secreto también se borra la
-          contraseña de la bóveda. Si olvidas la contraseña, la clave cifrada no se puede recuperar: habrá que eliminarla y volver a
-          introducirla.
+          Para guardar, reemplazar, bloquear o eliminar la clave de OpenRouter, ve a Ajustes › Traducción. Las credenciales y tokens de
+          Google Drive y Box se gestionan en Ajustes › Nube. Al eliminar el último secreto también se borra la contraseña de la bóveda. Si
+          olvidas la contraseña, los secretos cifrados no se pueden recuperar: habrá que eliminarlos y volver a introducirlos.
         </p>
         <div className="settings-actions">
           <Button
@@ -103,6 +105,13 @@ export function SeguridadSection() {
             onClick={() => navigate(ROUTES.settingsSection('traduccion'))}
           >
             Ir a Traducción
+          </Button>
+          <Button
+            variant="secondary"
+            iconRight={<ArrowRight size={16} />}
+            onClick={() => navigate(ROUTES.settingsSection('nube'))}
+          >
+            Ir a Nube
           </Button>
         </div>
       </SettingsBlock>

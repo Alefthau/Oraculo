@@ -224,13 +224,35 @@ def run_session(page: Page, errors: list[str], first: bool, user_data: Path) -> 
                     setTheme: typeof b.setTheme,
                     version: typeof b.version,
                     onImportFiles: typeof b.onImportFiles,
+                    oauthWindow: typeof b.oauthWindow,
                 } : null;
             }"""
         )
         check(isinstance(bridge, dict), "window.PliegoDesktop está disponible")
         if isinstance(bridge, dict):
-            for key in ("saveFile", "openExternal", "setTheme", "version", "onImportFiles"):
+            for key in ("saveFile", "openExternal", "setTheme", "version", "onImportFiles", "oauthWindow"):
                 check(bridge.get(key) == "function", f"PliegoDesktop.{key} es una función")
+        oauth_guard = page.evaluate(
+            """async () => {
+                const b = window.PliegoDesktop;
+                if (!b || typeof b.oauthWindow !== 'function') return null;
+                const host = await b.oauthWindow({
+                    url: 'https://evil.example.test/oauth',
+                    redirectPrefix: 'https://alefthau.github.io/Oraculo/',
+                    title: 'Prueba',
+                });
+                const retorno = await b.oauthWindow({
+                    url: 'https://accounts.google.com/o/oauth2/v2/auth',
+                    redirectPrefix: 'https://evil.example.test/',
+                    title: 'Prueba',
+                });
+                return { host, retorno };
+            }"""
+        )
+        check(isinstance(oauth_guard, dict) and "no está permitido" in (oauth_guard.get("host") or {}).get("error", ""),
+              "La ventana OAuth rechaza un dominio de inicio de sesión que no es Google ni Box")
+        check(isinstance(oauth_guard, dict) and "no está permitida" in (oauth_guard.get("retorno") or {}).get("error", ""),
+              "La ventana OAuth rechaza una dirección de retorno que no es de Pliego")
         check(page.evaluate("() => window.isSecureContext === true"), "app://pliego/ es un contexto seguro")
         check("Electron" in page.evaluate("() => navigator.userAgent"), "El user agent identifica Electron")
         check(page.evaluate("() => typeof indexedDB !== 'undefined' && typeof crypto.subtle === 'object'"), "IndexedDB y crypto.subtle disponibles")
@@ -324,7 +346,7 @@ def run_session(page: Page, errors: list[str], first: bool, user_data: Path) -> 
         check("Integrado en la app: funciona sin conexión" in info_text, "Información indica el modo sin conexión integrado")
         check("Estás usando la app de Windows de Pliego." in info_text, "Información identifica la app de Windows")
         check("Electron" in info_text, "Los créditos mencionan Electron")
-        check("Versión\n0.12.0" in info_text or "0.12.0" in info_text, "Información muestra la versión 0.12.0")
+        check("Versión\n0.13.0" in info_text or "0.13.0" in info_text, "Información muestra la versión 0.13.0")
         shot(page, "206-escritorio-ajustes-informacion.png")
     else:
         print("\n== Persistencia tras reiniciar ==")

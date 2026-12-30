@@ -9,6 +9,7 @@ import { BibliotecaSection } from './sections/BibliotecaSection';
 import { FuentesSection } from './sections/FuentesSection';
 import { InformacionSection } from './sections/InformacionSection';
 import { LecturaSection } from './sections/LecturaSection';
+import { NubeSection } from './sections/NubeSection';
 import { SeguridadSection } from './sections/SeguridadSection';
 import { SincronizacionSection } from './sections/SincronizacionSection';
 import { TraduccionSection } from './sections/TraduccionSection';
@@ -30,6 +31,8 @@ function SectionBody({ section }: { section: SettingsSectionId }) {
       return <BibliotecaSection />;
     case 'fuentes':
       return <FuentesSection />;
+    case 'nube':
+      return <NubeSection />;
     case 'sincronizacion':
       return <SincronizacionSection />;
     case 'traduccion':

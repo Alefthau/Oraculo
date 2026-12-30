@@ -446,6 +446,91 @@ function registerIpc() {
     }
   });
 
+  // Ventana de inicio de sesión OAuth (Google Drive y Box). Solo se permite abrir
+  // los dominios oficiales de autorización; cuando la ventana navega a la URL de
+  // retorno de Pliego se captura esa URL, se cierra la ventana y se devuelve al
+  // renderer, que canjea el código o lee el token. Nunca se exponen las cookies.
+  ipcMain.handle('pliego:oauth-window', async (event, payload) => {
+    const url = payload && typeof payload.url === 'string' ? payload.url : '';
+    const redirectPrefix = payload && typeof payload.redirectPrefix === 'string' ? payload.redirectPrefix : '';
+    const title = payload && typeof payload.title === 'string' && payload.title ? payload.title : 'Iniciar sesión';
+    let parsed;
+    try {
+      parsed = new URL(url);
+    } catch {
+      return { error: 'La dirección de inicio de sesión no es válida.' };
+    }
+    const allowedHosts = new Set(['accounts.google.com', 'account.box.com']);
+    if (parsed.protocol !== 'https:' || !allowedHosts.has(parsed.hostname)) {
+      return { error: 'El proveedor de inicio de sesión no está permitido.' };
+    }
+    // El retorno puede ser la raíz de Pliego (Box) o su página de callback (Google).
+    if (typeof redirectPrefix !== 'string' || !/^https:\/\/alefthau\.github\.io\/Oraculo\/(?:[A-Za-z0-9._-]+\.html)?$/.test(redirectPrefix)) {
+      return { error: 'La dirección de retorno no está permitida.' };
+    }
+    const parent = BrowserWindow.fromWebContents(event.sender);
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (result) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        try {
+          if (!authWin.isDestroyed()) authWin.destroy();
+        } catch {
+          /* La ventana ya estaba cerrada. */
+        }
+        resolve(result);
+      };
+      const authWin = new BrowserWindow({
+        parent: parent || undefined,
+        modal: Boolean(parent),
+        width: 520,
+        height: 720,
+        title,
+        autoHideMenuBar: true,
+        minimizable: false,
+        maximizable: false,
+        webPreferences: {
+          contextIsolation: true,
+          nodeIntegration: false,
+          sandbox: true,
+          webSecurity: true,
+          partition: 'persist:pliego-oauth',
+        },
+      });
+      const timer = setTimeout(() => finish({ error: 'La ventana de inicio de sesión ha caducado. Inténtalo de nuevo.' }), 5 * 60 * 1000);
+      try {
+        const ua = authWin.webContents.getUserAgent().replace(/\sElectron\/[^\s]+/g, '').replace(/\spliego-desktop\/[^\s]+/gi, '');
+        authWin.webContents.setUserAgent(ua);
+      } catch {
+        /* Si no se puede ajustar el agente de usuario se sigue con el de serie. */
+      }
+      const check = (targetUrl) => {
+        if (typeof targetUrl === 'string' && targetUrl.startsWith(redirectPrefix)) {
+          finish({ redirectUrl: targetUrl });
+          return true;
+        }
+        return false;
+      };
+      authWin.webContents.on('will-redirect', (e, targetUrl) => {
+        if (check(targetUrl)) e.preventDefault();
+      });
+      authWin.webContents.on('will-navigate', (e, targetUrl) => {
+        if (check(targetUrl)) e.preventDefault();
+      });
+      authWin.webContents.setWindowOpenHandler(({ url: popupUrl }) => {
+        if (typeof popupUrl === 'string' && /^https:\/\/([a-z0-9-]+\.)*(google\.com|googleusercontent\.com|box\.com)\//.test(popupUrl)) {
+          authWin.loadURL(popupUrl).catch(() => {});
+        }
+        return { action: 'deny' };
+      });
+      authWin.on('closed', () => finish({ cancelled: true }));
+      authWin.loadURL(url).catch((error) => {
+        finish({ error: `No se pudo abrir la página de inicio de sesión: ${error && error.message ? error.message : 'error de red'}` });
+      });
+    });
+  });
   ipcMain.handle('pliego:open-external', (_event, rawUrl) => openExternalSafe(String(rawUrl)));
 
   ipcMain.handle('pliego:version', () => app.getVersion());

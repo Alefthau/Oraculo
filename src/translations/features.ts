@@ -71,11 +71,11 @@ export const FEATURES: Record<FeatureId, FeatureCopy> = {
     id: 'download',
     title: 'Descargar',
     summary:
-      'La descarga bajo demanda llegará al conectar fuentes en la nube (Google Drive y Box, próximamente). Los libros de la biblioteca local ya están en este dispositivo.',
+      'La descarga bajo demanda funciona al conectar carpetas de Google Drive o Box en Fuentes: el archivo se descarga con progreso y se importa a tu biblioteca local. Los libros de la biblioteca local ya están en este dispositivo.',
     bullets: [
-      'Descargar solo los libros que abras',
-      'Guardar una copia local para leer sin conexión',
-      'Gestionar la caché desde Almacenamiento',
+      'Descargar solo los libros que abras o añadas',
+      'Importar a la biblioteca con el mismo flujo que un archivo local',
+      'Estados de progreso, duplicado y error con reintento',
     ],
   },
   translate: {
@@ -106,11 +106,12 @@ export const FEATURES: Record<FeatureId, FeatureCopy> = {
     id: 'drive',
     title: 'Conectar Google Drive',
     summary:
-      'Google Drive, próximamente: se conectará con el inicio de sesión oficial de Google y permisos mínimos. Pliego nunca te pedirá tu contraseña de Google.',
+      'Google Drive funciona en Fuentes: guarda tus credenciales en Ajustes › Nube, conecta con el inicio de sesión oficial de Google (permiso drive.readonly) y elige una o varias carpetas para explorarlas e importar sus libros. Pliego nunca te pedirá tu contraseña de Google.',
     bullets: [
-      'OAuth oficial y permisos mínimos',
-      'Elegir una carpeta de libros',
-      'Listar archivos y descargar bajo demanda',
+      'OAuth oficial con Google Identity Services y permiso de solo lectura',
+      'Elegir una o varias carpetas por ID o enlace',
+      'Listar archivos y subcarpetas, con paginación',
+      'Descargar bajo demanda e importar a la biblioteca',
       'Revocar el acceso al desconectar',
     ],
   },
@@ -118,8 +119,14 @@ export const FEATURES: Record<FeatureId, FeatureCopy> = {
     id: 'box',
     title: 'Conectar Box',
     summary:
-      'Box, próximamente: se conectará mediante OAuth oficial. El conector es independiente del de Drive, así que cada uno puede activarse por separado.',
-    bullets: ['OAuth oficial', 'Elegir carpeta', 'Listar, consultar y descargar archivos', 'Sincronizar cambios'],
+      'Box funciona en Fuentes: guarda las credenciales de tu propia app de Box en Ajustes › Nube, conecta con OAuth 2.0 (PKCE) y elige una o varias carpetas para explorarlas e importar sus libros. El conector es independiente del de Drive.',
+    bullets: [
+      'OAuth 2.0 con PKCE y protección contra CSRF',
+      'Renovación automática del acceso caducado',
+      'Elegir una o varias carpetas por ID o enlace',
+      'Listar archivos y subcarpetas, con paginación',
+      'Descargar bajo demanda, importar a la biblioteca y revocar al desconectar',
+    ],
   },
   opds: {
     id: 'opds',

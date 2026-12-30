@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Pliego · Vuelta del inicio de sesión</title>
+    <style>
+      :root { color-scheme: light dark; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        box-sizing: border-box;
+        background: #f4efe6;
+        color: #2b2a26;
+        font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        line-height: 1.5;
+      }
+      main {
+        max-width: 460px;
+        background: #fffdf8;
+        border: 1px solid #e3dccd;
+        border-radius: 16px;
+        padding: 28px 26px;
+        box-shadow: 0 10px 30px rgba(43, 42, 38, 0.08);
+      }
+      h1 { margin: 0 0 10px; font-size: 1.25rem; }
+      p { margin: 0 0 10px; }
+      p:last-child { margin-bottom: 0; }
+      code { font-size: 0.9em; }
+      @media (prefers-color-scheme: dark) {
+        body { background: #111413; color: #e9e4d8; }
+        main { background: #1a1e1c; border-color: #2c322f; box-shadow: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Vuelta del inicio de sesión</h1>
+      <p>
+        Esta página es la dirección de retorno que usa <strong>Pliego para Windows</strong> al
+        conectar con Google Drive o Box. La app captura la respuesta antes de cargarla, así que
+        normalmente no llegas a verla.
+      </p>
+      <p>
+        Si has llegado aquí desde el navegador, vuelve a Pliego y pulsa «Conectar» en
+        <strong>Ajustes › Nube</strong>. Si se abrió en una pestaña suelta, puedes cerrarla.
+      </p>
+      <p>Pliego no guarda ningún dato en esta página ni la usa para nada más.</p>
+    </main>
+  </body>
+</html>

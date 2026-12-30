@@ -11,6 +11,7 @@ import './styles/pdf-reader.css';
 import './styles/comic-reader.css';
 import './styles/shared.css';
 import './styles/diary.css';
+import './styles/cloud.css';
 import { App } from './app/App';
 import { initInstallPrompt } from './pwa/installPrompt';
 import { registerEpubReader } from './reader/epub/register';

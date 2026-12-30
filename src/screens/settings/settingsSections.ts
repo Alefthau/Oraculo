@@ -1,6 +1,7 @@
 import {
   BookOpenText,
   Cloud,
+  CloudCog,
   HardDrive,
   Info,
   Languages,
@@ -17,6 +18,7 @@ export const SETTINGS_SECTION_IDS = [
   'lectura',
   'biblioteca',
   'fuentes',
+  'nube',
   'sincronizacion',
   'traduccion',
   'seguridad',
@@ -38,6 +40,7 @@ export const SETTINGS_SECTIONS: SettingsSectionInfo[] = [
   { id: 'lectura', label: 'Lectura', summary: 'Tipografía, tamaño y márgenes', icon: BookOpenText },
   { id: 'biblioteca', label: 'Biblioteca', summary: 'Vista, orden y progreso', icon: LibraryBig },
   { id: 'fuentes', label: 'Fuentes', summary: 'Conectores y estado', icon: Cloud },
+  { id: 'nube', label: 'Nube', summary: 'Google Drive y Box: credenciales y conexión', icon: CloudCog },
   { id: 'sincronizacion', label: 'Sincronización', summary: 'Entre dispositivos y copias', icon: RefreshCw },
   { id: 'traduccion', label: 'Traducción', summary: 'OpenRouter e idioma de destino', icon: Languages },
   { id: 'seguridad', label: 'Seguridad', summary: 'Privacidad y datos locales', icon: ShieldCheck },

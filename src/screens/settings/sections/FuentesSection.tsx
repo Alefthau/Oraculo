@@ -45,13 +45,16 @@ export function FuentesSection() {
       </div>
 
       <p className="settings-hint">
-        Los catálogos OPDS y los servidores Calibre ya se pueden añadir en Fuentes. Google Drive y Box están próximamente:
-        se conectarán con tu cuenta mediante OAuth.
+        Los catálogos OPDS y los servidores Calibre se añaden en Fuentes con su dirección. Google Drive y Box se conectan con tu propia
+        aplicación gratuita (OAuth): guarda tus credenciales cifradas en Ajustes › Nube y elige la carpeta en Fuentes.
       </p>
 
       <div className="settings-actions">
         <Button variant="secondary" iconRight={<ArrowRight size={16} />} onClick={() => navigate(ROUTES.sources)}>
           Gestionar fuentes
+        </Button>
+        <Button variant="secondary" onClick={() => navigate(ROUTES.settingsSection('nube'))}>
+          Configurar Google Drive y Box
         </Button>
       </div>
     </SettingsBlock>

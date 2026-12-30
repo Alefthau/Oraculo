@@ -371,12 +371,13 @@ def desktop(browser: Browser) -> None:
     page.reload(wait_until="networkidle")
     page.wait_for_selector(".app-header", timeout=15000)
 
-    # 1. Fuentes: Drive y Box siguen pendientes; la biblioteca local es la activa real.
+    # 1. Fuentes: Drive y Box son cuentas reales; sin credenciales no simulan conexión.
     open_sources(page)
     check(source_card(page, "Biblioteca local").count() == 1, "La biblioteca local sigue siendo la fuente activa")
-    check(page.locator(".source-card--upcoming").count() == 2, "Google Drive y Box aparecen como pendientes de conectar")
-    upcoming_text = page.locator(".source-card--upcoming").first.inner_text()
-    check("Pendiente de conectar con tu cuenta" in upcoming_text, "Los conectores pendientes no simulan conexión")
+    check(page.locator(".source-card--cloud").count() == 2, "Google Drive y Box aparecen como cuentas en la nube")
+    cloud_text = page.locator(".source-card--cloud").first.inner_text()
+    check("No configurada" in cloud_text, "Sin credenciales, la cuenta de nube figura como «No configurada»")
+    check("Configura tu cuenta en Ajustes › Nube" in cloud_text, "La tarjeta indica dónde configurar la cuenta sin simular conexión")
 
     # 2. Añadir un catálogo OPDS 1.2 real por URL.
     form = open_add_form(page, "Catálogo OPDS")

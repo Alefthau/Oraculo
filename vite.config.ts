@@ -81,6 +81,14 @@ export default defineConfig(({ mode }) => {
         // que se abre un PDF y quedan disponibles sin conexión.
         runtimeCaching: [
           {
+            // Las APIs de la nube (Google Drive, Box, OAuth) nunca se guardan en caché:
+            // los tokens y los listados cambian y no deben quedar en el dispositivo.
+            urlPattern: ({ url }) =>
+              /(^|\.)(googleapis\.com|accounts\.google\.com|box\.com)$/.test(url.hostname),
+            handler: 'NetworkOnly',
+            method: 'GET',
+          },
+          {
             urlPattern: ({ url }) => url.pathname.includes('/pdfjs/'),
             handler: 'CacheFirst',
             options: {

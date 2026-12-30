@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Prueba E2E de metadatos, series y portadas (0.12.0): Open Library como
+Prueba E2E de metadatos, series y portadas (0.13.0): Open Library como
 único proveedor, búsqueda por ISBN y por título, candidatos con porcentaje y
 desglose, aplicación a la ficha, sección «Metadatos y series» plegada por
 defecto con resumen, tabla campo → valor → fuente, edición en línea de todos
@@ -1101,7 +1101,7 @@ def test_desktop(browser: Browser) -> None:
     search_text = " ".join(page.locator("main").inner_text().split())
     check("Sharpe's Tiger" in search_text, "La búsqueda global también ignora acentos al buscar por etiqueta")
 
-    # 15. Ninguna pantalla principal habla de fases y la versión es 0.12.0.
+    # 15. Ninguna pantalla principal habla de fases y la versión es 0.13.0.
     screens = [
         ("#/", "Biblioteca"),
         ("#/diario", "Diario"),
@@ -1118,15 +1118,17 @@ def test_desktop(browser: Browser) -> None:
         page.wait_for_timeout(550)
         body = page.locator("body").inner_text()
         check("Fase" not in body and "hoja de ruta" not in body.lower(), f"«{name}» no menciona fases ni hoja de ruta")
-    check(text_of(page, ".sidebar__version") == "Pliego 0.12.0", f"El pie de la barra lateral dice «Pliego 0.12.0» ({text_of(page, '.sidebar__version')})")
+    check(text_of(page, ".sidebar__version") == "Pliego 0.13.0", f"El pie de la barra lateral dice «Pliego 0.13.0» ({text_of(page, '.sidebar__version')})")
     page.goto(BASE_URL + "#/settings/informacion", wait_until="networkidle")
     page.wait_for_timeout(600)
     info_text = " ".join(page.locator("main").inner_text().split())
-    check("Versión 0.12.0" in info_text, f"Ajustes › Información muestra «Versión 0.12.0» ({info_text[:160]})")
+    check("Versión 0.13.0" in info_text, f"Ajustes › Información muestra «Versión 0.13.0» ({info_text[:160]})")
     page.goto(BASE_URL + "#/sources", wait_until="networkidle")
     page.wait_for_timeout(600)
     sources_text = " ".join(page.locator("main").inner_text().split())
-    check("Google Drive" in sources_text and "Box" in sources_text and "Próximamente" in sources_text, "Fuentes presenta Google Drive y Box como «Próximamente»")
+    check("Google Drive" in sources_text and "Box" in sources_text, "Fuentes presenta Google Drive y Box")
+    check("Próximamente" not in sources_text and "pendiente de conectar" not in sources_text.lower(), "Fuentes ya no anuncia Drive ni Box como «Próximamente»")
+    check("No configurada" in sources_text and "Configura tu cuenta en Ajustes › Nube" in sources_text, "Sin credenciales, Drive y Box piden configurarse en Ajustes › Nube")
     page.goto(BASE_URL + "#/", wait_until="networkidle")
     page.wait_for_selector(".shelf-section--all .book-card", timeout=10000)
     open_book_from_library(page, "Sharpe's Tiger")

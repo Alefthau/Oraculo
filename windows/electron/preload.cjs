@@ -8,6 +8,7 @@
  * `window.PliegoAndroid` en el APK):
  *   - saveFile: guarda una exportación con el diálogo nativo.
  *   - openExternal: abre enlaces http(s)/mailto/tel fuera de la app.
+ *   - oauthWindow: abre la ventana aislada de inicio de sesión (Google Drive y Box).
  *   - setTheme: comunica el tema activo a la ventana.
  *   - version: versión de la app de escritorio.
  *   - onImportFiles: recibe los archivos elegidos en Archivo › Importar libros…
@@ -37,6 +38,12 @@ contextBridge.exposeInMainWorld('PliegoDesktop', {
       base64: String(base64 || ''),
     }),
   openExternal: (url) => ipcRenderer.invoke('pliego:open-external', String(url || '')),
+  oauthWindow: (request) =>
+    ipcRenderer.invoke('pliego:oauth-window', {
+      url: String((request && request.url) || ''),
+      redirectPrefix: String((request && request.redirectPrefix) || ''),
+      title: String((request && request.title) || 'Iniciar sesión'),
+    }),
   setTheme: (theme) => ipcRenderer.send('pliego:theme', String(theme || 'light')),
   version: () => ipcRenderer.invoke('pliego:version'),
   onImportFiles: (callback) => {

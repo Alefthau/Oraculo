@@ -6,9 +6,15 @@
       Política de seguridad de contenidos (CSP) de Pliego.
       - Solo se ejecutan scripts y se cargan estilos, fuentes e imágenes de la propia app
         (más data:/blob: para portadas, EPUB y PDF).
-      - Las conexiones externas permitidas son OpenRouter (cuando se pide desde Ajustes) y
-        cualquier catálogo OPDS/Calibre que el usuario añada en Fuentes: `connect-src` admite
-        https: y http:, porque la URL la escribe el usuario y puede estar en cualquier dominio.
+      - Las conexiones externas permitidas son OpenRouter (cuando se pide desde Ajustes),
+        cualquier catálogo OPDS/Calibre que el usuario añada en Fuentes y las APIs de Google
+        Drive y Box para la nube: `connect-src` admite https: y http: porque la URL del
+        catálogo o la carpeta la escribe el usuario. Se listan además de forma explícita
+        googleapis.com, accounts.google.com, api.box.com, account.box.com y upload.box.com.
+      - `script-src` y `frame-src` abren solo https://accounts.google.com, necesario para el
+        botón de Google Identity Services (OAuth de Drive) y la ventana de autorización.
+        Box usa la ventana de autorización de account.box.com (frame-src) y no carga scripts
+        de terceros en la app.
         El resto de directivas siguen cerradas (script-src 'self' sin inline ni eval,
         object-src 'none', form-action 'none') y las portadas remotas se piden con fetch y se
         muestran como blob:, así que img-src no se abre a dominios externos.
@@ -19,7 +25,7 @@
     -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' blob:; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self' blob: data: https: http:; media-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'none'; manifest-src 'self'"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com; style-src 'self' 'unsafe-inline' blob:; img-src 'self' data: blob: https://*.googleusercontent.com https://public.boxcloud.com; font-src 'self' data: blob:; connect-src 'self' blob: data: https: http: https://www.googleapis.com https://oauth2.googleapis.com https://accounts.google.com https://api.box.com https://account.box.com https://upload.box.com; media-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self' blob: data: https://accounts.google.com https://account.box.com; object-src 'none'; base-uri 'self'; form-action 'none'; manifest-src 'self'"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#F4EFE6" />
