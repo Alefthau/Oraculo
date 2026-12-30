@@ -1042,3 +1042,127 @@
     flex-wrap: wrap;
   }
 }
+
+/* ---------------------------------------------- cambiar portada (diálogo) --- */
+.cover-change {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.cover-change__tabs {
+  display: flex;
+  gap: 6px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0;
+}
+.cover-change__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.cover-change__tab.is-active {
+  color: var(--ink);
+  border-bottom-color: var(--brass);
+  font-weight: 600;
+}
+.cover-change__file {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cover-change__drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 28px 18px;
+  border: 1px dashed var(--line-strong, var(--line));
+  border-radius: 12px;
+  background: var(--surface-2, transparent);
+  text-align: center;
+  cursor: pointer;
+}
+.cover-change__drop:hover,
+.cover-change__drop:focus-within {
+  border-color: var(--brass);
+}
+.cover-change__drop.is-busy {
+  opacity: 0.75;
+  cursor: progress;
+}
+.cover-change__drop-title {
+  font-weight: 600;
+  color: var(--ink);
+}
+.cover-change__drop-text,
+.cover-change__hint {
+  font-size: 0.8rem;
+  color: var(--ink-3);
+  max-width: 44ch;
+}
+.cover-change__online {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cover-change__grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  max-height: 52vh;
+  overflow-y: auto;
+}
+.cover-change__option {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+  height: 100%;
+}
+.cover-change__option.is-selected {
+  border-color: var(--brass);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--brass) 35%, transparent);
+}
+.cover-change__thumb {
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 4px 8px 8px 4px;
+  background: var(--surface-2, #eee);
+}
+.cover-change__thumb--empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-3);
+}
+.cover-change__option-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  align-items: flex-start;
+}
+.cover-change__option-title {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.25;
+}
+.cover-change__option-meta {
+  font-size: 0.72rem;
+  color: var(--ink-3);
+}

@@ -17,6 +17,7 @@ import { SettingsScreen } from '@/screens/settings/SettingsScreen';
 import { ToolsScreen } from '@/screens/tools/ToolsScreen';
 import { EpubEditorScreen } from '@/screens/tools/EpubEditorScreen';
 import { LibraryReviewScreen } from '@/screens/tools/LibraryReviewScreen';
+import { FolderReviewScreen } from '@/screens/tools/FolderReviewScreen';
 import { NotFoundScreen } from '@/screens/not-found/NotFoundScreen';
 import { ReaderScreen } from '@/screens/reader/ReaderScreen';
 import { AppShell } from './AppShell';
@@ -47,6 +48,7 @@ export function AppRoutes() {
         <Route path={ROUTES.toolsEditor} element={<EpubEditorScreen />} />
         <Route path={ROUTE_PATTERNS.toolsEditorBook} element={<EpubEditorScreen />} />
         <Route path={ROUTES.toolsReview} element={<LibraryReviewScreen />} />
+        <Route path={ROUTES.toolsFolder} element={<FolderReviewScreen />} />
         <Route path={ROUTES.settings} element={<SettingsScreen />} />
         <Route path={ROUTE_PATTERNS.settingsSection} element={<SettingsScreen />} />
         <Route path="*" element={<NotFoundScreen />} />

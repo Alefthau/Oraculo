@@ -68,6 +68,8 @@ import java.util.Map;
  *   openExternal(url)               abre un enlace http(s)/mailto/tel fuera
  *   setTheme(tema)                  sincroniza las barras con el tema de la web
  *   pickFolder()                    abre el selector de carpetas del sistema
+ *   writeFolderFile(token, idx, b64) escribe un archivo de la carpeta elegida
+ *   deleteFolderFile(token, idx)    borra un archivo de la carpeta elegida
  *   ttsSpeak(texto, idioma, vel.)   lee en voz alta con el TextToSpeech del sistema
  *   ttsStop()                       detiene la lectura en voz alta
  *   setKeepScreenOn(activo)         mantiene la pantalla encendida mientras se lee
@@ -125,17 +127,25 @@ public class MainActivity extends Activity {
         final String mime;
         final long size;
         final Uri uri;
-        FolderFile(String path, String name, String mime, long size, Uri uri) {
+        final String documentId;
+        final String parentDocumentId;
+        boolean deleted = false;
+        FolderFile(String path, String name, String mime, long size, Uri uri, String documentId, String parentDocumentId) {
             this.path = path;
             this.name = name;
             this.mime = mime;
             this.size = size;
             this.uri = uri;
+            this.documentId = documentId;
+            this.parentDocumentId = parentDocumentId;
         }
     }
     /** Resultado de una elección de carpeta, accesible por token desde la web. */
     private static final class FolderSession {
         String rootName = "Carpeta";
+        Uri treeUri;
+        /** Verdadero si Android concedió permiso persistente de escritura. */
+        boolean writable = false;
         final List<FolderFile> files = new ArrayList<FolderFile>();
     }
 
@@ -378,6 +388,7 @@ public class MainActivity extends Activity {
         }
         if (index < 0 || index >= session.files.size()) return error(404, "Not Found");
         FolderFile file = session.files.get(index);
+        if (file.deleted) return error(404, "Not Found");
         try {
             InputStream in = getContentResolver().openInputStream(file.uri);
             if (in == null) return error(404, "Not Found");
@@ -399,6 +410,7 @@ public class MainActivity extends Activity {
     private void openFolderTree() {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                 | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         try {
             startActivityForResult(intent, REQ_FOLDER);
@@ -414,9 +426,10 @@ public class MainActivity extends Activity {
             return;
         }
         Uri treeUri = data.getData();
-        keepReadPermission(treeUri);
         FolderSession session = new FolderSession();
         session.rootName = folderRootName(treeUri);
+        session.treeUri = treeUri;
+        session.writable = keepReadWritePermission(treeUri);
         try {
             collectFolder(treeUri, treeUri, "", session.files, 0);
         } catch (Exception e) {
@@ -431,6 +444,8 @@ public class MainActivity extends Activity {
         try {
             JSONObject payload = new JSONObject();
             payload.put("name", session.rootName);
+            payload.put("token", token);
+            payload.put("writable", session.writable);
             JSONArray files = new JSONArray();
             for (int i = 0; i < session.files.size(); i++) {
                 FolderFile f = session.files.get(i);
@@ -479,7 +494,7 @@ public class MainActivity extends Activity {
                     if (name.startsWith(".")) continue;
                     collectFolder(treeUri, childUri, path, out, depth + 1);
                 } else {
-                    out.add(new FolderFile(path, name, mime, size, childUri));
+                    out.add(new FolderFile(path, name, mime, size, childUri, id, DocumentsContract.getDocumentId(dirUri)));
                 }
             }
         } catch (Exception e) {
@@ -619,6 +634,199 @@ public class MainActivity extends Activity {
             getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
         } catch (Exception ignored) {
             // El permiso temporal de la actividad basta para leer el archivo al importarlo.
+        }
+    }
+
+    /**
+     * Intenta conservar permiso persistente de lectura y escritura sobre la
+     * carpeta elegida. Devuelve verdadero si el sistema lo concede; si no, deja
+     * al menos el permiso de lectura.
+     */
+    private boolean keepReadWritePermission(Uri uri) {
+        try {
+            getContentResolver().takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            return true;
+        } catch (Exception e) {
+            keepReadPermission(uri);
+            return false;
+        }
+    }
+
+    /* ---------- escritura y borrado en la carpeta elegida (SAF) ---------- */
+
+    private static String folderOpResult(boolean ok, String error, String backup) {
+        try {
+            JSONObject result = new JSONObject();
+            result.put("ok", ok);
+            if (error != null) result.put("error", error);
+            if (backup != null) result.put("backup", backup);
+            return result.toString();
+        } catch (Exception e) {
+            return ok ? "{\"ok\":true}" : "{\"ok\":false}";
+        }
+    }
+
+    private static byte[] readAllBytes(InputStream in) throws IOException {
+        if (in == null) return null;
+        try {
+            java.io.ByteArrayOutputStream buffer = new java.io.ByteArrayOutputStream();
+            byte[] chunk = new byte[16384];
+            int read;
+            while ((read = in.read(chunk)) != -1) buffer.write(chunk, 0, read);
+            return buffer.toByteArray();
+        } finally {
+            try {
+                in.close();
+            } catch (Exception ignored) {
+                // Nada que hacer.
+            }
+        }
+    }
+
+    /** Busca un documento hijo por nombre visible dentro de un directorio del árbol elegido. */
+    private Uri findChildByName(Uri treeUri, String parentDocumentId, String name) {
+        Cursor cursor = null;
+        try {
+            Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocumentId);
+            cursor = getContentResolver().query(
+                    children,
+                    new String[] {
+                            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                            DocumentsContract.Document.COLUMN_DISPLAY_NAME
+                    },
+                    null, null, null);
+            if (cursor == null) return null;
+            while (cursor.moveToNext()) {
+                String id = cursor.getString(0);
+                String displayName = cursor.getString(1);
+                if (id != null && name.equals(displayName)) {
+                    return DocumentsContract.buildDocumentUriUsingTree(treeUri, id);
+                }
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "No se pudo buscar en la carpeta elegida", e);
+        } finally {
+            if (cursor != null) {
+                try {
+                    cursor.close();
+                } catch (Exception ignored) {
+                    // Nada que hacer.
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Guarda una copia de seguridad `<nombre>.pliego-bak` junto al archivo
+     * original (se reescribe si ya existía). Devuelve su ruta relativa o null.
+     */
+    private String writeBackup(FolderSession session, FolderFile file, byte[] bytes) {
+        if (bytes == null || session.treeUri == null) return null;
+        String backupName = file.name + ".pliego-bak";
+        try {
+            Uri target = findChildByName(session.treeUri, file.parentDocumentId, backupName);
+            if (target == null) {
+                Uri parentUri = DocumentsContract.buildDocumentUriUsingTree(session.treeUri, file.parentDocumentId);
+                String mime = file.mime != null && file.mime.contains("/") ? file.mime : "application/octet-stream";
+                target = DocumentsContract.createDocument(getContentResolver(), parentUri, mime, backupName);
+            }
+            if (target == null) return null;
+            OutputStream out = getContentResolver().openOutputStream(target, "wt");
+            if (out == null) return null;
+            try {
+                out.write(bytes);
+                out.flush();
+            } finally {
+                out.close();
+            }
+            int slash = file.path.lastIndexOf('/');
+            return slash >= 0 ? file.path.substring(0, slash + 1) + backupName : backupName;
+        } catch (Exception e) {
+            Log.w(TAG, "No se pudo guardar la copia de seguridad de " + file.path, e);
+            return null;
+        }
+    }
+
+    /** Escribe bytes en un documento del árbol elegido (truncando el contenido anterior). */
+    private void writeDocument(Uri uri, byte[] bytes) throws IOException {
+        OutputStream out = getContentResolver().openOutputStream(uri, "wt");
+        if (out == null) out = getContentResolver().openOutputStream(uri, "w");
+        if (out == null) throw new IOException("No se pudo abrir el archivo para escritura");
+        try {
+            out.write(bytes);
+            out.flush();
+        } finally {
+            out.close();
+        }
+    }
+
+    /**
+     * Sustituye el contenido de un archivo de la carpeta elegida por los bytes
+     * en base64. Antes guarda una copia `<nombre>.pliego-bak`; si la escritura
+     * falla intenta restaurar el contenido original. Devuelve un JSON
+     * {ok, error?, backup?}.
+     */
+    private String writeFolderFileNow(String token, int index, String base64) {
+        FolderSession session = folderSessions.get(token);
+        if (session == null) return folderOpResult(false, "La carpeta elegida ya no está disponible. Vuelve a elegirla.", null);
+        if (index < 0 || index >= session.files.size()) return folderOpResult(false, "El archivo ya no está en la carpeta.", null);
+        FolderFile file = session.files.get(index);
+        if (file.deleted) return folderOpResult(false, "El archivo ya no está en la carpeta.", null);
+        if (!session.writable) {
+            return folderOpResult(false, "Android no ha dado permiso de escritura para esta carpeta.", null);
+        }
+        byte[] data;
+        try {
+            data = Base64.decode(base64, Base64.DEFAULT);
+        } catch (Exception e) {
+            return folderOpResult(false, "Los datos del archivo no son válidos.", null);
+        }
+        byte[] original = null;
+        try {
+            original = readAllBytes(getContentResolver().openInputStream(file.uri));
+        } catch (Exception e) {
+            Log.w(TAG, "No se pudo leer el original de " + file.path, e);
+        }
+        String backup = writeBackup(session, file, original);
+        try {
+            writeDocument(file.uri, data);
+            return folderOpResult(true, null, backup);
+        } catch (Exception e) {
+            Log.w(TAG, "No se pudo escribir en " + file.path, e);
+            if (original != null) {
+                try {
+                    writeDocument(file.uri, original);
+                } catch (Exception ignored) {
+                    // Si tampoco se puede restaurar, queda la copia .pliego-bak.
+                }
+            }
+            String message = e.getMessage() != null ? e.getMessage() : "error desconocido";
+            return folderOpResult(false, "No se pudo escribir en el archivo: " + message, backup);
+        }
+    }
+
+    /** Borra un archivo de la carpeta elegida con DocumentsContract.deleteDocument. */
+    private String deleteFolderFileNow(String token, int index) {
+        FolderSession session = folderSessions.get(token);
+        if (session == null) return folderOpResult(false, "La carpeta elegida ya no está disponible. Vuelve a elegirla.", null);
+        if (index < 0 || index >= session.files.size()) return folderOpResult(false, "El archivo ya no está en la carpeta.", null);
+        FolderFile file = session.files.get(index);
+        if (file.deleted) return folderOpResult(true, null, null);
+        if (!session.writable) {
+            return folderOpResult(false, "Android no ha dado permiso para borrar en esta carpeta.", null);
+        }
+        try {
+            if (!DocumentsContract.deleteDocument(getContentResolver(), file.uri)) {
+                return folderOpResult(false, "Android no ha permitido borrar este archivo.", null);
+            }
+            file.deleted = true;
+            return folderOpResult(true, null, null);
+        } catch (Exception e) {
+            Log.w(TAG, "No se pudo borrar " + file.path, e);
+            return folderOpResult(false, "Android no ha permitido borrar este archivo.", null);
         }
     }
 
@@ -791,6 +999,23 @@ public class MainActivity extends Activity {
                 }
             });
             return true;
+        }
+
+        /**
+         * Escribe un archivo de la carpeta elegida con el selector del sistema.
+         * `base64` son los bytes nuevos. Devuelve un JSON {ok, error?, backup?}.
+         */
+        @JavascriptInterface
+        public String writeFolderFile(final String token, final int index, final String base64) {
+            return writeFolderFileNow(token, index, base64);
+        }
+
+        /**
+         * Borra un archivo de la carpeta elegida. Devuelve un JSON {ok, error?}.
+         */
+        @JavascriptInterface
+        public String deleteFolderFile(final String token, final int index) {
+            return deleteFolderFileNow(token, index);
         }
 
         /** Versión de la app (versionName del APK). */

@@ -13,6 +13,8 @@
  *   - setKeepScreenOn: mantiene la pantalla encendida mientras se lee.
  *   - version: versión de la app de escritorio.
  *   - onImportFiles: recibe los archivos elegidos en Archivo › Importar libros…
+ *   - pickFolder, readFolderFile, writeFolderFile, deleteFolderFile: revisión
+ *     y orden de una carpeta del dispositivo (Herramientas › Revisar una carpeta).
  */
 
 const { contextBridge, ipcRenderer } = require('electron');
@@ -55,6 +57,10 @@ contextBridge.exposeInMainWorld('PliegoDesktop', {
       importListeners.delete(callback);
     };
   },
+  pickFolder: () => ipcRenderer.invoke('pliego:folder-pick'),
+  readFolderFile: (index) => ipcRenderer.invoke('pliego:folder-read', Number(index)),
+  writeFolderFile: (index, data) => ipcRenderer.invoke('pliego:folder-write', Number(index), data),
+  deleteFolderFile: (index) => ipcRenderer.invoke('pliego:folder-delete', Number(index)),
 });
 
 /** Comunica a la ventana el tema de la app (claro, sepia u oscuro). */

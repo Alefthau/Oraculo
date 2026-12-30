@@ -22,6 +22,10 @@ export interface AndroidFolderEntry {
 export interface AndroidPickedFolder {
   name: string;
   entries: AndroidFolderEntry[];
+  /** Token de la sesión de carpeta en MainActivity (necesario para escribir o borrar). */
+  token?: string;
+  /** Verdadero si Android concedió permiso de escritura para la carpeta elegida. */
+  writable?: boolean;
 }
 
 export interface AndroidFolderFile {
@@ -44,6 +48,8 @@ export interface AndroidFolderFilesResult {
 
 interface FolderResultPayload {
   name?: string;
+  token?: string;
+  writable?: boolean;
   files?: Array<{ path?: string; name?: string; url?: string; size?: number; mime?: string }>;
   error?: string;
 }
@@ -112,7 +118,12 @@ export function pickAndroidFolder(): Promise<AndroidPickedFolder | null> {
             size: typeof item.size === 'number' ? item.size : undefined,
             mime: item.mime,
           }));
-        finish({ name: payload.name || 'Carpeta', entries });
+        finish({
+          name: payload.name || 'Carpeta',
+          entries,
+          token: typeof payload.token === 'string' ? payload.token : undefined,
+          writable: payload.writable === true,
+        });
       } catch {
         fail(new Error('La respuesta del selector de carpetas de Android no es válida.'));
       }
@@ -189,4 +200,79 @@ export async function pickAndroidFolderFiles(options: {
   const folder = await pickAndroidFolder();
   if (!folder) return null;
   return fetchAndroidFolderFiles(folder, options);
+}
+
+/** Convierte bytes en base64 sin reventar la pila con archivos grandes. */
+export function bytesToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  const chunk = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + chunk));
+  }
+  return btoa(binary);
+}
+
+function parseOperationResult(raw: unknown): { ok: boolean; error?: string; backup?: string } {
+  if (raw && typeof raw === 'object') return raw as { ok: boolean; error?: string; backup?: string };
+  if (typeof raw !== 'string') return { ok: false, error: 'La respuesta del dispositivo no es válida.' };
+  try {
+    const parsed = JSON.parse(raw) as { ok?: boolean; error?: string; backup?: string };
+    return { ok: parsed.ok === true, error: parsed.error, backup: parsed.backup };
+  } catch {
+    return { ok: false, error: 'La respuesta del dispositivo no es válida.' };
+  }
+}
+
+/**
+ * Lee los bytes de cualquier archivo de la carpeta elegida (no solo los
+ * formatos importables), a través de la URL local que sirve MainActivity.
+ */
+export async function readAndroidFolderEntry(
+  entry: AndroidFolderEntry,
+  options: { fetchImpl?: typeof fetch } = {},
+): Promise<Uint8Array> {
+  const doFetch = options.fetchImpl ?? fetch;
+  let response: Response;
+  try {
+    response = await doFetch(entry.url);
+  } catch {
+    throw new Error(`No se pudo leer «${entry.path}» de la carpeta elegida.`);
+  }
+  if (!response.ok) throw new Error(`No se pudo leer «${entry.path}» de la carpeta elegida.`);
+  return new Uint8Array(await response.arrayBuffer());
+}
+
+/** Escribe bytes en un archivo de la carpeta elegida (SAF). */
+export async function writeAndroidFolderEntry(
+  folder: AndroidPickedFolder,
+  entry: AndroidFolderEntry,
+  bytes: Uint8Array,
+): Promise<{ ok: boolean; error?: string; backup?: string }> {
+  const bridge = androidBridge();
+  const index = folder.entries.indexOf(entry);
+  if (!folder.token || index < 0 || !bridge || typeof bridge.writeFolderFile !== 'function') {
+    return { ok: false, error: 'Este dispositivo no permite escribir en la carpeta elegida.' };
+  }
+  try {
+    return parseOperationResult(bridge.writeFolderFile(folder.token, index, bytesToBase64(bytes)));
+  } catch {
+    return { ok: false, error: 'No se pudo escribir en el archivo.' };
+  }
+}
+
+/** Borra un archivo de la carpeta elegida (SAF). */
+export async function deleteAndroidFolderEntry(
+  folder: AndroidPickedFolder,
+  entry: AndroidFolderEntry,
+): Promise<{ ok: boolean; error?: string }> {
+  const bridge = androidBridge();
+  const index = folder.entries.indexOf(entry);
+  if (!folder.token || index < 0 || !bridge || typeof bridge.deleteFolderFile !== 'function') {
+    return { ok: false, error: 'Este dispositivo no permite borrar en la carpeta elegida.' };
+  }
+  try {
+    return parseOperationResult(bridge.deleteFolderFile(folder.token, index));
+  } catch {
+    return { ok: false, error: 'No se pudo borrar el archivo.' };
+  }
 }

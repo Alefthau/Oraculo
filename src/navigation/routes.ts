@@ -19,6 +19,7 @@ export const ROUTES = {
   toolsEditor: '/herramientas/editor',
   toolsEditorBook: (id: string) => `/herramientas/editor/${encodeURIComponent(id)}`,
   toolsReview: '/herramientas/revision',
+  toolsFolder: '/herramientas/carpeta',
   settings: '/settings',
   settingsSection: (section: string) => `/settings/${section}`,
   reader: (id: string) => `/read/${encodeURIComponent(id)}`,

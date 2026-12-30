@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Prueba E2E de metadatos, series y portadas (0.13.0): Open Library como
+Prueba E2E de metadatos, series y portadas (0.17.0): Open Library como
 único proveedor, búsqueda por ISBN y por título, candidatos con porcentaje y
 desglose, aplicación a la ficha, sección «Metadatos y series» plegada por
 defecto con resumen, tabla campo → valor → fuente, edición en línea de todos
@@ -9,7 +9,10 @@ serie y posición sacadas de Open Library (caso real «Sharpe's Tiger»),
 etiquetas editables con filtro en la biblioteca, portada descargada y
 validada, serie manual bloqueada, vista de serie con huecos, cola en lote
 con pausa, reanudación, revisión y reintento, persistencia tras recargar,
-móvil 390×844 y ninguna referencia visible a fases.
+aceptar candidatos con cualquier porcentaje (diálogo y lote: «Aceptar todos
+los de revisar» y «Aplicar de todos modos»), cambio de portada desde una
+imagen o un EPUB del dispositivo y desde Open Library, móvil 390×844 y
+ninguna referencia visible a fases.
 
 Recorre la compilación de producción servida bajo /Oraculo/ con Chromium
 (Playwright para Python) e intercepta https://openlibrary.org/** y
@@ -18,7 +21,7 @@ reales guardadas en tests/fixtures/metadata/ (search.json, ediciones, obras,
 autores, series y portadas JPEG reales). La simulación vive en la red, nunca
 dentro de la app.
 
-Genera las capturas 180–192 y 233–240 en `capturas/`.
+Genera las capturas 180–192, 233–240 y 350–354 en `capturas/`.
 Uso:
     npm run build && npm run preview:public     # en otra terminal
     python3 tests/e2e/metadata.py
@@ -1101,7 +1104,7 @@ def test_desktop(browser: Browser) -> None:
     search_text = " ".join(page.locator("main").inner_text().split())
     check("Sharpe's Tiger" in search_text, "La búsqueda global también ignora acentos al buscar por etiqueta")
 
-    # 15. Ninguna pantalla principal habla de fases y la versión es 0.16.0.
+    # 15. Ninguna pantalla principal habla de fases y la versión es 0.17.0.
     screens = [
         ("#/", "Biblioteca"),
         ("#/diario", "Diario"),
@@ -1118,11 +1121,11 @@ def test_desktop(browser: Browser) -> None:
         page.wait_for_timeout(550)
         body = page.locator("body").inner_text()
         check("Fase" not in body and "hoja de ruta" not in body.lower(), f"«{name}» no menciona fases ni hoja de ruta")
-    check(text_of(page, ".sidebar__version") == "Pliego 0.16.0", f"El pie de la barra lateral dice «Pliego 0.16.0» ({text_of(page, '.sidebar__version')})")
+    check(text_of(page, ".sidebar__version") == "Pliego 0.17.0", f"El pie de la barra lateral dice «Pliego 0.17.0» ({text_of(page, '.sidebar__version')})")
     page.goto(BASE_URL + "#/settings/informacion", wait_until="networkidle")
     page.wait_for_timeout(600)
     info_text = " ".join(page.locator("main").inner_text().split())
-    check("Versión 0.16.0" in info_text, f"Ajustes › Información muestra «Versión 0.16.0» ({info_text[:160]})")
+    check("Versión 0.17.0" in info_text, f"Ajustes › Información muestra «Versión 0.17.0» ({info_text[:160]})")
     page.goto(BASE_URL + "#/sources", wait_until="networkidle")
     page.wait_for_timeout(600)
     sources_text = " ".join(page.locator("main").inner_text().split())
@@ -1140,6 +1143,239 @@ def test_desktop(browser: Browser) -> None:
     unexpected, allowed_400, allowed_404 = classify_errors(errors)
     check(len(unexpected) == 0, f"Sin errores de consola en escritorio ({unexpected[:3]})")
     check(allowed_400 == 1, f"El único 400 de consola es el simulado de Open Library ({allowed_400})")
+    check(allowed_404 >= 0, f"Los 404 de Open Library sin fixture no cuentan como error ({allowed_404})")
+    context.close()
+
+
+# ------------------------ aceptar cualquier % y cambiar la portada (0.17.0) ---
+def test_accept_and_covers(browser: Browser) -> None:
+    print("\n== Escritorio 1440x900 · Aceptar cualquier porcentaje y cambiar la portada ==")
+    context = browser.new_context(viewport=DESKTOP, device_scale_factor=1, locale="es-ES")
+    page = context.new_page()
+    errors: list[dict[str, str]] = []
+    messages: list[str] = []
+    watch_errors(page, errors, messages)
+    mock = OpenLibraryMock()
+    mock.attach(page)
+    page.goto(BASE_URL, wait_until="networkidle")
+    page.wait_for_selector(".library-empty, .book-card", timeout=15000)
+    clear_all_local_data(page)
+    page.reload(wait_until="networkidle")
+    page.wait_for_selector(".library-empty", timeout=10000)
+    import_files(
+        page,
+        [
+            "el-nombre-del-viento.epub",
+            "el-juego-del-angel.epub",
+            "la-sombra-del-viento.epub",
+            "el-temor-de-un-hombre-sabio.epub",
+            "cuaderno-de-faros.epub",
+        ],
+    )
+    check(page.locator(".shelf-section--all .book-card").count() == 5, "Se importan cinco EPUB de prueba")
+
+    # 1. Portada desde una imagen del dispositivo.
+    open_book_from_library(page, "El nombre del viento")
+    page.locator("[data-testid=cover-change-open]").click()
+    page.wait_for_selector("[data-testid=cover-change]", timeout=5000)
+    dialog = page.locator("[role=dialog]")
+    check("Cambiar portada" in text_of(page, "[role=dialog]"), "La ficha abre el diálogo «Cambiar portada»")
+    check(
+        dialog.locator("[data-testid=cover-tab-file]").get_attribute("aria-selected") == "true",
+        "El diálogo abre en la pestaña «Desde un archivo»",
+    )
+    check(
+        dialog.locator("[data-testid=cover-file-input]").get_attribute("accept") == "image/*,.epub,application/epub+zip",
+        "El selector acepta imágenes y también archivos EPUB",
+    )
+    shot(page, "351-portada-archivo.png")
+    dialog.locator("[data-testid=cover-file-input]").set_input_files(str(FIX / "lustre.png"))
+    toast = wait_toast(page)
+    check(toast == "Portada cambiada.", f"Elegir una imagen del dispositivo cambia la portada al momento ({toast})")
+    page.wait_for_selector("[data-testid=cover-change]", state="detached", timeout=5000)
+    settle(page)
+    caption = text_of(page, ".detail__cover-caption")
+    check(caption == "Portada descargada", f"La portada tomada de un archivo queda como «Portada descargada» ({caption})")
+    first_cover = next(
+        (item.get("coverHash") for item in store_records(page, "books") if item.get("title") == "El nombre del viento"), None
+    )
+    check(bool(first_cover), "IndexedDB guarda la huella de la portada elegida")
+
+    # 2. Portada tomada de un EPUB del dispositivo.
+    page.locator("[data-testid=cover-change-open]").click()
+    page.wait_for_selector("[data-testid=cover-change]", timeout=5000)
+    page.locator("[data-testid=cover-file-input]").set_input_files(str(FIX / "cuaderno-de-faros.epub"))
+    toast = wait_toast(page)
+    check(toast == "Portada cambiada.", f"Un EPUB del dispositivo también sirve: se toma su portada ({toast})")
+    page.wait_for_selector("[data-testid=cover-change]", state="detached", timeout=5000)
+    settle(page)
+    second_cover = next(
+        (item.get("coverHash") for item in store_records(page, "books") if item.get("title") == "El nombre del viento"), None
+    )
+    check(bool(second_cover) and second_cover != first_cover, "La portada del EPUB sustituye a la anterior")
+
+    # 3. Portada buscada en Internet, con el porcentaje que sea.
+    page.locator("[data-testid=cover-change-open]").click()
+    page.wait_for_selector("[data-testid=cover-change]", timeout=5000)
+    page.locator("[data-testid=cover-tab-online]").click()
+    page.wait_for_selector("[data-testid=cover-result]", timeout=15000)
+    results = page.locator("[data-testid=cover-result]")
+    check(results.count() >= 1, f"«Buscar en Internet» ofrece portadas de Open Library ({results.count()})")
+    try:
+        page.wait_for_function(
+            "() => { const img = document.querySelector('[data-testid=cover-result] img'); return Boolean(img && img.complete && img.naturalWidth > 0); }",
+            timeout=15000,
+        )
+        thumb_ready = True
+    except Exception:
+        thumb_ready = False
+    check(thumb_ready, "La portada del resultado se descarga y se ve antes de elegirla")
+    check(
+        text_of(page, ".cover-change__online .metadata-search__hint").startswith("Elige una portada de cualquier resultado"),
+        "La pestaña de Internet aclara que vale cualquier resultado, sea cual sea su porcentaje",
+    )
+    apply_button = page.locator("[data-testid=cover-apply]")
+    check(
+        apply_button.is_enabled() and "Usar esta portada" in apply_button.inner_text(),
+        "El botón «Usar esta portada» está disponible sin mirar el porcentaje",
+    )
+    shot(page, "352-portada-internet.png")
+    apply_button.click()
+    toast = wait_toast(page)
+    check(toast == "Portada cambiada desde Open Library.", f"Aplicar una portada de Internet avisa del origen ({toast})")
+    settle(page)
+    caption = text_of(page, ".detail__cover-caption")
+    check(caption == "Portada de Open Library", f"Tras buscarla en Internet, la portada es «Portada de Open Library» ({caption})")
+    check(any("/b/id/" in call for call in mock.cover_calls), "La portada se descarga de covers.openlibrary.org")
+
+    # 4. Aceptar un candidato por debajo del 70 % desde el diálogo, con el título bloqueado.
+    go_library(page)
+    open_book_from_library(page, "El temor de un hombre sabio")
+    open_metadata_panel(page)
+    page.locator("[data-testid=metadata-edit-title]").click()
+    page.locator("[data-testid=metadata-edit-input-title]").fill("Tigre de bengala")
+    page.locator("[data-testid=metadata-save-title]").click()
+    toast = wait_toast(page)
+    check(toast == "«Título» guardado a mano y bloqueado.", f"El título se escribe a mano y queda bloqueado ({toast})")
+    settle(page)
+    page.get_by_role("button", name="Buscar metadatos en Internet").click()
+    page.wait_for_selector("[data-testid=metadata-search]", timeout=5000)
+    page.wait_for_selector("[data-testid=metadata-candidate]", timeout=15000)
+    search_dialog = page.locator("[role=dialog]")
+    candidates = search_dialog.locator("[data-testid=metadata-candidate]")
+    reject_index = -1
+    for index in range(candidates.count()):
+        text = " ".join(candidates.nth(index).inner_text().split())
+        if "Coincidencia baja" in text:
+            reject_index = index
+            break
+    check(reject_index >= 0, "La búsqueda de «Tigre de bengala» devuelve un candidato con coincidencia baja (menos del 70 %)")
+    if reject_index >= 0:
+        candidates.nth(reject_index).click()
+        page.wait_for_selector("[data-testid=metadata-low-match-note]", timeout=5000)
+        note = text_of(page, "[data-testid=metadata-low-match-note]")
+        check("Puedes aplicarlo igualmente" in note, f"El aviso de coincidencia baja dice que se puede aplicar igualmente ({note[:90]})")
+        score_text = " ".join(candidates.nth(reject_index).locator("[data-testid=candidate-score]").inner_text().split())
+        check(score_text.endswith("%") and int(score_text.split("%")[0]) < 70, f"El candidato elegido tiene menos del 70 % ({score_text})")
+        apply_meta = search_dialog.get_by_role("button", name="Aplicar metadatos")
+        check(apply_meta.is_enabled(), "«Aplicar metadatos» está habilitado aunque la coincidencia sea baja")
+        shot(page, "350-metadatos-aceptar-bajo.png")
+        apply_meta.click()
+        toast = wait_toast(page)
+        check(
+            toast.startswith("Metadatos aplicados:") and "1 campo bloqueado sin tocar" in toast,
+            f"Aplicar un candidato de coincidencia baja avisa de los campos bloqueados ({toast})",
+        )
+        settle(page)
+        check(text_of(page, ".detail__title") == "Tigre de bengala", "El título bloqueado no se toca al aceptar el candidato de coincidencia baja")
+        rows = table_rows(page)
+        check(
+            rows["publisher"]["value"] == "Edhasa" and "Open Library" in rows["publisher"]["source"],
+            f"La editorial sí se aplica con fuente Open Library ({rows['publisher']['value']})",
+        )
+        check(rows["title"]["pressed"] == "true" and rows["title"]["value"] == "Tigre de bengala", "El título sigue bloqueado con su valor escrito a mano")
+
+    # 5. Lote: «Aceptar todos los de revisar» y «Aplicar de todos modos» por fila.
+    go_library(page)
+    open_book_from_library(page, "Cuaderno de faros")
+    open_metadata_panel(page)
+    page.locator("[data-testid=metadata-edit-title]").click()
+    page.locator("[data-testid=metadata-edit-input-title]").fill("El tigre de Bengala")
+    page.locator("[data-testid=metadata-save-title]").click()
+    toast = wait_toast(page)
+    check(toast == "«Título» guardado a mano y bloqueado.", f"El segundo título de prueba también queda bloqueado ({toast})")
+    settle(page)
+    go_library(page)
+    page.get_by_role("button", name="Metadatos en lote").click()
+    page.wait_for_selector("[data-testid=metadata-batch]", timeout=8000)
+    batch = page.locator("[role=dialog]")
+    missing_button = batch.get_by_role("button", name="Todos los que no tienen metadatos (3)")
+    check(missing_button.count() == 1, "El panel de lote cuenta los tres libros sin metadatos")
+    missing_button.click()
+    page.wait_for_timeout(200)
+    batch_row(page, "El tigre de Bengala").locator("input[type=checkbox]").check()
+    page.wait_for_timeout(200)
+    check(text_of(page, "[data-testid=batch-selected-count]") == "4 seleccionados", "Se pueden añadir a mano libros ya tocados a la búsqueda en lote")
+    batch.get_by_role("button", name="Iniciar búsqueda").click()
+    check(
+        wait_counters(page, {"applied": 2, "review": 1, "notFound": 1, "failed": 0}, timeout=30000),
+        f"El lote reparte los cuatro libros: dos aplicados, uno por revisar y uno sin coincidencia alta (applied {counter_value(page, 'applied')}, review {counter_value(page, 'review')}, notFound {counter_value(page, 'notFound')})",
+    )
+    review_row = batch_row(page, "El juego del ángel")
+    check("Por revisar · 94 %" in " ".join(review_row.inner_text().split()), "El candidato al 94 % queda «Por revisar»")
+    tiger_row = batch_row(page, "El tigre de Bengala")
+    tiger_text = " ".join(tiger_row.inner_text().split())
+    check(
+        "Sin coincidencias" in tiger_text and "Aplicar de todos modos" in tiger_text,
+        f"El candidato por debajo del 70 % se ofrece para aplicar de todos modos ({tiger_text[:140]})",
+    )
+    accept_all = page.locator("[data-testid=batch-accept-all]")
+    check(
+        accept_all.is_enabled() and "Aceptar todos los de revisar (1)" in accept_all.inner_text(),
+        "El pie del lote ofrece «Aceptar todos los de revisar (1)»",
+    )
+    shot(page, "353-lote-aceptar-todo.png")
+    accept_all.click()
+    toast = wait_toast(page)
+    check(
+        toast == "Se aplicó 1 libro con su candidato. Los campos bloqueados no se han tocado.",
+        f"«Aceptar todos los de revisar» aplica el candidato pendiente ({toast})",
+    )
+    check(
+        wait_counters(page, {"applied": 3, "review": 0, "notFound": 1, "failed": 0}, timeout=15000),
+        "Aceptar el de revisar lo pasa a aplicado y deja el contador de revisión a cero",
+    )
+    books = store_records(page, "books")
+    angel = next((item for item in books if str(item.get("title", "")).lower() == "el juego del ángel"), None)
+    check(angel is not None and angel.get("metadataStatus") == "matched", "El libro aceptado desde el lote queda con metadatos aplicados en IndexedDB")
+    settle(page)
+    tiger_row = batch_row(page, "El tigre de Bengala")
+    accept_one = tiger_row.locator("[data-testid=batch-accept-job]")
+    check(accept_one.count() == 1, "La fila del candidato bajo sigue ofreciendo «Aplicar de todos modos»")
+    accept_one_text = " ".join(accept_one.inner_text().split()) if accept_one.count() else ""
+    check(accept_one_text.startswith("Aplicar de todos modos") and "%" in accept_one_text, f"La fila ofrece «{accept_one_text}»")
+    shot(page, "354-lote-aplicar-de-todos-modos.png")
+    accept_one.click()
+    toast = wait_toast(page)
+    check(
+        toast == "Candidato aplicado. Los campos bloqueados no se han tocado.",
+        f"«Aplicar de todos modos» aplica el candidato de coincidencia baja ({toast})",
+    )
+    check(
+        wait_counters(page, {"applied": 4, "review": 0, "notFound": 0, "failed": 0}, timeout=15000),
+        "Tras aplicarlo, el contador de aplicados sube y el de sin coincidencias baja",
+    )
+    check("Aplicado" in " ".join(batch_row(page, "El tigre de Bengala").inner_text().split()), "La fila aplicada pasa a «Aplicado»")
+    books = store_records(page, "books")
+    tiger = next((item for item in books if item.get("title") == "El tigre de Bengala"), None)
+    check(
+        tiger is not None and tiger.get("publisher") == "Edhasa",
+        f"IndexedDB guarda la editorial aplicada al libro del lote ({tiger.get('publisher') if tiger else 'sin libro'})",
+    )
+    check(tiger is not None and "title" in (tiger.get("lockedFields") or []), "El título bloqueado sigue bloqueado tras aplicar desde el lote")
+    check(tiger is not None and tiger.get("metadataStatus") == "matched", "El libro del lote queda con metadatos aplicados")
+    unexpected, _, allowed_404 = classify_errors(errors)
+    check(len(unexpected) == 0, f"Sin errores de consola al aceptar porcentajes y cambiar portadas ({unexpected[:3]})")
     check(allowed_404 >= 0, f"Los 404 de Open Library sin fixture no cuentan como error ({allowed_404})")
     context.close()
 
@@ -1232,6 +1468,7 @@ def main() -> int:
         browser = playwright.chromium.launch(executable_path=executable, args=["--no-sandbox"])
         try:
             test_desktop(browser)
+            test_accept_and_covers(browser)
             test_mobile(browser)
         finally:
             browser.close()

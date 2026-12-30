@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, FolderPlus, PencilLine, ShieldCheck, Wrench } from 'lucide-react';
+import { ArrowRight, FolderPlus, FolderSearch, PencilLine, ShieldCheck, Wrench } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { FolderImportDialog } from '@/components/feedback/FolderImportDialog';
 import { ROUTES } from '@/navigation/routes';
+import { supportsDeviceFolderReview } from '@/services/tools/deviceFolder';
 
 /**
  * Pantalla «Herramientas»: tres utilidades locales para la biblioteca.
@@ -13,13 +14,19 @@ import { ROUTES } from '@/navigation/routes';
 export function ToolsScreen() {
   const navigate = useNavigate();
   const [folderOpen, setFolderOpen] = useState(false);
+  // Revisar una carpeta del dispositivo solo existe en el APK Android y en la app de Windows.
+  const canReviewFolder = supportsDeviceFolderReview();
 
   return (
     <div className="tools-screen" data-testid="tools-screen">
       <PageHeader
         eyebrow="Pliego"
         title="Herramientas"
-        subtitle="Tres utilidades para cuidar y retocar tu biblioteca sin salir de la app."
+        subtitle={
+          canReviewFolder
+            ? 'Cuatro utilidades para cuidar y retocar tu biblioteca sin salir de la app.'
+            : 'Tres utilidades para cuidar y retocar tu biblioteca sin salir de la app.'
+        }
       />
 
       <div className="tools-grid">
@@ -85,6 +92,33 @@ export function ToolsScreen() {
             </Button>
           </div>
         </article>
+        {canReviewFolder && (
+          <article className="tool-card" data-testid="tool-device-folder">
+            <span className="tool-card__icon tool-card__icon--device" aria-hidden="true">
+              <FolderSearch size={24} />
+            </span>
+            <h2 className="tool-card__title">Revisar una carpeta</h2>
+            <p className="tool-card__text">
+              Elige una carpeta del dispositivo sin importarla a tu biblioteca: Pliego busca duplicados, archivos de 0 KB y
+              dañados, y puede escribir en sus EPUB los metadatos que edites en la app.
+            </p>
+            <ul className="tool-card__list">
+              <li>Duplicados, 0 KB y dañados con borrado en lote</li>
+              <li>Revisa también subcarpetas, sin mover ni añadir nada</li>
+              <li>Aplica los metadatos de Pliego a los EPUB de esa carpeta</li>
+            </ul>
+            <div className="tool-card__action">
+              <Button
+                variant="primary"
+                icon={<FolderSearch size={17} />}
+                iconRight={<ArrowRight size={16} />}
+                onClick={() => navigate(ROUTES.toolsFolder)}
+              >
+                Revisar una carpeta
+              </Button>
+            </div>
+          </article>
+        )}
       </div>
 
       <div className="tools-foot">
@@ -92,8 +126,8 @@ export function ToolsScreen() {
           <Wrench size={16} />
         </span>
         <p>
-          Todo se procesa en tu dispositivo: tus libros no salen de Pliego. Las herramientas solo actúan sobre la copia que
-          Pliego guarda en su biblioteca.
+          Todo se procesa en tu dispositivo: tus libros no salen de Pliego. Las herramientas actúan sobre la copia que Pliego
+          guarda en su biblioteca; la de revisar una carpeta solo lee y escribe en la carpeta que elijas.
         </p>
       </div>
 

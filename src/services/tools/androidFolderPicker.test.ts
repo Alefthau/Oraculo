@@ -48,6 +48,8 @@ describe('Selector de carpetas de Android', () => {
     const folder = await pickAndroidFolder();
     expect(folder).toEqual({
       name: 'Mi biblioteca',
+      token: undefined,
+      writable: false,
       entries: [
         { path: 'sub/libro.epub', name: 'libro.epub', url: '/__pliego_folder/tok/0', size: 1234, mime: 'application/epub+zip' },
         { path: 'nota.txt', name: 'nota.txt', url: '/__pliego_folder/tok/1', size: 20, mime: 'text/plain' },
@@ -56,6 +58,24 @@ describe('Selector de carpetas de Android', () => {
     expect(window.__pliegoFolderResult).toBeUndefined();
   });
 
+  it('conserva el token y el permiso de escritura que entrega MainActivity', async () => {
+    stubBridge(() => {
+      queueMicrotask(() => {
+        window.__pliegoFolderResult?.(
+          JSON.stringify({
+            name: 'Biblioteca',
+            token: 'tok',
+            writable: true,
+            files: [{ path: 'a.epub', name: 'a.epub', url: '/__pliego_folder/tok/0', size: 10 }],
+          }),
+        );
+      });
+      return true;
+    });
+    const folder = await pickAndroidFolder();
+    expect(folder?.token).toBe('tok');
+    expect(folder?.writable).toBe(true);
+  });
   it('resuelve null si el usuario cancela', async () => {
     stubBridge(() => {
       queueMicrotask(() => window.__pliegoFolderResult?.(null));

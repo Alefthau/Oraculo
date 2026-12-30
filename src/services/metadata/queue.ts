@@ -148,6 +148,14 @@ export interface MetadataQueue {
   clearFinished(): Promise<number>;
   /** Da por aplicados los trabajos «por revisar» de un libro (al aplicar desde la ficha). */
   resolveReview(bookId: string): Promise<number>;
+  /**
+   * Aplica el candidato guardado de un trabajo «por revisar» (o de uno sin
+   * coincidencias que tenga candidato), con el porcentaje que sea y sin tocar
+   * los campos bloqueados del libro.
+   */
+  acceptJob(id: string): Promise<boolean>;
+  /** Acepta de una vez todos los trabajos «por revisar», sea cual sea su porcentaje. */
+  acceptAllReview(): Promise<number>;
   /** Solo para pruebas: espera a que no quede ningún trabajo en curso. */
   idle(): Promise<void>;
 }
@@ -314,6 +322,7 @@ export function createMetadataQueue(deps: MetadataQueueDeps = {}): MetadataQueue
           status: 'done',
           outcome: 'not_found',
           score: top?.match.score,
+          candidate: top?.candidate,
           finishedAt,
           updatedAt: finishedAt,
         });
@@ -496,6 +505,48 @@ export function createMetadataQueue(deps: MetadataQueueDeps = {}): MetadataQueue
     if (count > 0) emit();
     return count;
   }
+  /**
+   * Aplica el candidato guardado de un trabajo. Vale para los «por revisar»
+   * (cualquier porcentaje) y para los que no llegaron al umbral pero traen un
+   * candidato. Los campos bloqueados del libro se respetan en `apply`.
+   */
+  async function acceptJob(id: string): Promise<boolean> {
+    await init();
+    const job = jobs.find((item) => item.id === id);
+    if (!job || !job.candidate) return false;
+    const acceptable = job.status === 'review' || (job.status === 'done' && job.outcome === 'not_found');
+    if (!acceptable) return false;
+    const book = await books.get(job.bookId);
+    if (!book || book.isDemo) return false;
+    let cover: { sha256: string; sourceUrl?: string } | null = null;
+    if (job.candidate.coverId || job.candidate.coverUrl) {
+      try {
+        const result = await downloadCover(job.candidate, { ...(deps.coverDeps ?? {}) });
+        if (result.cover) cover = { sha256: result.cover.sha256, sourceUrl: result.cover.sourceUrl };
+      } catch {
+        cover = null;
+      }
+    }
+    try {
+      await apply(book.id, job.candidate, { score: job.score, cover });
+    } catch {
+      return false;
+    }
+    const at = iso();
+    await saveJob({ ...job, status: 'done', outcome: 'applied', finishedAt: at, updatedAt: at });
+    emitChange();
+    emit();
+    return true;
+  }
+  async function acceptAllReview(): Promise<number> {
+    await init();
+    const targets = jobs.filter((job) => job.status === 'review' && job.candidate);
+    let count = 0;
+    for (const job of targets) {
+      if (await acceptJob(job.id)) count += 1;
+    }
+    return count;
+  }
   function idle(): Promise<void> {
     const done = () => running.size === 0 && timer === undefined && (paused || !jobs.some((job) => job.status === 'queued'));
     if (done()) return Promise.resolve();
@@ -525,6 +576,8 @@ export function createMetadataQueue(deps: MetadataQueueDeps = {}): MetadataQueue
     dismissJob,
     clearFinished,
     resolveReview,
+    acceptJob,
+    acceptAllReview,
     idle,
   };
 }

@@ -203,7 +203,8 @@ export interface CoverFile {
   sha256: string;
   width: number;
   height: number;
-  sourceUrl: string;
+  /** URL de origen (solo portadas descargadas de Open Library). */
+  sourceUrl?: string;
   mime: string;
   size: number;
   blob: Blob;

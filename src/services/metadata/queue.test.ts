@@ -371,3 +371,86 @@ describe('persistencia entre recargas', () => {
     expect(queue.getSnapshot().jobs).toEqual([]);
   });
 });
+
+describe('aceptar candidatos «Por revisar» o por debajo del umbral', () => {
+  it('acepta un trabajo «por revisar» de cualquier porcentaje y aplica su candidato', async () => {
+    await seedBook({ title: 'Título viejo' });
+    const { queue, emitChange } = makeQueue({ search: searchReturning(80) });
+    await queue.enqueue(['book-1']);
+    await queue.idle();
+    const job = queue.getSnapshot().jobs[0];
+    expect(job).toMatchObject({ status: 'review', score: 80 });
+    const bookBefore = await booksRepository.get('book-1');
+    expect(bookBefore?.title).toBe('Título viejo');
+    const emitBefore = emitChange.mock.calls.length;
+    await expect(queue.acceptJob(job.id)).resolves.toBe(true);
+    const after = queue.getSnapshot().jobs.find((item) => item.id === job.id);
+    expect(after).toMatchObject({ status: 'done', outcome: 'applied' });
+    expect(queue.getSnapshot().counters).toMatchObject({ review: 0, applied: 1 });
+    const book = await booksRepository.get('book-1');
+    expect(book?.title).toBe('El nombre del viento');
+    expect(book?.publisher).toBe('Debolsillo');
+    expect(emitChange.mock.calls.length).toBeGreaterThan(emitBefore);
+  });
+  it('respeta los campos bloqueados al aceptar', async () => {
+    await seedBook({ title: 'Título mío', lockedFields: ['title'] });
+    const { queue } = makeQueue({ search: searchReturning(80) });
+    await queue.enqueue(['book-1']);
+    await queue.idle();
+    const job = queue.getSnapshot().jobs[0];
+    await expect(queue.acceptJob(job.id)).resolves.toBe(true);
+    const book = await booksRepository.get('book-1');
+    expect(book?.title).toBe('Título mío');
+    expect(book?.publisher).toBe('Debolsillo');
+  });
+  it('acepta un trabajo sin coincidencia (40 %) que guarda candidato', async () => {
+    await seedBook({ title: 'Título viejo' });
+    const { queue } = makeQueue({ search: searchReturning(40) });
+    await queue.enqueue(['book-1']);
+    await queue.idle();
+    const job = queue.getSnapshot().jobs[0];
+    expect(job).toMatchObject({ status: 'done', outcome: 'not_found', score: 40 });
+    expect(job.candidate?.title).toBe('El nombre del viento');
+    await expect(queue.acceptJob(job.id)).resolves.toBe(true);
+    expect(queue.getSnapshot().jobs.find((item) => item.id === job.id)).toMatchObject({ status: 'done', outcome: 'applied' });
+    expect((await booksRepository.get('book-1'))?.title).toBe('El nombre del viento');
+  });
+  it('no acepta trabajos ya aplicados ni sin candidato', async () => {
+    await seedBook({}, 'b-ok');
+    await seedBook({ title: 'Otro' }, 'b-none');
+    const search: MetadataQueueDeps['search'] = vi.fn(async (book): Promise<SearchMetadataResult> => ({
+      provider: { id: 'openlibrary', name: 'Open Library', attribution: 'Datos: Open Library' } as SearchMetadataResult['provider'],
+      query: { title: book.title },
+      candidates: book.id === 'b-ok' ? [ranked(makeCandidate(), 98)] : [],
+    }));
+    const { queue } = makeQueue({ search });
+    await queue.enqueue(['b-ok', 'b-none']);
+    await queue.idle();
+    const jobs = queue.getSnapshot().jobs;
+    const applied = jobs.find((job) => job.bookId === 'b-ok')!;
+    const empty = jobs.find((job) => job.bookId === 'b-none')!;
+    await expect(queue.acceptJob(applied.id)).resolves.toBe(false);
+    await expect(queue.acceptJob(empty.id)).resolves.toBe(false);
+    await expect(queue.acceptJob('no-existe')).resolves.toBe(false);
+  });
+  it('«Aceptar todos» aplica de una vez todos los trabajos «por revisar»', async () => {
+    await seedBook({ title: 'Viejo A' }, 'a');
+    await seedBook({ title: 'Viejo B' }, 'b');
+    await seedBook({ title: 'Viejo C' }, 'c');
+    const search: MetadataQueueDeps['search'] = vi.fn(async (book): Promise<SearchMetadataResult> => ({
+      provider: { id: 'openlibrary', name: 'Open Library', attribution: 'Datos: Open Library' } as SearchMetadataResult['provider'],
+      query: { title: book.title },
+      candidates: [ranked(makeCandidate({ title: `Nuevo ${book.id.toUpperCase()}` }), book.id === 'c' ? 98 : 75)],
+    }));
+    const { queue } = makeQueue({ search });
+    await queue.enqueue(['a', 'b', 'c']);
+    await queue.idle();
+    expect(queue.getSnapshot().counters).toMatchObject({ review: 2, applied: 1 });
+    await expect(queue.acceptAllReview()).resolves.toBe(2);
+    expect(queue.getSnapshot().counters).toMatchObject({ review: 0, applied: 3 });
+    expect((await booksRepository.get('a'))?.title).toBe('Nuevo A');
+    expect((await booksRepository.get('b'))?.title).toBe('Nuevo B');
+    expect((await booksRepository.get('c'))?.title).toBe('Nuevo C');
+    await expect(queue.acceptAllReview()).resolves.toBe(0);
+  });
+});

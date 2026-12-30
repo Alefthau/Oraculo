@@ -568,6 +568,138 @@ function registerIpc() {
   ipcMain.on('pliego:keep-screen-on', (_event, on) => {
     setKeepScreenOn(Boolean(on));
   });
+
+  // Herramientas › Revisar una carpeta del dispositivo (sin importarla).
+  ipcMain.handle('pliego:folder-pick', async (event) => {
+    try {
+      const win = BrowserWindow.fromWebContents(event.sender);
+      const options = {
+        title: 'Elegir una carpeta para revisar',
+        buttonLabel: 'Elegir carpeta',
+        properties: ['openDirectory'],
+      };
+      const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
+      if (result.canceled || result.filePaths.length === 0) return null;
+      return await openDeviceFolder(result.filePaths[0]);
+    } catch (error) {
+      console.error('[Pliego] No se pudo abrir la carpeta elegida:', error);
+      return null;
+    }
+  });
+  ipcMain.handle('pliego:folder-read', async (_event, index) => {
+    const entry = deviceFolderEntry(index);
+    const data = await fsp.readFile(entry.fullPath);
+    return new Uint8Array(data);
+  });
+  ipcMain.handle('pliego:folder-write', async (_event, index, data) => {
+    try {
+      const entry = deviceFolderEntry(index);
+      const bytes = Buffer.from(data instanceof Uint8Array ? data : new Uint8Array(data || []));
+      const backup = await backupDeviceFile(entry);
+      const tempPath = path.join(path.dirname(entry.fullPath), `.${entry.name}.pliego-tmp`);
+      await fsp.writeFile(tempPath, bytes);
+      try {
+        await fsp.rename(tempPath, entry.fullPath);
+      } catch (error) {
+        try {
+          await fsp.unlink(tempPath);
+        } catch {
+          /* Nada que hacer. */
+        }
+        throw error;
+      }
+      return { ok: true, backup };
+    } catch (error) {
+      return { ok: false, error: error && error.message ? error.message : 'No se pudo escribir el archivo.' };
+    }
+  });
+  ipcMain.handle('pliego:folder-delete', async (_event, index) => {
+    try {
+      const entry = deviceFolderEntry(index);
+      try {
+        await shell.trashItem(entry.fullPath);
+      } catch {
+        await fsp.unlink(entry.fullPath);
+      }
+      entry.deleted = true;
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, error: error && error.message ? error.message : 'No se pudo borrar el archivo.' };
+    }
+  });
+}
+
+/* ---------- carpeta del dispositivo elegida para revisar (solo lectura/escritura dentro de ella) ---------- */
+
+/** Última carpeta elegida en Herramientas › Revisar una carpeta. */
+let deviceFolder = null;
+
+function isInsideFolder(root, target) {
+  const relative = path.relative(root, target);
+  return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
+}
+
+/** Lista recursiva de archivos de una carpeta (oculta ocultos y copias temporales de Pliego). */
+async function listDeviceFolder(root) {
+  const files = [];
+  const walk = async (dir, relativeDir, depth) => {
+    if (depth > 16 || files.length >= 20000) return;
+    let entries;
+    try {
+      entries = await fsp.readdir(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    entries.sort((a, b) => a.name.localeCompare(b.name));
+    for (const entry of entries) {
+      if (entry.name.startsWith('.')) continue;
+      if (entry.name === '__MACOSX' || entry.name === 'Thumbs.db' || entry.name === 'desktop.ini') continue;
+      const lower = entry.name.toLowerCase();
+      if (lower.endsWith('.pliego-bak') || lower.endsWith('.pliego-tmp')) continue;
+      const fullPath = path.join(dir, entry.name);
+      const relativePath = relativeDir ? `${relativeDir}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) {
+        await walk(fullPath, relativePath, depth + 1);
+      } else if (entry.isFile()) {
+        try {
+          const info = await fsp.stat(fullPath);
+          files.push({ index: files.length, path: relativePath, name: entry.name, size: info.size });
+        } catch {
+          /* Si desaparece mientras se lista, se omite. */
+        }
+      }
+    }
+  };
+  await walk(root, '', 0);
+  return files;
+}
+
+async function openDeviceFolder(root) {
+  const resolved = path.resolve(root);
+  const files = await listDeviceFolder(resolved);
+  deviceFolder = {
+    root: resolved,
+    name: path.basename(resolved) || resolved,
+    files: files.map((file) => ({ ...file, fullPath: path.join(resolved, file.path), deleted: false })),
+  };
+  return { name: deviceFolder.name, path: deviceFolder.root, files };
+}
+
+function deviceFolderEntry(index) {
+  if (!deviceFolder) throw new Error('Elige primero una carpeta.');
+  const entry = deviceFolder.files[Number(index)];
+  if (!entry || entry.deleted) throw new Error('El archivo ya no está en la carpeta elegida.');
+  if (!isInsideFolder(deviceFolder.root, entry.fullPath)) throw new Error('El archivo no pertenece a la carpeta elegida.');
+  return entry;
+}
+
+/** Copia `<nombre>.pliego-bak` junto al archivo antes de reescribirlo. */
+async function backupDeviceFile(entry) {
+  const backupName = `${entry.name}.pliego-bak`;
+  const backupPath = path.join(path.dirname(entry.fullPath), backupName);
+  await fsp.copyFile(entry.fullPath, backupPath);
+  const dir = path.dirname(entry.path);
+  return dir && dir !== '.' ? `${dir}/${backupName}` : backupName;
 }
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock();

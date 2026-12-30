@@ -15,6 +15,7 @@ import {
   Trash2,
   TriangleAlert,
   X,
+  ImagePlus,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button, IconButton } from '@/components/ui/Button';
@@ -32,6 +33,7 @@ import { Dialog } from '@/components/ui/Dialog';
 import { PendingFeatureDialog } from '@/components/feedback/PendingFeatureDialog';
 import { MetadataFieldsTable } from '@/components/metadata/MetadataFieldsTable';
 import { MetadataSearchDialog } from '@/components/metadata/MetadataSearchDialog';
+import { CoverChangeDialog } from '@/components/metadata/CoverChangeDialog';
 import { SeriesBadge } from '@/components/metadata/SeriesBadge';
 import { SeriesEditor } from '@/components/metadata/SeriesEditor';
 import { TranslateBookDialog } from '@/components/translation/TranslateBookDialog';
@@ -104,6 +106,7 @@ export function BookDetailScreen() {
   const [clearTranslationsOpen, setClearTranslationsOpen] = useState(false);
   const [translateOpen, setTranslateOpen] = useState(false);
   const [metadataOpen, setMetadataOpen] = useState(false);
+  const [coverOpen, setCoverOpen] = useState(false);
   const [metadataExpanded, setMetadataExpanded] = useState(false);
   const [reviewCandidate, setReviewCandidate] = useState<{ candidate: CanonicalCandidate; score?: number } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -428,6 +431,15 @@ export function BookDetailScreen() {
                     ? 'Portada generada · Datos de demostración'
                     : 'Portada generada por Pliego'}
           </p>
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={<ImagePlus size={15} aria-hidden="true" />}
+            onClick={() => setCoverOpen(true)}
+            data-testid="cover-change-open"
+          >
+            Cambiar portada
+          </Button>
         </aside>
 
         <div className="detail__info">
@@ -913,6 +925,7 @@ export function BookDetailScreen() {
         onClose={() => setPending(null)}
       />
       <TranslateBookDialog open={translateOpen} book={book} onClose={() => setTranslateOpen(false)} />
+      <CoverChangeDialog open={coverOpen} book={book} onClose={() => setCoverOpen(false)} />
       <MetadataSearchDialog
         open={metadataOpen}
         book={book}

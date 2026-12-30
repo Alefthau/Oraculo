@@ -134,6 +134,30 @@ export function MetadataBatchDialog({ open, onClose, onReview }: MetadataBatchDi
     onReview(bookId);
     onClose();
   };
+  const [accepting, setAccepting] = useState(false);
+  const handleAcceptAll = async () => {
+    if (accepting) return;
+    setAccepting(true);
+    try {
+      const count = await metadataQueue.acceptAllReview();
+      toast(
+        count > 0
+          ? `Se ${count === 1 ? 'aplicó 1 libro' : `aplicaron ${count} libros`} con su candidato. Los campos bloqueados no se han tocado.`
+          : 'No hay candidatos por revisar que aplicar.',
+        { tone: count > 0 ? 'success' : 'info' },
+      );
+    } catch {
+      toast('No se pudieron aplicar los candidatos por revisar.', { tone: 'error' });
+    } finally {
+      setAccepting(false);
+    }
+  };
+  const handleAcceptOne = async (jobId: string) => {
+    const done = await metadataQueue.acceptJob(jobId);
+    toast(done ? 'Candidato aplicado. Los campos bloqueados no se han tocado.' : 'No se pudo aplicar ese candidato.', {
+      tone: done ? 'success' : 'error',
+    });
+  };
 
   const hasActive = counters.queued + counters.running > 0;
   const hasFinished = counters.applied + counters.notFound + counters.failed + counters.cancelled > 0;
@@ -146,11 +170,22 @@ export function MetadataBatchDialog({ open, onClose, onReview }: MetadataBatchDi
       size="lg"
       icon={<ListChecks size={20} />}
       title="Metadatos en lote"
-      description="Busca en Open Library los libros que elijas. Con un 95 % o más de coincidencia se aplican solos; entre el 70 % y el 94 % quedan para revisar."
+      description="Busca en Open Library los libros que elijas. Con un 95 % o más de coincidencia se aplican solos; el resto quedan para revisar y puedes aceptarlos con cualquier porcentaje: solo cambian los campos que no tengas bloqueados."
       footer={
         <div className="batch-foot">
           <span className="batch-foot__attribution">Datos: Open Library</span>
           <div className="batch-foot__actions">
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<CircleCheck size={15} />}
+              loading={accepting}
+              disabled={counters.review === 0}
+              onClick={() => void handleAcceptAll()}
+              data-testid="batch-accept-all"
+            >
+              Aceptar todos los de revisar ({counters.review})
+            </Button>
             <Button
               variant="secondary"
               size="sm"
@@ -268,9 +303,22 @@ export function MetadataBatchDialog({ open, onClose, onReview }: MetadataBatchDi
                           </Button>
                         )}
                         {view.action === 'review' && (
-                          <Button variant="secondary" size="sm" onClick={() => handleReview(book.id)}>
-                            Revisar
-                          </Button>
+                          <>
+                            <Button variant="secondary" size="sm" onClick={() => handleReview(book.id)}>
+                              Revisar
+                            </Button>
+                            {job && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                icon={<CircleCheck size={13} />}
+                                onClick={() => void handleAcceptOne(job.id)}
+                                data-testid="batch-accept-job"
+                              >
+                                Aceptar
+                              </Button>
+                            )}
+                          </>
                         )}
                       </>
                     ) : book.metadataStatus ? (
@@ -281,6 +329,19 @@ export function MetadataBatchDialog({ open, onClose, onReview }: MetadataBatchDi
                       <span className="batch-row__muted">Sin metadatos</span>
                     )}
                   </span>
+                  {job?.status === 'done' && job.outcome === 'not_found' && job.candidate && (
+                    <span className="batch-row__status">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        icon={<CircleCheck size={13} />}
+                        onClick={() => void handleAcceptOne(job.id)}
+                        data-testid="batch-accept-job"
+                      >
+                        Aplicar de todos modos{job.score != null ? ` (${job.score} %)` : ''}
+                      </Button>
+                    </span>
+                  )}
                   {job?.status === 'failed' && job.error && (
                     <span className="batch-row__error" role="note">
                       {job.error}

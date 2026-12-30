@@ -52,7 +52,7 @@ function scoreTone(decision: MatchDecision): BadgeTone {
 function decisionLabel(decision: MatchDecision): string {
   if (decision === 'apply') return 'Coincidencia alta: se aplica tal cual.';
   if (decision === 'review') return 'Coincidencia media: revísala antes de aplicar.';
-  return 'Coincidencia baja: no se aplica automáticamente.';
+  return 'Coincidencia baja: compruébala antes de aplicar; puedes aplicarla igualmente.';
 }
 function formatPoints(points: number): string {
   if (points === 0) return '0';
@@ -150,10 +150,10 @@ export function MetadataSearchDialog({ open, book, initialCandidate, initialScor
   );
 
   const chosen = candidates[selected];
-  const canApply = phase === 'ready' && Boolean(chosen) && chosen.match.decision !== 'reject' && !applying;
+  const canApply = phase === 'ready' && Boolean(chosen) && !applying;
 
   const handleApply = async () => {
-    if (!book || !chosen || chosen.match.decision === 'reject') return;
+    if (!book || !chosen) return;
     setApplying(true);
     let cover: { sha256: string; sourceUrl?: string } | null = null;
     let coverFailed = false;
@@ -265,8 +265,9 @@ export function MetadataSearchDialog({ open, book, initialCandidate, initialScor
               </p>
             )}
             <p className="metadata-search__hint">
-              Elige un candidato. Se aplica solo si la coincidencia llega al {MATCH_APPLY_THRESHOLD} %; entre el {MATCH_REVIEW_THRESHOLD} % y
-              el {MATCH_APPLY_THRESHOLD - 1} % conviene revisarlo; por debajo del {MATCH_REVIEW_THRESHOLD} % no se aplica.
+              Elige un candidato y aplícalo con el porcentaje que sea. A partir del {MATCH_APPLY_THRESHOLD} % la coincidencia es alta;
+              entre el {MATCH_REVIEW_THRESHOLD} % y el {MATCH_APPLY_THRESHOLD - 1} % conviene revisarla, y por debajo del {MATCH_REVIEW_THRESHOLD} %
+              solo cambia lo que no tengas bloqueado.
             </p>
             <ul className="candidate-list" role="radiogroup" aria-label="Candidatos de Open Library">
               {candidates.map((item, index) => {
@@ -341,9 +342,9 @@ export function MetadataSearchDialog({ open, book, initialCandidate, initialScor
               })}
             </ul>
             {chosen && chosen.match.decision === 'reject' && (
-              <p className="metadata-search__warn" role="alert">
-                La coincidencia con este candidato es demasiado baja ({chosen.match.score} %). Elige otro o busca de nuevo: los
-                candidatos por debajo del {MATCH_REVIEW_THRESHOLD} % no se aplican.
+              <p className="metadata-search__warn" role="status" data-testid="metadata-low-match-note">
+                La coincidencia con este candidato es baja ({chosen.match.score} %). Puedes aplicarlo igualmente: solo se cambiarán
+                los campos que no tengas bloqueados, y puedes bloquear antes los que quieras conservar.
               </p>
             )}
           </>

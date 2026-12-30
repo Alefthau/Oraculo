@@ -17,6 +17,14 @@ export interface PliegoAndroidBridge {
    */
   pickFolder?: () => boolean;
   /**
+   * Escribe bytes (en base64) en un archivo de la carpeta elegida con
+   * pickFolder. Devuelve un JSON {ok, error?, backup?}. Requiere que Android
+   * haya dado permiso de escritura a la carpeta.
+   */
+  writeFolderFile?: (token: string, index: number, base64: string) => string;
+  /** Borra un archivo de la carpeta elegida. Devuelve un JSON {ok, error?}. */
+  deleteFolderFile?: (token: string, index: number) => string;
+  /**
    * Lee un texto en voz alta con el TextToSpeech del dispositivo. Devuelve
    * true si la petición se aceptó. El progreso llega a
    * window.__pliegoTtsEvent con { type: 'start' | 'done' | 'error' }.
@@ -35,6 +43,26 @@ export interface DesktopImportFile {
   lastModified: number;
   data: Uint8Array;
 }
+/** Archivo de una carpeta del dispositivo elegida en la app de escritorio. */
+export interface DesktopFolderFile {
+  index: number;
+  /** Ruta relativa dentro de la carpeta elegida (con /). */
+  path: string;
+  name: string;
+  size: number;
+}
+/** Resultado de elegir una carpeta en la app de escritorio. */
+export interface DesktopFolderListing {
+  name: string;
+  path: string;
+  files: DesktopFolderFile[];
+}
+/** Resultado de escribir o borrar un archivo de la carpeta elegida. */
+export interface FolderOperationResult {
+  ok: boolean;
+  error?: string;
+  backup?: string;
+}
 
 /** Puente que expone el contenedor Electron de Pliego (ver windows/). */
 export interface PliegoDesktopBridge {
@@ -52,6 +80,14 @@ export interface PliegoDesktopBridge {
   onImportFiles?: (callback: (files: DesktopImportFile[]) => void) => () => void;
   /** Evita que la pantalla se apague (prevent-display-sleep) mientras se lee. */
   setKeepScreenOn?: (on: boolean) => void;
+  /** Abre el diálogo para elegir una carpeta del dispositivo y la lista. Null si se cancela. */
+  pickFolder?: () => Promise<DesktopFolderListing | null>;
+  /** Lee los bytes de un archivo de la carpeta elegida (por su índice). */
+  readFolderFile?: (index: number) => Promise<Uint8Array>;
+  /** Escribe (de forma atómica, con copia .pliego-bak) un archivo de la carpeta elegida. */
+  writeFolderFile?: (index: number, data: Uint8Array) => Promise<FolderOperationResult>;
+  /** Borra un archivo de la carpeta elegida (a la papelera si se puede). */
+  deleteFolderFile?: (index: number) => Promise<FolderOperationResult>;
 }
 
 declare global {
