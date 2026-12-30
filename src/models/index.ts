@@ -12,3 +12,6 @@ export * from './preferences';
 export * from './categories';
 export * from './diary';
 export * from './metadata';
+export * from './profile';
+export * from './quote';
+export * from './rating';

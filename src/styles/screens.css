@@ -3262,6 +3262,7 @@ a.collection-card--compact:hover .cover-stack__item--2 {
   margin: 0;
 }
 .detail-anns__count,
+.detail-quotes__count,
 .detail-translations__count {
   display: inline-grid;
   place-items: center;

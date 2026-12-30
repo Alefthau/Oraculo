@@ -12,11 +12,13 @@ import type {
   Annotation,
   Author,
   Book,
+  BookRating,
   Collection,
   FieldSource,
   GlossaryEntry,
   LibrarySource,
   LoadStatus,
+  Quote,
   ReadingProgress,
   ReadingStatus,
   Series,
@@ -30,6 +32,7 @@ import * as libraryService from '@/services/library/libraryService';
 import { translationQueue } from '@/services/translations/book/queue';
 import { metadataQueue } from '@/services/metadata/queue';
 import { usePreferences } from '@/settings/PreferencesContext';
+import { useProfiles } from '@/profiles/ProfilesContext';
 
 export type AnnotationPatch = Partial<Pick<Annotation, 'note' | 'chapter' | 'percentage' | 'color'>>;
 export type GlossaryImportInput = libraryService.GlossaryInput;
@@ -58,6 +61,12 @@ export interface LibraryContextValue {
   authorsById: Record<string, Author>;
   tagsById: Record<string, Tag>;
   progressByBookId: Record<string, ReadingProgress | undefined>;
+  /** Citas guardadas del perfil activo. */
+  quotes: Quote[];
+  /** Valoraciones del perfil activo (una por libro). */
+  ratings: BookRating[];
+  /** Estrellas (1–5) por libro del perfil activo. */
+  ratingsByBookId: Record<string, number | undefined>;
   reload: () => Promise<void>;
   toggleFavorite: (bookId: string) => Promise<boolean>;
   setReadingStatus: (bookId: string, status: ReadingStatus) => Promise<void>;
@@ -82,6 +91,13 @@ export interface LibraryContextValue {
   /** Cambia el título/nota de una anotación existente. */
   updateAnnotation: (annotationId: string, patch: AnnotationPatch) => Promise<Annotation>;
   removeAnnotation: (annotationId: string) => Promise<void>;
+  /** Guarda una cita del libro (seleccionada en el lector o escrita a mano). */
+  addQuote: (input: libraryService.QuoteInput) => Promise<Quote>;
+  /** Cambia el texto de una cita guardada. */
+  updateQuote: (quoteId: string, text: string) => Promise<Quote>;
+  removeQuote: (quoteId: string) => Promise<void>;
+  /** Valora un libro (1–5 estrellas) o quita la valoración con `null`. */
+  setRating: (bookId: string, rating: number | null) => Promise<BookRating | null>;
   /** Añade o actualiza un término del glosario. */
   saveGlossaryEntry: (input: libraryService.GlossaryInput) => Promise<GlossaryEntry>;
   removeGlossaryEntry: (entryId: string) => Promise<void>;
@@ -107,7 +123,9 @@ function describeError(error: unknown): string {
 
 export function LibraryProvider({ children }: { children: ReactNode }) {
   const { preferences } = usePreferences();
+  const { activeProfileId, reloadProfiles } = useProfiles();
   const [status, setStatus] = useState<LoadStatus>('loading');
+  const hasLoadedRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [books, setBooks] = useState<Book[]>([]);
   const [authors, setAuthors] = useState<Author[]>([]);
@@ -131,6 +149,8 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const [series, setSeries] = useState<Series[]>([]);
   const [workSeries, setWorkSeries] = useState<WorkSeries[]>([]);
   const [fieldSources, setFieldSources] = useState<FieldSource[]>([]);
+  const [quotes, setQuotes] = useState<Quote[]>([]);
+  const [ratings, setRatings] = useState<BookRating[]>([]);
 
   const applySnapshot = useCallback((snapshot: Awaited<ReturnType<typeof libraryService.fetchLibrary>>) => {
     setBooks(snapshot.books);
@@ -146,20 +166,24 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     setSeries(snapshot.series);
     setWorkSeries(snapshot.workSeries);
     setFieldSources(snapshot.fieldSources);
+    setQuotes(snapshot.quotes ?? []);
+    setRatings(snapshot.ratings ?? []);
   }, []);
 
   const reload = useCallback(async () => {
-    setStatus('loading');
+    // Al cambiar de perfil se refresca sin volver a pintar el esqueleto de carga.
+    if (!hasLoadedRef.current) setStatus('loading');
     setError(null);
     try {
-      const snapshot = await libraryService.fetchLibrary();
+      const snapshot = await libraryService.fetchLibrary(activeProfileId);
       applySnapshot(snapshot);
+      hasLoadedRef.current = true;
       setStatus('ready');
     } catch (cause) {
       setError(describeError(cause));
       setStatus('error');
     }
-  }, [applySnapshot]);
+  }, [applySnapshot, activeProfileId]);
 
   useEffect(() => {
     void reload();
@@ -176,7 +200,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     void metadataQueue.init();
     const handleLibraryChanged = () => {
       void libraryService
-        .fetchLibrary()
+        .fetchLibrary(activeProfileId)
         .then((snapshot) => {
           applySnapshot(snapshot);
         })
@@ -184,7 +208,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     };
     window.addEventListener('pliego:library-changed', handleLibraryChanged);
     return () => window.removeEventListener('pliego:library-changed', handleLibraryChanged);
-  }, [applySnapshot]);
+  }, [applySnapshot, activeProfileId]);
 
   // Migra una sola vez el glosario de texto de las preferencias (formato
   // «original = traducción» por línea) al glosario estructurado.
@@ -210,6 +234,10 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const progressByBookId = useMemo(
     () => Object.fromEntries(progress.map((p) => [p.bookId, p])) as Record<string, ReadingProgress | undefined>,
     [progress],
+  );
+  const ratingsByBookId = useMemo(
+    () => Object.fromEntries(ratings.map((r) => [r.bookId, r.rating])) as Record<string, number | undefined>,
+    [ratings],
   );
 
   const requireBook = useCallback(
@@ -343,6 +371,8 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     setBooks((prev) => prev.filter((item) => item.id !== bookId));
     setProgress((prev) => prev.filter((item) => item.bookId !== bookId));
     setAnnotations((prev) => prev.filter((item) => item.bookId !== bookId));
+    setQuotes((prev) => prev.filter((item) => item.bookId !== bookId));
+    setRatings((prev) => prev.filter((item) => item.bookId !== bookId));
     setTranslationSegments((prev) => prev.filter((item) => item.bookId !== bookId));
     setFieldSources((prev) => prev.filter((item) => item.bookId !== bookId));
     setCollections((prev) =>
@@ -399,6 +429,43 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     setAnnotations((prev) => prev.filter((item) => item.id !== annotationId));
   }, []);
 
+  const addQuote = useCallback(
+    async (input: libraryService.QuoteInput) => {
+      const quote = await libraryService.createQuote(input, activeProfileId);
+      setQuotes((prev) => (prev.some((item) => item.id === quote.id) ? prev : [...prev, quote]));
+      return quote;
+    },
+    [activeProfileId],
+  );
+
+  const updateQuote = useCallback(
+    async (quoteId: string, text: string) => {
+      const quote = quotes.find((item) => item.id === quoteId);
+      if (!quote) throw new Error('La cita ya no existe.');
+      const updated = await libraryService.updateQuote(quote, text);
+      setQuotes((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+      return updated;
+    },
+    [quotes],
+  );
+
+  const removeQuote = useCallback(async (quoteId: string) => {
+    await libraryService.deleteQuote(quoteId);
+    setQuotes((prev) => prev.filter((item) => item.id !== quoteId));
+  }, []);
+
+  const setRating = useCallback(
+    async (bookId: string, rating: number | null) => {
+      const saved = await libraryService.setBookRating(bookId, rating, activeProfileId);
+      setRatings((prev) => {
+        const rest = prev.filter((item) => item.bookId !== bookId);
+        return saved ? [...rest, saved] : rest;
+      });
+      return saved;
+    },
+    [activeProfileId],
+  );
+
   const saveGlossaryEntry = useCallback(async (input: libraryService.GlossaryInput) => {
     const entry = await libraryService.saveGlossaryEntry(input);
     setGlossary((prev) => {
@@ -451,8 +518,9 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
 
   const clearAll = useCallback(async () => {
     const snapshot = await libraryService.clearEverything();
+    await reloadProfiles();
     applySnapshot(snapshot);
-  }, [applySnapshot]);
+  }, [applySnapshot, reloadProfiles]);
 
   const value = useMemo<LibraryContextValue>(
     () => ({
@@ -474,6 +542,9 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       authorsById,
       tagsById,
       progressByBookId,
+      quotes,
+      ratings,
+      ratingsByBookId,
       reload,
       toggleFavorite,
       setReadingStatus,
@@ -491,6 +562,10 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       addAnnotation,
       updateAnnotation,
       removeAnnotation,
+      addQuote,
+      updateQuote,
+      removeQuote,
+      setRating,
       saveGlossaryEntry,
       removeGlossaryEntry,
       importGlossary,
@@ -520,6 +595,9 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       authorsById,
       tagsById,
       progressByBookId,
+      quotes,
+      ratings,
+      ratingsByBookId,
       reload,
       toggleFavorite,
       setReadingStatus,
@@ -537,6 +615,10 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       addAnnotation,
       updateAnnotation,
       removeAnnotation,
+      addQuote,
+      updateQuote,
+      removeQuote,
+      setRating,
       loadDemo,
       removeDemo,
       clearAll,

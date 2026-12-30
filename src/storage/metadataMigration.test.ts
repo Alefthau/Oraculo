@@ -57,16 +57,16 @@ beforeEach(async () => {
   await deleteDatabase();
 });
 
-describe('migración aditiva de IndexedDB v5 → v7', () => {
+describe('migración aditiva de IndexedDB v5 → v8', () => {
   it('conserva los libros de la versión anterior y añade los almacenes nuevos', async () => {
     await createVersion5Database('El nombre del viento');
     const db = await openDatabase();
-    expect(DB_VERSION).toBe(7);
-    expect(db.version).toBe(7);
+    expect(DB_VERSION).toBe(8);
+    expect(db.version).toBe(8);
     const names = Array.from(db.objectStoreNames);
     for (const store of Object.values(STORES)) expect(names).toContain(store);
     // Los almacenes nuevos existen y están vacíos.
-    for (const store of ['works', 'editions', 'series', 'workSeries', 'coverFiles', 'externalIds', 'fieldSources', 'metadataJobs', 'providerCache', 'diaryEntries']) {
+    for (const store of ['works', 'editions', 'series', 'workSeries', 'coverFiles', 'externalIds', 'fieldSources', 'metadataJobs', 'providerCache', 'diaryEntries', 'profiles', 'quotes', 'quoteCandidates', 'ratings']) {
       expect(names).toContain(store);
     }
     const book = await booksRepository.get('book-1');
@@ -74,10 +74,21 @@ describe('migración aditiva de IndexedDB v5 → v7', () => {
     expect(await authorsRepository.getAll()).toHaveLength(1);
     expect(await worksRepository.getAll()).toEqual([]);
     expect(await workSeriesRepository.getAll()).toEqual([]);
-    // El almacén del diario (versión 7) nace vacío y con sus índices.
+    // El almacén del diario (versión 7) nace vacío y con sus índices, más el del perfil (versión 8).
     const diaryTx = db.transaction('diaryEntries', 'readonly');
-    expect(Array.from(diaryTx.objectStore('diaryEntries').indexNames).sort()).toEqual(['createdAt', 'updatedAt']);
+    expect(Array.from(diaryTx.objectStore('diaryEntries').indexNames).sort()).toEqual(['createdAt', 'profileId', 'updatedAt']);
     expect(diaryTx.objectStore('diaryEntries').keyPath).toBe('id');
+    // El progreso pasa a tener una clave por perfil y libro, con índices por perfil y por libro.
+    const progressStore = db.transaction('progress', 'readonly').objectStore('progress');
+    expect(progressStore.keyPath).toBe('id');
+    expect(Array.from(progressStore.indexNames).sort()).toEqual(['bookId', 'profileId']);
+    // Citas y valoraciones se consultan por perfil y por libro.
+    const v8Tx = db.transaction(['quotes', 'ratings', 'annotations', 'profiles', 'quoteCandidates'], 'readonly');
+    expect(Array.from(v8Tx.objectStore('quotes').indexNames).sort()).toEqual(['bookId', 'profileId']);
+    expect(Array.from(v8Tx.objectStore('ratings').indexNames).sort()).toEqual(['bookId', 'profileId']);
+    expect(Array.from(v8Tx.objectStore('annotations').indexNames).sort()).toEqual(['bookId', 'profileId']);
+    expect(v8Tx.objectStore('profiles').keyPath).toBe('id');
+    expect(v8Tx.objectStore('quoteCandidates').keyPath).toBe('id');
   });
 
   it('los índices nuevos permiten consultar por obra, serie, estado y caducidad', async () => {

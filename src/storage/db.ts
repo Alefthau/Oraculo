@@ -8,7 +8,7 @@
  */
 
 export const DB_NAME = 'folio';
-export const DB_VERSION = 7;
+export const DB_VERSION = 8;
 export const STORES = {
   books: 'books',
   files: 'files',
@@ -61,6 +61,15 @@ export const STORES = {
   // ---- Diario personal (versión 7, aditivo) ----
   /** Entradas del diario: título, HTML saneado, texto plano y fechas. */
   diaryEntries: 'diaryEntries',
+  // ---- Perfiles, citas y valoraciones (versión 8, aditivo) ----
+  /** Perfiles de usuario del dispositivo (nombre, color y ciudad). */
+  profiles: 'profiles',
+  /** Citas guardadas: seleccionadas en el lector o escritas a mano. */
+  quotes: 'quotes',
+  /** Frases candidatas extraídas del texto de cada libro para la portada. */
+  quoteCandidates: 'quoteCandidates',
+  /** Valoraciones con estrellas (1–5), una por perfil y libro. */
+  ratings: 'ratings',
 } as const;
 
 export type StoreName = (typeof STORES)[keyof typeof STORES];
@@ -79,7 +88,7 @@ export class StorageError extends Error {
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
-function upgradeDatabase(db: IDBDatabase): void {
+function upgradeDatabase(db: IDBDatabase, tx: IDBTransaction): void {
   if (!db.objectStoreNames.contains(STORES.books)) {
     const books = db.createObjectStore(STORES.books, { keyPath: 'id' });
     books.createIndex('addedAt', 'addedAt');
@@ -104,11 +113,18 @@ function upgradeDatabase(db: IDBDatabase): void {
     db.createObjectStore(STORES.sources, { keyPath: 'id' });
   }
   if (!db.objectStoreNames.contains(STORES.progress)) {
-    db.createObjectStore(STORES.progress, { keyPath: 'bookId' });
+    const progress = db.createObjectStore(STORES.progress, { keyPath: 'id' });
+    progress.createIndex('profileId', 'profileId');
+    progress.createIndex('bookId', 'bookId');
+  } else {
+    migrateProgressStore(db, tx);
   }
   if (!db.objectStoreNames.contains(STORES.annotations)) {
     const annotations = db.createObjectStore(STORES.annotations, { keyPath: 'id' });
     annotations.createIndex('bookId', 'bookId');
+    annotations.createIndex('profileId', 'profileId');
+  } else {
+    migrateProfileField(tx, STORES.annotations);
   }
   if (!db.objectStoreNames.contains(STORES.translations)) {
     const translations = db.createObjectStore(STORES.translations, { keyPath: 'id' });
@@ -175,7 +191,82 @@ function upgradeDatabase(db: IDBDatabase): void {
     const diary = db.createObjectStore(STORES.diaryEntries, { keyPath: 'id' });
     diary.createIndex('updatedAt', 'updatedAt');
     diary.createIndex('createdAt', 'createdAt');
+    diary.createIndex('profileId', 'profileId');
+  } else {
+    migrateProfileField(tx, STORES.diaryEntries);
   }
+  // Versión 8 (aditivo): perfiles, citas, frases candidatas y valoraciones.
+  if (!db.objectStoreNames.contains(STORES.profiles)) {
+    db.createObjectStore(STORES.profiles, { keyPath: 'id' });
+  }
+  if (!db.objectStoreNames.contains(STORES.quotes)) {
+    const quotes = db.createObjectStore(STORES.quotes, { keyPath: 'id' });
+    quotes.createIndex('profileId', 'profileId');
+    quotes.createIndex('bookId', 'bookId');
+  }
+  if (!db.objectStoreNames.contains(STORES.quoteCandidates)) {
+    db.createObjectStore(STORES.quoteCandidates, { keyPath: 'id' });
+  }
+  if (!db.objectStoreNames.contains(STORES.ratings)) {
+    const ratings = db.createObjectStore(STORES.ratings, { keyPath: 'id' });
+    ratings.createIndex('profileId', 'profileId');
+    ratings.createIndex('bookId', 'bookId');
+  }
+}
+
+/** Perfil al que se asignan los datos que ya existían antes de los perfiles. */
+const LEGACY_PROFILE_ID = 'default';
+
+/**
+ * Versión 8: el progreso pasa de una clave por libro a una clave por perfil y
+ * libro (`${profileId}:${bookId}`). Los registros anteriores se asignan al
+ * perfil por defecto sin perder nada.
+ */
+function migrateProgressStore(db: IDBDatabase, tx: IDBTransaction): void {
+  const store = tx.objectStore(STORES.progress);
+  if (store.keyPath === 'id') {
+    if (!store.indexNames.contains('profileId')) store.createIndex('profileId', 'profileId');
+    if (!store.indexNames.contains('bookId')) store.createIndex('bookId', 'bookId');
+    return;
+  }
+  const legacy: Array<Record<string, unknown>> = [];
+  const cursorRequest = store.openCursor();
+  cursorRequest.onsuccess = () => {
+    const cursor = cursorRequest.result;
+    if (cursor) {
+      legacy.push(cursor.value as Record<string, unknown>);
+      cursor.continue();
+      return;
+    }
+    db.deleteObjectStore(STORES.progress);
+    const next = db.createObjectStore(STORES.progress, { keyPath: 'id' });
+    next.createIndex('profileId', 'profileId');
+    next.createIndex('bookId', 'bookId');
+    for (const row of legacy) {
+      const profileId = typeof row.profileId === 'string' && row.profileId ? row.profileId : LEGACY_PROFILE_ID;
+      const bookId = String(row.bookId ?? '');
+      next.put({ ...row, profileId, bookId, id: `${profileId}:${bookId}` });
+    }
+  };
+}
+
+/**
+ * Versión 8: añade el campo `profileId` (con su índice) a los almacenes que
+ * guardan datos personales. Lo que ya existía queda en el perfil por defecto.
+ */
+function migrateProfileField(tx: IDBTransaction, storeName: StoreName): void {
+  const store = tx.objectStore(storeName);
+  if (!store.indexNames.contains('profileId')) store.createIndex('profileId', 'profileId');
+  const cursorRequest = store.openCursor();
+  cursorRequest.onsuccess = () => {
+    const cursor = cursorRequest.result;
+    if (!cursor) return;
+    const value = cursor.value as Record<string, unknown>;
+    if (typeof value.profileId !== 'string' || !value.profileId) {
+      cursor.update({ ...value, profileId: LEGACY_PROFILE_ID });
+    }
+    cursor.continue();
+  };
 }
 
 /** Abre (o crea) la base de datos. Reutiliza la conexión durante toda la sesión. */
@@ -197,7 +288,7 @@ export function openDatabase(): Promise<IDBDatabase> {
     }
 
     request.onupgradeneeded = () => {
-      upgradeDatabase(request.result);
+      upgradeDatabase(request.result, request.transaction as IDBTransaction);
     };
     request.onsuccess = () => {
       const db = request.result;

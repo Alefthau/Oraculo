@@ -80,7 +80,7 @@ export function EpubReaderScreen() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { toast } = useToast();
-  const { books, annotations, addAnnotation, updateAnnotation, removeAnnotation, translationSegments } = useLibrary();
+  const { books, annotations, addAnnotation, addQuote, updateAnnotation, removeAnnotation, translationSegments } = useLibrary();
   const { preferences, updatePreferences, updateReading } = usePreferences();
   useKeepScreenAwake(preferences.reading.keepScreenAwake);
   const book = useMemo(() => books.find((item) => item.id === bookId), [books, bookId]);
@@ -356,6 +356,28 @@ export function EpubReaderScreen() {
     [addAnnotation, bookId, selection, selectionBusy, toast],
   );
 
+  const handleSaveQuote = useCallback(async () => {
+    const current = selection;
+    if (!current || selectionBusy) return;
+    setSelectionBusy(true);
+    try {
+      await addQuote({
+        bookId,
+        text: current.text,
+        source: 'selection',
+        locator: current.cfi,
+        chapter: current.chapterLabel ?? undefined,
+        percentage: current.percentage,
+      });
+      toast('Cita guardada. Se muestra en la portada y en la ficha del libro.');
+      setSelection(null);
+      actionsRef.current?.clearSelection();
+    } catch {
+      toast('No se pudo guardar la cita.', { tone: 'error' });
+    } finally {
+      setSelectionBusy(false);
+    }
+  }, [addQuote, bookId, selection, selectionBusy, toast]);
   const handleStartNote = useCallback(() => {
     if (!selection) return;
     setNoteDraft(selection);
@@ -654,6 +676,7 @@ export function EpubReaderScreen() {
           onUnderline={(color) => void createSelectionAnnotation('underline', color)}
           onNote={handleStartNote}
           onCopy={() => void handleCopySelection()}
+          onQuote={handleSaveQuote}
           onTranslate={handleStartTranslation}
           onClose={dismissSelection}
           busy={selectionBusy}

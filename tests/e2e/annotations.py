@@ -340,10 +340,11 @@ def test_desktop(browser: Browser) -> None:
             "Resaltar en rosa",
             "Subrayar",
             "Añadir nota",
+            "Guardar cita",
             "Copiar texto",
             "Traducir",
         ],
-        f"El menú flotante ofrece los cuatro colores y las cuatro acciones ({labels})",
+        f"El menú flotante ofrece los cuatro colores, las acciones y «Guardar cita» ({labels})",
     )
     box = page.locator(".reader-selmenu").bounding_box()
     check(
@@ -705,7 +706,7 @@ def test_mobile(browser: Browser) -> None:
         })"""
     )
     small = [t for t in targets if t["w"] < 44 or t["h"] < 44]
-    check(len(targets) == 8 and len(small) == 0, f"Los ocho botones del menú son objetivos táctiles de al menos 44 px ({small})")
+    check(len(targets) == 9 and len(small) == 0, f"Los nueve botones del menú son objetivos táctiles de al menos 44 px ({small})")
     shot(page, "78-movil-seleccion.png")
     page.locator(".reader-selmenu").get_by_role("button", name="Resaltar en amarillo", exact=True).click()
     check(wait_epub_mark(page, ".pliego-ann-hl-yellow"), "En móvil se crea el resaltado amarillo")

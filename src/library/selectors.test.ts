@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Author, Book, Collection, ReadingProgress, Tag } from '@/models';
 import {
   filterBooks,
+  filterBooksByRating,
+  getBookRating,
   getBookProgressPercent,
   getCollectionBooks,
   getContinueReading,
@@ -167,5 +169,30 @@ describe('progreso con fecha', () => {
   it('clasifica correctamente un progreso de tipo ReadingProgress', () => {
     const record: ReadingProgress = { bookId: 'b1', percentage: 50, lastOpenedAt: '2026-03-05T00:00:00.000Z' };
     expect(getContinueReading([quijote], { b1: record })[0].percent).toBe(50);
+  });
+});
+
+describe('valoraciones con estrellas', () => {
+  const ratings = { b1: 5, b2: 3, b3: 4 };
+  it('devuelve las estrellas de cada libro o 0 si no está valorado', () => {
+    expect(getBookRating('b1', ratings)).toBe(5);
+    expect(getBookRating('b3', ratings)).toBe(4);
+    expect(getBookRating('sin-valorar', ratings)).toBe(0);
+    expect(getBookRating('b1', {})).toBe(0);
+  });
+  it('filtra por 5 estrellas, 4 o más, 3 o más y sin valorar', () => {
+    expect(filterBooksByRating(books, 'all', ratings).map((b) => b.id)).toEqual(books.map((b) => b.id));
+    expect(filterBooksByRating(books, '5', ratings).map((b) => b.id)).toEqual(['b1']);
+    expect(filterBooksByRating(books, '4plus', ratings).map((b) => b.id).sort()).toEqual(['b1', 'b3']);
+    expect(filterBooksByRating(books, '3plus', ratings).map((b) => b.id).sort()).toEqual(['b1', 'b2', 'b3']);
+    expect(filterBooksByRating(books, 'unrated', ratings).map((b) => b.id)).not.toContain('b1');
+    expect(filterBooksByRating(books, '5', {})).toEqual([]);
+  });
+  it('ordena por valoración de mayor a menor y desempata por título', () => {
+    const sorted = sortBooks(books, 'rating', lookup, {}, ratings);
+    expect(sorted.map((b) => b.id).slice(0, 3)).toEqual(['b1', 'b3', 'b2']);
+    // Sin valoraciones, el orden alfabético por título.
+    const byTitle = sortBooks(books, 'rating', lookup, {}, {});
+    expect(byTitle.map((b) => b.title)).toEqual([...books].map((b) => b.title).sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' })));
   });
 });

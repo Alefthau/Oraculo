@@ -43,6 +43,8 @@ export interface PdfAnnotationRect {
 export interface Annotation {
   id: ID;
   bookId: ID;
+  /** Perfil al que pertenece la anotación. */
+  profileId?: ID;
   type: AnnotationType;
   /** Posición en el libro (CFI, página, offset…). */
   locator: string;

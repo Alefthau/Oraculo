@@ -1,6 +1,7 @@
 import type { DiaryEntry } from '@/models';
-import { DIARY_HTML_MAX, DIARY_TITLE_MAX } from '@/models';
+import { DEFAULT_PROFILE_ID, DIARY_HTML_MAX, DIARY_TITLE_MAX } from '@/models';
 import { diaryRepository } from '@/storage/repositories';
+import { getActiveProfileId } from '@/profiles/activeProfile';
 import { newId } from '@/utils/id';
 import { normalizeText } from '@/services/metadata/normalize';
 import { diaryPlainText, isDiaryContentEmpty, sanitizeDiaryHtml } from './sanitize';
@@ -16,9 +17,11 @@ function cleanHtml(raw: string): string {
   const html = sanitizeDiaryHtml(raw);
   return html.length > DIARY_HTML_MAX ? html.slice(0, DIARY_HTML_MAX) : html;
 }
-/** Todas las entradas, de la más reciente a la más antigua (por última edición). */
-export async function listDiaryEntries(): Promise<DiaryEntry[]> {
-  const entries = await diaryRepository.getAll();
+/** Todas las entradas de un perfil (por defecto, el activo), de la más reciente a la más antigua. */
+export async function listDiaryEntries(profileId: string = getActiveProfileId()): Promise<DiaryEntry[]> {
+  const entries = (await diaryRepository.getAll()).filter(
+    (entry) => (entry.profileId || DEFAULT_PROFILE_ID) === profileId,
+  );
   return entries.sort((a, b) => {
     if (a.updatedAt !== b.updatedAt) return a.updatedAt < b.updatedAt ? 1 : -1;
     return a.createdAt < b.createdAt ? 1 : -1;
@@ -37,6 +40,7 @@ export async function createDiaryEntry(input: DiaryEntryInput, now: () => Date =
   const html = cleanHtml(input.html ?? '');
   const entry: DiaryEntry = {
     id: newId('diary'),
+    profileId: getActiveProfileId(),
     title: cleanDiaryTitle(input.title ?? ''),
     html,
     plainText: diaryPlainText(html),

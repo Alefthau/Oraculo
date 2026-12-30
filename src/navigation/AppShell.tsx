@@ -5,6 +5,7 @@ import { Button, IconButton } from '@/components/ui/Button';
 import { Logo } from '@/components/ui/Logo';
 import { AddBooksDialog } from '@/components/feedback/AddBooksDialog';
 import { ThemeSwitcher } from '@/components/layout/ThemeSwitcher';
+import { ProfileSwitcher } from '@/components/profiles/ProfileSwitcher';
 import { PRIMARY_NAV, SETTINGS_NAV, SIDEBAR_NAV } from '@/navigation/navItems';
 import { ROUTES } from '@/navigation/routes';
 import { copy } from '@/translations';
@@ -142,6 +143,7 @@ export function AppShell() {
               <Wrench size={20} strokeWidth={1.9} />
             </IconButton>
 
+            <ProfileSwitcher className="app-header__profile" />
             <ThemeSwitcher className="app-header__theme" />
 
             <IconButton

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, type CSSProperties } from 'react';
-import { Copy, Languages, StickyNote, Underline } from 'lucide-react';
+import { Copy, Languages, Quote, StickyNote, Underline } from 'lucide-react';
 import { ANNOTATION_COLORS, type AnnotationColorKey } from '@/models';
 import { cn } from '@/utils/cn';
 import { AnnotationColorPicker } from './AnnotationColorPicker';
@@ -20,6 +20,8 @@ export interface ReaderSelectionMenuProps {
   onUnderline: (color: AnnotationColorKey) => void;
   onNote: () => void;
   onCopy: () => void;
+  /** Guardar la selección como cita para la portada y la ficha del libro. */
+  onQuote?: () => void;
   /** Traducir la selección o el párrafo (si el libro tiene texto). */
   onTranslate?: () => void;
   onClose: () => void;
@@ -38,6 +40,7 @@ export function ReaderSelectionMenu({
   onUnderline,
   onNote,
   onCopy,
+  onQuote,
   onTranslate,
   onClose,
   busy = false,
@@ -139,6 +142,19 @@ export function ReaderSelectionMenu({
           <StickyNote size={17} aria-hidden="true" />
           <span className="reader-selmenu__label">Nota</span>
         </button>
+        {onQuote && (
+          <button
+            type="button"
+            className="reader-selmenu__btn"
+            aria-label="Guardar cita"
+            title="Guardar cita"
+            disabled={busy}
+            onClick={onQuote}
+          >
+            <Quote size={17} aria-hidden="true" />
+            <span className="reader-selmenu__label">Cita</span>
+          </button>
+        )}
         <button
           type="button"
           className="reader-selmenu__btn"

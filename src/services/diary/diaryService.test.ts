@@ -18,8 +18,8 @@ beforeEach(async () => {
 });
 
 describe('almacén del diario', () => {
-  it('la base de datos sube a la versión 7 y añade el almacén diaryEntries sin tocar los demás', () => {
-    expect(DB_VERSION).toBe(7);
+  it('la base de datos sube a la versión 8 y conserva el almacén diaryEntries junto a los demás', () => {
+    expect(DB_VERSION).toBe(8);
     expect(STORES.diaryEntries).toBe('diaryEntries');
     expect(STORES.books).toBe('books');
     expect(STORES.fieldSources).toBe('fieldSources');

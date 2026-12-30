@@ -3,6 +3,7 @@ import type {
   Author,
   Book,
   BookFile,
+  BookRating,
   Collection,
   CoverFile,
   DiaryEntry,
@@ -13,15 +14,20 @@ import type {
   LibrarySource,
   MetadataJob,
   ProviderCacheEntry,
+  Quote,
+  QuoteCandidate,
   ReadingProgress,
   Series,
   Tag,
   Translation,
   TranslationBlock,
   TranslationSegment,
+  UserProfile,
   Work,
   WorkSeries,
 } from '@/models';
+import { DEFAULT_PROFILE_ID, progressKey, ratingKey } from '@/models';
+import { getActiveProfileId } from '@/profiles/activeProfile';
 import {
   STORES,
   clearAllData,
@@ -54,7 +60,11 @@ export const authorsRepository = createRepository<Author>(STORES.authors);
 export const collectionsRepository = createRepository<Collection>(STORES.collections);
 export const tagsRepository = createRepository<Tag>(STORES.tags);
 export const sourcesRepository = createRepository<LibrarySource>(STORES.sources);
-export const annotationsRepository = createRepository<Annotation>(STORES.annotations);
+export const annotationsRepository = {
+  ...createRepository<Annotation>(STORES.annotations),
+  getByProfile: (profileId: string) => getAllByIndex<Annotation>(STORES.annotations, 'profileId', profileId),
+  getByBook: (bookId: string) => getAllByIndex<Annotation>(STORES.annotations, 'bookId', bookId),
+};
 export const translationsRepository = createRepository<Translation>(STORES.translations);
 /** Traducciones breves (fragmentos y párrafos) guardadas desde el lector. */
 export const translationSegmentsRepository = {
@@ -74,7 +84,10 @@ export const translationBlocksRepository = {
 /** Glosario global: términos original → traducción preferida. */
 export const glossaryRepository = createRepository<GlossaryEntry>(STORES.glossary);
 /** Entradas del diario personal (versión 7). */
-export const diaryRepository = createRepository<DiaryEntry>(STORES.diaryEntries);
+export const diaryRepository = {
+  ...createRepository<DiaryEntry>(STORES.diaryEntries),
+  getByProfile: (profileId: string) => getAllByIndex<DiaryEntry>(STORES.diaryEntries, 'profileId', profileId),
+};
 
 // ---- Metadatos, series y portadas (versión 6) ----
 export const worksRepository = createRepository<Work>(STORES.works);
@@ -120,14 +133,70 @@ export const providerCacheRepository = {
   clear: () => clearStore(STORES.providerCache),
 };
 
-/** El progreso usa `bookId` como clave primaria (un registro por libro). */
+/** Completa la clave compuesta y el perfil de un registro de progreso. */
+function withProgressIdentity(value: ReadingProgress, fallbackProfileId?: string): ReadingProgress {
+  const profileId = value.profileId || fallbackProfileId || DEFAULT_PROFILE_ID;
+  return { ...value, profileId, id: progressKey(profileId, value.bookId) };
+}
+
+/**
+ * El progreso guarda un registro por perfil y libro, con clave `${profileId}:${bookId}`.
+ * Si no se indica perfil, se usa el perfil activo en el dispositivo.
+ */
 export const progressRepository = {
   getAll: () => getAll<ReadingProgress>(STORES.progress),
-  get: (bookId: string) => getOne<ReadingProgress>(STORES.progress, bookId),
-  save: (value: ReadingProgress) => putOne(STORES.progress, value),
-  saveMany: (values: ReadingProgress[]) => putMany(STORES.progress, values),
-  remove: (bookId: string) => removeOne(STORES.progress, bookId),
+  getByProfile: (profileId: string) => getAllByIndex<ReadingProgress>(STORES.progress, 'profileId', profileId),
+  getByBook: (bookId: string) => getAllByIndex<ReadingProgress>(STORES.progress, 'bookId', bookId),
+  get: (bookId: string, profileId: string = getActiveProfileId()) =>
+    getOne<ReadingProgress>(STORES.progress, progressKey(profileId, bookId)),
+  save: (value: ReadingProgress, profileId?: string) =>
+    putOne(STORES.progress, withProgressIdentity(value, profileId)),
+  saveMany: (values: ReadingProgress[], profileId?: string) =>
+    putMany(
+      STORES.progress,
+      values.map((value) => withProgressIdentity(value, profileId)),
+    ),
+  remove: (bookId: string, profileId: string = getActiveProfileId()) =>
+    removeOne(STORES.progress, progressKey(profileId, bookId)),
+  /** Borra el progreso de un libro en todos los perfiles. */
+  removeByBook: async (bookId: string): Promise<void> => {
+    for (const row of await getAllByIndex<ReadingProgress>(STORES.progress, 'bookId', bookId)) {
+      await removeOne(STORES.progress, row.id ?? progressKey(row.profileId ?? DEFAULT_PROFILE_ID, row.bookId));
+    }
+  },
+  /** Borra todo el progreso de un perfil. */
+  removeByProfile: async (profileId: string): Promise<void> => {
+    for (const row of await getAllByIndex<ReadingProgress>(STORES.progress, 'profileId', profileId)) {
+      await removeOne(STORES.progress, row.id ?? progressKey(profileId, row.bookId));
+    }
+  },
   clear: () => clearStore(STORES.progress),
+};
+
+// ---- Perfiles, citas y valoraciones (versión 8) ----
+/** Perfiles de usuario del dispositivo. */
+export const profilesRepository = createRepository<UserProfile>(STORES.profiles);
+
+/** Citas guardadas por los usuarios. */
+export const quotesRepository = {
+  ...createRepository<Quote>(STORES.quotes),
+  getByProfile: (profileId: string) => getAllByIndex<Quote>(STORES.quotes, 'profileId', profileId),
+  getByBook: (bookId: string) => getAllByIndex<Quote>(STORES.quotes, 'bookId', bookId),
+};
+
+/** Frases candidatas extraídas del texto de cada libro (clave = id del libro). */
+export const quoteCandidatesRepository = createRepository<QuoteCandidate>(STORES.quoteCandidates);
+
+/** Valoraciones con estrellas: una por perfil y libro (clave `${profileId}:${bookId}`). */
+export const ratingsRepository = {
+  getAll: () => getAll<BookRating>(STORES.ratings),
+  getByProfile: (profileId: string) => getAllByIndex<BookRating>(STORES.ratings, 'profileId', profileId),
+  getByBook: (bookId: string) => getAllByIndex<BookRating>(STORES.ratings, 'bookId', bookId),
+  get: (profileId: string, bookId: string) => getOne<BookRating>(STORES.ratings, ratingKey(profileId, bookId)),
+  save: (value: BookRating) => putOne(STORES.ratings, value),
+  saveMany: (values: BookRating[]) => putMany(STORES.ratings, values),
+  remove: (profileId: string, bookId: string) => removeOne(STORES.ratings, ratingKey(profileId, bookId)),
+  clear: () => clearStore(STORES.ratings),
 };
 
 /** Instantánea completa de la biblioteca local, cargada en paralelo. */
@@ -145,9 +214,18 @@ export interface LibrarySnapshot {
   series: Series[];
   workSeries: WorkSeries[];
   fieldSources: FieldSource[];
+  /** Citas guardadas del perfil. */
+  quotes: Quote[];
+  /** Valoraciones del perfil. */
+  ratings: BookRating[];
 }
 
-export async function loadLibrarySnapshot(): Promise<LibrarySnapshot> {
+/**
+ * Instantánea de la biblioteca para un perfil: los libros, etiquetas,
+ * colecciones, series y traducciones son compartidos; el progreso y las
+ * anotaciones son los de ese perfil.
+ */
+export async function loadLibrarySnapshot(profileId: string = getActiveProfileId()): Promise<LibrarySnapshot> {
   const [
     books,
     authors,
@@ -162,6 +240,8 @@ export async function loadLibrarySnapshot(): Promise<LibrarySnapshot> {
     series,
     workSeries,
     fieldSources,
+    quotes,
+    ratings,
   ] = await Promise.all([
       booksRepository.getAll(),
       authorsRepository.getAll(),
@@ -176,21 +256,26 @@ export async function loadLibrarySnapshot(): Promise<LibrarySnapshot> {
       seriesRepository.getAll(),
       workSeriesRepository.getAll(),
       fieldSourcesRepository.getAll(),
+      quotesRepository.getAll(),
+      ratingsRepository.getAll(),
     ]);
+  const belongsToProfile = (value: { profileId?: string }) => (value.profileId || DEFAULT_PROFILE_ID) === profileId;
   return {
     books,
     authors,
     collections,
     tags,
     sources,
-    progress,
-    annotations,
+    progress: progress.filter(belongsToProfile),
+    annotations: annotations.filter(belongsToProfile),
     translations,
     translationSegments,
     glossary,
     series,
     workSeries,
     fieldSources,
+    quotes: quotes.filter(belongsToProfile),
+    ratings: ratings.filter(belongsToProfile),
   };
 }
 

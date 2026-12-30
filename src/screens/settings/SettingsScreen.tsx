@@ -13,6 +13,7 @@ import { NubeSection } from './sections/NubeSection';
 import { SeguridadSection } from './sections/SeguridadSection';
 import { SincronizacionSection } from './sections/SincronizacionSection';
 import { TraduccionSection } from './sections/TraduccionSection';
+import { UsuariosSection } from './sections/UsuariosSection';
 import {
   DEFAULT_SETTINGS_SECTION,
   SETTINGS_SECTIONS,
@@ -29,6 +30,8 @@ function SectionBody({ section }: { section: SettingsSectionId }) {
       return <LecturaSection />;
     case 'biblioteca':
       return <BibliotecaSection />;
+    case 'usuarios':
+      return <UsuariosSection />;
     case 'fuentes':
       return <FuentesSection />;
     case 'nube':

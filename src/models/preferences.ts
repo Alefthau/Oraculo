@@ -12,7 +12,7 @@ export const THEME_LABELS: Record<ThemeName, string> = {
 export const LIBRARY_VIEWS = ['grid', 'list'] as const;
 export type LibraryView = (typeof LIBRARY_VIEWS)[number];
 
-export const LIBRARY_SORTS = ['recent', 'title', 'author', 'progress'] as const;
+export const LIBRARY_SORTS = ['recent', 'title', 'author', 'progress', 'rating'] as const;
 export type LibrarySort = (typeof LIBRARY_SORTS)[number];
 
 export const LIBRARY_SORT_LABELS: Record<LibrarySort, string> = {
@@ -20,6 +20,19 @@ export const LIBRARY_SORT_LABELS: Record<LibrarySort, string> = {
   title: 'Título (A–Z)',
   author: 'Autor (A–Z)',
   progress: 'Progreso de lectura',
+  rating: 'Valoración (mayor primero)',
+};
+
+/** Filtros de la biblioteca por valoración con estrellas. */
+export const LIBRARY_RATING_FILTERS = ['all', '5', '4plus', '3plus', 'unrated'] as const;
+export type LibraryRatingFilter = (typeof LIBRARY_RATING_FILTERS)[number];
+
+export const LIBRARY_RATING_FILTER_LABELS: Record<LibraryRatingFilter, string> = {
+  all: 'Cualquier valoración',
+  '5': '5 estrellas',
+  '4plus': '4 estrellas o más',
+  '3plus': '3 estrellas o más',
+  unrated: 'Sin valorar',
 };
 
 export const LIBRARY_FILTERS = ['all', 'reading', 'unread', 'finished', 'favorites'] as const;

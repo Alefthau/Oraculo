@@ -3,6 +3,7 @@ import { ToastProvider } from '@/components/ui/Toast';
 import { TranslationNotice } from '@/components/translation/TranslationNotice';
 import { DesktopImportBridge } from '@/desktop/DesktopImportBridge';
 import { LibraryProvider } from '@/library/LibraryContext';
+import { ProfilesProvider } from '@/profiles/ProfilesContext';
 import { AppRoutes } from '@/navigation/AppRouter';
 import { PreferencesProvider } from '@/settings/PreferencesContext';
 import { PwaUpdater } from '@/pwa/PwaUpdater';
@@ -23,16 +24,18 @@ export function App() {
   return (
     <AppErrorBoundary>
       <PreferencesProvider>
-        <ToastProvider>
-          <LibraryProvider>
-            <HashRouter>
-              <AppRoutes />
-              <TranslationNotice />
-              <PwaUpdater />
-              <DesktopImportBridge />
-            </HashRouter>
-          </LibraryProvider>
-        </ToastProvider>
+        <ProfilesProvider>
+          <ToastProvider>
+            <LibraryProvider>
+              <HashRouter>
+                <AppRoutes />
+                <TranslationNotice />
+                <PwaUpdater />
+                <DesktopImportBridge />
+              </HashRouter>
+            </LibraryProvider>
+          </ToastProvider>
+        </ProfilesProvider>
       </PreferencesProvider>
     </AppErrorBoundary>
   );

@@ -4,6 +4,8 @@
  */
 export interface DiaryEntry {
   id: string;
+  /** Perfil al que pertenece la entrada. */
+  profileId?: string;
   /** Título de la entrada; vacío si aún no se ha puesto. */
   title: string;
   /** HTML saneado del cuerpo (solo etiquetas y atributos de la lista blanca). */

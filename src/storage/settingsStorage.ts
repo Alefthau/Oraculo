@@ -25,4 +25,6 @@ export const SETTING_KEYS = {
   deviceId: 'deviceId',
   /** Vista del lector PDF: disposición, zoom y rotación. */
   pdfView: 'pdfView',
+  /** Perfil activo en este dispositivo. */
+  activeProfileId: 'activeProfileId',
 } as const;

@@ -24,6 +24,8 @@ import { EmptyState, ErrorState, Skeleton } from '@/components/ui/States';
 import { useToast } from '@/components/ui/Toast';
 import { BookCover } from '@/components/book/BookCover';
 import { TagEditor } from '@/components/book/TagEditor';
+import { BookQuotesPanel } from '@/components/book/BookQuotesPanel';
+import { StarRating } from '@/components/ui/StarRating';
 import { CollectionPickerDialog } from '@/components/feedback/CollectionPickerDialog';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { Dialog } from '@/components/ui/Dialog';
@@ -83,9 +85,11 @@ export function BookDetailScreen() {
     sources,
     collections,
     progressByBookId,
+    ratingsByBookId,
     reload,
     toggleFavorite,
     setReadingStatus,
+    setRating,
     removeFromCollection,
     removeBook,
     clearBookTranslations,
@@ -104,12 +108,15 @@ export function BookDetailScreen() {
   const [reviewCandidate, setReviewCandidate] = useState<{ candidate: CanonicalCandidate; score?: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [clearBusy, setClearBusy] = useState(false);
+  const [ratingBusy, setRatingBusy] = useState(false);
   const queue = useTranslationQueue();
   const metadataQueueState = useMetadataQueue();
   const [searchParams, setSearchParams] = useSearchParams();
   const reviewRequested = searchParams.get('metadatos') === 'revisar';
 
   const book = useMemo(() => books.find((item) => item.id === bookId), [books, bookId]);
+  const bookRating = ratingsByBookId[bookId] ?? 0;
+  const bookQuotesCount = library.quotes.filter((quote) => quote.bookId === bookId).length;
   const metadataSummary = useMemo(() => {
     if (!book) return 'Sin metadatos aplicados';
     const parts: string[] = [];
@@ -269,6 +276,22 @@ export function BookDetailScreen() {
   // La traducción del libro completo sigue reservada a EPUB y PDF: los cómics no tienen texto y los formatos convertidos aún no la ofrecen.
   const canTranslate = !book.isDemo && (book.format === 'epub' || book.format === 'pdf') && Boolean(book.fileRef);
   const convertedFrom = book.metadata?.convertedFrom;
+
+  const handleRating = async (value: number | null) => {
+    if (!book || ratingBusy) return;
+    setRatingBusy(true);
+    try {
+      await setRating(book.id, value);
+      toast(
+        value ? `«${book.title}» valorado con ${value} ${value === 1 ? 'estrella' : 'estrellas'}.` : `Valoración de «${book.title}» quitada.`,
+        { tone: 'success' },
+      );
+    } catch {
+      toast('No se pudo guardar la valoración.', { tone: 'error' });
+    } finally {
+      setRatingBusy(false);
+    }
+  };
 
   const handleExportAnnotations = () => {
     try {
@@ -669,6 +692,14 @@ export function BookDetailScreen() {
                 )}
               </section>
 
+              <section className="detail-section detail-quotes" aria-labelledby="quotes-title" data-testid="book-quotes-section">
+                <h2 id="quotes-title" className="detail-section__title">
+                  Citas
+                  <span className="detail-quotes__count">{bookQuotesCount}</span>
+                </h2>
+                <BookQuotesPanel bookId={book.id} />
+              </section>
+
               {(canTranslate || bookJobs.length > 0) && (
                 <section className="detail-section detail-jobs" aria-labelledby="jobs-title">
                   <h2 id="jobs-title" className="detail-section__title">
@@ -748,6 +779,33 @@ export function BookDetailScreen() {
             </div>
 
             <div className="detail__side">
+              <section className="panel" aria-labelledby="rating-title" data-testid="book-rating-panel">
+                <h2 id="rating-title" className="panel__title">
+                  Tu valoración
+                </h2>
+                <div className="rating-panel">
+                  <div className="rating-panel__row">
+                    <StarRating
+                      value={bookRating}
+                      onChange={(value) => void handleRating(value)}
+                      size="lg"
+                      label={`Valorar «${book.title}»`}
+                      showValue
+                    />
+                    {bookRating > 0 && (
+                      <button type="button" className="rating-panel__clear" onClick={() => void handleRating(null)}>
+                        Quitar
+                      </button>
+                    )}
+                  </div>
+                  <p className="rating-panel__hint" data-testid="book-rating-hint">
+                    {bookRating > 0
+                      ? `Has valorado este libro con ${bookRating} ${bookRating === 1 ? 'estrella' : 'estrellas'}.`
+                      : 'Sin valorar. Pulsa una estrella para puntuar este libro.'}
+                  </p>
+                </div>
+              </section>
+
               <section className="panel progress-card" aria-labelledby="progress-title">
                 <div className="progress-card__top">
                   <ProgressRing value={percent} size={70} stroke={5} label={`Progreso de lectura: ${percent} %`}>

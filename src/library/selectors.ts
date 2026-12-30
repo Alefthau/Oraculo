@@ -10,6 +10,7 @@ import {
   type Book,
   type Collection,
   type LibraryFilter,
+  type LibraryRatingFilter,
   type LibrarySort,
   type ReadingProgress,
   type Tag,
@@ -23,6 +24,8 @@ export interface LibraryLookup {
 }
 
 export type ProgressByBook = Record<string, ReadingProgress | undefined>;
+/** Estrellas (1–5) por libro del perfil activo. */
+export type RatingsByBook = Record<string, number | undefined>;
 
 export function getAuthorNames(book: Book, lookup: LibraryLookup): string[] {
   return book.authorIds
@@ -43,6 +46,29 @@ export function getAuthorSortKey(book: Book, lookup: LibraryLookup): string {
   const first = book.authorIds.map((id) => lookup.authorsById[id]).find(Boolean);
   if (!first) return 'zzz';
   return normalizeText(first.sortName ?? toSortName(first.name));
+}
+
+/** Estrellas de un libro (0 si no está valorado). */
+export function getBookRating(bookId: string, ratingsByBookId: RatingsByBook): number {
+  const value = ratingsByBookId[bookId];
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+}
+
+/** Filtra la biblioteca por valoración con estrellas. */
+export function filterBooksByRating(books: Book[], filter: LibraryRatingFilter, ratingsByBookId: RatingsByBook): Book[] {
+  switch (filter) {
+    case '5':
+      return books.filter((book) => getBookRating(book.id, ratingsByBookId) === 5);
+    case '4plus':
+      return books.filter((book) => getBookRating(book.id, ratingsByBookId) >= 4);
+    case '3plus':
+      return books.filter((book) => getBookRating(book.id, ratingsByBookId) >= 3);
+    case 'unrated':
+      return books.filter((book) => getBookRating(book.id, ratingsByBookId) === 0);
+    case 'all':
+    default:
+      return books;
+  }
 }
 
 /** Porcentaje de lectura mostrado en tarjetas y ficha (0–100). */
@@ -127,6 +153,7 @@ export function sortBooks(
   sort: LibrarySort,
   lookup: LibraryLookup,
   progressByBookId: ProgressByBook,
+  ratingsByBookId: RatingsByBook = {},
 ): Book[] {
   const list = [...books];
   switch (sort) {
@@ -143,6 +170,12 @@ export function sortBooks(
         (a, b) =>
           getBookProgressPercent(b, progressByBookId) - getBookProgressPercent(a, progressByBookId) ||
           a.title.localeCompare(b.title, 'es'),
+      );
+    case 'rating':
+      return list.sort(
+        (a, b) =>
+          getBookRating(b.id, ratingsByBookId) - getBookRating(a.id, ratingsByBookId) ||
+          a.title.localeCompare(b.title, 'es', { sensitivity: 'base' }),
       );
     case 'recent':
     default:

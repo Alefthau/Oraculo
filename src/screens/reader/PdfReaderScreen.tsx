@@ -167,7 +167,7 @@ export function PdfReaderScreen() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { toast } = useToast();
-  const { books, annotations, addAnnotation, updateAnnotation, removeAnnotation } = useLibrary();
+  const { books, annotations, addAnnotation, addQuote, updateAnnotation, removeAnnotation } = useLibrary();
   const { preferences } = usePreferences();
   useKeepScreenAwake(preferences.reading.keepScreenAwake);
   const book = useMemo(() => books.find((item) => item.id === bookId), [books, bookId]);
@@ -712,6 +712,29 @@ export function PdfReaderScreen() {
     [addAnnotation, bookId, pageCount, selection, selectionBusy, toast],
   );
 
+  const handleSaveQuote = useCallback(async () => {
+    const current = selection;
+    if (!current || selectionBusy) return;
+    setSelectionBusy(true);
+    try {
+      await addQuote({
+        bookId,
+        text: current.text,
+        source: 'selection',
+        locator: pageLocator(current.page),
+        page: current.page,
+        chapter: pageChapterLabel(current.page, pageCount),
+        percentage: pagePercentage(current.page, pageCount),
+      });
+      toast('Cita guardada. Se muestra en la portada y en la ficha del libro.');
+      setSelection(null);
+      window.getSelection()?.removeAllRanges();
+    } catch {
+      toast('No se pudo guardar la cita.', { tone: 'error' });
+    } finally {
+      setSelectionBusy(false);
+    }
+  }, [addQuote, bookId, pageCount, selection, selectionBusy, toast]);
   const handleStartNote = useCallback(() => {
     if (!selection) return;
     setNoteDraft(selection);
@@ -1126,6 +1149,7 @@ export function PdfReaderScreen() {
           onUnderline={(color) => void createSelectionAnnotation('underline', color)}
           onNote={handleStartNote}
           onCopy={() => void handleCopySelection()}
+          onQuote={handleSaveQuote}
           onTranslate={reader.hasText ? handleStartTranslation : undefined}
           onClose={dismissSelection}
           busy={selectionBusy}

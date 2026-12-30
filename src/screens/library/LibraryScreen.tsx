@@ -12,9 +12,11 @@ import { AddBooksDialog } from '@/components/feedback/AddBooksDialog';
 import { ActiveMetadataBanner, MetadataBatchDialog, needsMetadata } from '@/components/metadata/MetadataBatchDialog';
 import { ActiveTranslationsBanner } from '@/components/translation/TranslationJobsPanel';
 import { PageHeader, SectionHeader } from '@/components/layout/PageHeader';
+import { HomeHero } from '@/components/home/HomeHero';
 import { useLibrary } from '@/library/LibraryContext';
 import {
   filterBooks,
+  filterBooksByRating,
   getContinueReading,
   getFavorites,
   getLibraryStats,
@@ -24,9 +26,12 @@ import {
 import {
   LIBRARY_FILTERS,
   LIBRARY_FILTER_LABELS,
+  LIBRARY_RATING_FILTERS,
+  LIBRARY_RATING_FILTER_LABELS,
   LIBRARY_SORT_LABELS,
   LIBRARY_SORTS,
   type LibraryFilter,
+  type LibraryRatingFilter,
   type LibrarySort,
   type LibraryView,
 } from '@/models';
@@ -86,7 +91,7 @@ function LibrarySkeleton() {
 
 export function LibraryScreen() {
   const library = useLibrary();
-  const { status, error, books, collections, authorsById, tagsById, tags, progressByBookId, reload, loadDemo, removeDemo } = library;
+  const { status, error, books, collections, authorsById, tagsById, tags, progressByBookId, ratingsByBookId, reload, loadDemo, removeDemo } = library;
   const { series, workSeries } = library;
   const { preferences, updatePreferences } = usePreferences();
   const { toast } = useToast();
@@ -97,6 +102,7 @@ export function LibraryScreen() {
   const [batchOpen, setBatchOpen] = useState(false);
   const [onlyMissing, setOnlyMissing] = useState(false);
   const [tagFilter, setTagFilter] = useState<string>('all');
+  const [ratingFilter, setRatingFilter] = useState<LibraryRatingFilter>('all');
   const [busyDemo, setBusyDemo] = useState(false);
 
   const lookup = useMemo(() => ({ authorsById, tagsById }), [authorsById, tagsById]);
@@ -105,8 +111,8 @@ export function LibraryScreen() {
   const recentlyAdded = useMemo(() => getRecentlyAdded(books, 8), [books]);
   const favorites = useMemo(() => getFavorites(books), [books]);
   const sorted = useMemo(
-    () => sortBooks(books, preferences.librarySort, lookup, progressByBookId),
-    [books, preferences.librarySort, lookup, progressByBookId],
+    () => sortBooks(books, preferences.librarySort, lookup, progressByBookId, ratingsByBookId),
+    [books, preferences.librarySort, lookup, progressByBookId, ratingsByBookId],
   );
   const filterCounts = useMemo(() => {
     const counts: Record<LibraryFilter, number> = { all: 0, reading: 0, unread: 0, finished: 0, favorites: 0 };
@@ -124,8 +130,9 @@ export function LibraryScreen() {
     const base = filterBooks(sorted, filter, progressByBookId)
       .filter((book) => matchesFormatFilter(book, formatFilter))
       .filter((book) => !onlyMissing || needsMetadata(book));
-    return filterBooksByTag(base, tagFilter === 'all' ? null : tagFilter);
-  }, [sorted, filter, progressByBookId, formatFilter, onlyMissing, tagFilter]);
+    const byRating = filterBooksByRating(base, ratingFilter, ratingsByBookId);
+    return filterBooksByTag(byRating, tagFilter === 'all' ? null : tagFilter);
+  }, [sorted, filter, progressByBookId, formatFilter, onlyMissing, ratingFilter, ratingsByBookId, tagFilter]);
   const missingCount = useMemo(() => books.filter(needsMetadata).length, [books]);
   const seriesCards = useMemo(() => {
     const cards: Array<{ id: string; name: string; authorName?: string; label: string; countText: string; books: Book[] }> = [];
@@ -189,6 +196,7 @@ export function LibraryScreen() {
     return (
       <>
         <PageHeader eyebrow={copy.meta.tagline} title={copy.library.title} subtitle="Todavía no hay libros en este dispositivo." />
+        <HomeHero />
         <section className="library-empty" aria-labelledby="empty-title">
           <EmptyShelf className="library-empty__art" />
           <div className="library-empty__copy">
@@ -250,6 +258,8 @@ export function LibraryScreen() {
           </>
         }
       />
+
+      <HomeHero />
 
       <ActiveTranslationsBanner />
       <ActiveMetadataBanner onOpen={() => setBatchOpen(true)} />
@@ -365,6 +375,13 @@ export function LibraryScreen() {
               onChange={(value) => setTagFilter(value)}
             />
             <Select
+              ariaLabel="Filtrar por valoración"
+              size="sm"
+              value={ratingFilter}
+              options={LIBRARY_RATING_FILTERS.map((value) => ({ value, label: LIBRARY_RATING_FILTER_LABELS[value] }))}
+              onChange={(value) => setRatingFilter(value as LibraryRatingFilter)}
+            />
+            <Select
               ariaLabel="Ordenar la biblioteca"
               size="sm"
               value={preferences.librarySort}
@@ -394,6 +411,7 @@ export function LibraryScreen() {
                   setFormatFilter('all');
                   setOnlyMissing(false);
                   setTagFilter('all');
+                  setRatingFilter('all');
                 }}
               >
                 Ver todos

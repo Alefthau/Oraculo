@@ -66,7 +66,10 @@ describe('repositorios de la biblioteca', () => {
   it('el progreso se indexa por libro y se puede actualizar o borrar', async () => {
     const [first, second] = buildDemoLibrary().progress;
     await progressRepository.saveMany([first, second]);
-    expect(await progressRepository.get(first.bookId)).toEqual(first);
+    const stored = await progressRepository.get(first.bookId);
+    expect(stored).toMatchObject(first);
+    expect(stored?.profileId).toBe('default');
+    expect(stored?.id).toBe(`default:${first.bookId}`);
 
     await progressRepository.save({ ...first, percentage: 80 });
     expect((await progressRepository.get(first.bookId))?.percentage).toBe(80);

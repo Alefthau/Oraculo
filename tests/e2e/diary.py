@@ -194,7 +194,7 @@ def test_desktop(browser: Browser) -> None:
     side_items = page.locator(".side-nav__link")
     labels = [label.strip() for label in side_items.all_inner_texts()]
     check(labels[:5] == ["Biblioteca", "Diario", "Colecciones", "Fuentes", "Traducciones"], f"La barra lateral muestra Diario como segunda sección ({labels[:5]})")
-    check(text_of(page, ".sidebar__version") == "Pliego 0.15.0", f"El pie de la barra lateral dice «Pliego 0.15.0» ({text_of(page, '.sidebar__version')})")
+    check(text_of(page, ".sidebar__version") == "Pliego 0.16.0", f"El pie de la barra lateral dice «Pliego 0.16.0» ({text_of(page, '.sidebar__version')})")
     check(page.locator(".bottom-nav").is_hidden(), "En escritorio la barra inferior está oculta")
 
     # 1. Estado vacío cuidado.

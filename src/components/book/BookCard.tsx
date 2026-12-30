@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Heart, Languages } from 'lucide-react';
+import { Heart, Languages, Star } from 'lucide-react';
 import type { Book } from '@/models';
 import { ROUTES } from '@/navigation/routes';
 import { useLibrary } from '@/library/LibraryContext';
@@ -24,12 +24,13 @@ interface BookCardProps {
 
 /** Tarjeta de libro para la cuadrícula de la biblioteca. */
 export function BookCard({ book, showProgress = true }: BookCardProps) {
-  const { progressByBookId, toggleFavorite } = useLibrary();
+  const { progressByBookId, ratingsByBookId, toggleFavorite } = useLibrary();
   const queue = useTranslationQueue();
   const lookup = useLookup();
   const { toast } = useToast();
   const authorLine = getAuthorLine(book, lookup);
   const percent = getBookProgressPercent(book, progressByBookId);
+  const rating = ratingsByBookId[book.id] ?? 0;
   const translating = activeJobForBook(queue.jobs, book.id);
 
   const handleFavorite = async () => {
@@ -53,6 +54,12 @@ export function BookCard({ book, showProgress = true }: BookCardProps) {
           <h3 className="book-card__title">{book.title}</h3>
           <p className="book-card__author">{authorLine}</p>
           <SeriesBadge book={book} linkToSeries={false} className="book-card__series" />
+          {rating > 0 && (
+            <span className="book-card__rating" data-testid="book-card-rating" aria-label={`Valoración: ${rating} de 5 estrellas`}>
+              <Star size={13} aria-hidden="true" />
+              {rating}
+            </span>
+          )}
           {translating && (
             <p className="book-card__translating" data-testid="book-translating">
               <Languages size={12} aria-hidden="true" />
@@ -114,11 +121,12 @@ export function ContinueCard({
 
 /** Fila compacta para la vista de lista. */
 export function BookRow({ book, showProgress = true }: BookCardProps) {
-  const { progressByBookId, authorsById, tagsById } = useLibrary();
+  const { progressByBookId, ratingsByBookId, authorsById, tagsById } = useLibrary();
   const queue = useTranslationQueue();
   const lookup: LibraryLookup = { authorsById, tagsById };
   const authorLine = getAuthorLine(book, lookup);
   const percent = getBookProgressPercent(book, progressByBookId);
+  const rating = ratingsByBookId[book.id] ?? 0;
   const translating = activeJobForBook(queue.jobs, book.id);
   return (
     <article className="book-row">
@@ -133,6 +141,12 @@ export function BookRow({ book, showProgress = true }: BookCardProps) {
             {book.isDemo && <span className="book-row__demo"> · Demo</span>}
           </p>
           <SeriesBadge book={book} linkToSeries={false} className="book-row__series" />
+          {rating > 0 && (
+            <span className="book-row__rating" data-testid="book-row-rating" aria-label={`Valoración: ${rating} de 5 estrellas`}>
+              <Star size={14} aria-hidden="true" />
+              {rating}
+            </span>
+          )}
         </div>
         <div className="book-row__status">
           <span className="book-row__status-text">

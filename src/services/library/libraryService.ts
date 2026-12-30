@@ -7,14 +7,25 @@ import {
   type Annotation,
   clampPercentage,
   type Book,
+  type BookRating,
   type Collection,
   type GlossaryEntry,
   type LibrarySource,
+  type Quote,
+  type QuoteCandidate,
+  type QuotePhrase,
+  type QuoteSource,
   type ReadingProgress,
   type ReadingStatus,
   type Tag,
   type TranslationSegment,
+  QUOTE_TEXT_MAX,
+  normalizeRating,
+  progressKey,
+  ratingKey,
 } from '@/models';
+import { getActiveProfileId, resetActiveProfile } from '@/profiles/activeProfile';
+import { ensureDefaultProfile } from '@/services/profiles/profileService';
 import {
   annotationsRepository,
   authorsRepository,
@@ -27,6 +38,9 @@ import {
   loadLibrarySnapshot,
   metadataJobsRepository,
   progressRepository,
+  quoteCandidatesRepository,
+  quotesRepository,
+  ratingsRepository,
   sourcesRepository,
   tagsRepository,
   translationBlocksRepository,
@@ -79,10 +93,10 @@ async function ensureLocalSource(): Promise<LibrarySource> {
   return source;
 }
 
-/** Carga la biblioteca completa (crea la fuente local si aún no existe). */
-export async function fetchLibrary(): Promise<LibrarySnapshot> {
+/** Carga la biblioteca completa del perfil activo (crea la fuente local si aún no existe). */
+export async function fetchLibrary(profileId: string = getActiveProfileId()): Promise<LibrarySnapshot> {
   await ensureLocalSource();
-  return loadLibrarySnapshot();
+  return loadLibrarySnapshot(profileId);
 }
 
 export async function saveBook(book: Book): Promise<Book> {
@@ -106,9 +120,12 @@ export async function setReadingStatus(
 ): Promise<{ book: Book; progress: ReadingProgress }> {
   const now = nowIso();
   const updatedBook: Book = { ...book, readingStatus: status, updatedAt: now };
-  const base: ReadingProgress = progress ?? { bookId: book.id, percentage: 0, lastOpenedAt: now };
+  const profileId = progress?.profileId || getActiveProfileId();
+  const base: ReadingProgress = progress ?? { bookId: book.id, profileId, percentage: 0, lastOpenedAt: now };
   const nextProgress: ReadingProgress = {
     ...base,
+    id: progressKey(profileId, book.id),
+    profileId,
     percentage: status === 'finished' ? 100 : status === 'unread' ? 0 : clampPercentage(base.percentage),
     lastOpenedAt: now,
   };
@@ -191,8 +208,11 @@ export async function saveReadingProgress(
 ): Promise<{ book: Book; progress: ReadingProgress }> {
   const now = nowIso();
   const percentage = roundReadingPercentage(input.percentage);
+  const profileId = previous?.profileId || getActiveProfileId();
   const progress: ReadingProgress = {
+    id: progressKey(profileId, book.id),
     bookId: book.id,
+    profileId,
     percentage,
     locator: input.locator,
     chapter: input.chapter,
@@ -241,6 +261,7 @@ export async function createAnnotation(input: AnnotationInput): Promise<Annotati
   const annotation: Annotation = {
     id: newId('ann'),
     bookId: input.bookId,
+    profileId: getActiveProfileId(),
     type: input.type,
     locator: input.locator,
     quote: input.quote?.trim() || undefined,
@@ -311,7 +332,11 @@ export async function removeBook(bookId: string): Promise<void> {
   if (convertedFileRef && convertedFileRef !== book?.fileRef) {
     await filesRepository.remove(convertedFileRef);
   }
-  await progressRepository.remove(bookId);
+  // El progreso, las citas y las valoraciones de todos los perfiles se van con el libro.
+  await progressRepository.removeByBook(bookId);
+  for (const quote of await quotesRepository.getByBook(bookId)) await quotesRepository.remove(quote.id);
+  for (const rating of await ratingsRepository.getByBook(bookId)) await ratingsRepository.remove(rating.profileId, rating.bookId);
+  await quoteCandidatesRepository.remove(bookId);
   // Metadatos (v6): la procedencia de campos, los identificadores externos,
   // los trabajos en cola y el vínculo con la serie del libro se van con él.
   for (const source of await fieldSourcesRepository.getByBook(bookId)) await fieldSourcesRepository.remove(source.id);
@@ -338,8 +363,8 @@ export async function loadDemoLibrary(now: Date = new Date()): Promise<LibrarySn
   await tagsRepository.saveMany(demo.tags);
   await booksRepository.saveMany(demo.books);
   await collectionsRepository.saveMany(demo.collections);
-  await progressRepository.saveMany(demo.progress);
-  return loadLibrarySnapshot();
+  await progressRepository.saveMany(demo.progress, getActiveProfileId());
+  return loadLibrarySnapshot(getActiveProfileId());
 }
 
 /** Retira solo los registros de demostración; conserva el resto de la biblioteca. */
@@ -351,7 +376,10 @@ export async function removeDemoLibrary(): Promise<LibrarySnapshot> {
   );
 
   for (const book of snapshot.books.filter((item) => item.isDemo || isDemoId(item.id))) {
-    await progressRepository.remove(book.id);
+    await progressRepository.removeByBook(book.id);
+    for (const quote of await quotesRepository.getByBook(book.id)) await quotesRepository.remove(quote.id);
+    for (const rating of await ratingsRepository.getByBook(book.id)) await ratingsRepository.remove(rating.profileId, rating.bookId);
+    await quoteCandidatesRepository.remove(book.id);
     await booksRepository.remove(book.id);
   }
   for (const annotation of snapshot.annotations.filter((item) => demoBookIds.has(item.bookId))) {
@@ -372,11 +400,126 @@ export async function removeDemoLibrary(): Promise<LibrarySnapshot> {
   return loadLibrarySnapshot();
 }
 
-/** Borra todos los datos locales (biblioteca, progreso, ajustes) y recrea la fuente local. */
+/** Borra todos los datos locales (biblioteca, perfiles, progreso, ajustes) y recrea la fuente local y el perfil por defecto. */
 export async function clearEverything(): Promise<LibrarySnapshot> {
   await clearLibraryData();
+  resetActiveProfile();
+  await ensureDefaultProfile();
   await ensureLocalSource();
-  return loadLibrarySnapshot();
+  return loadLibrarySnapshot(getActiveProfileId());
+}
+
+// ----------------------------------------------------- citas y valoraciones ---
+/** Limpia el texto de una cita: espacios simples y longitud máxima. */
+export function cleanQuoteText(raw: string): string {
+  return String(raw ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, QUOTE_TEXT_MAX);
+}
+
+export interface QuoteInput {
+  bookId: string;
+  text: string;
+  source?: QuoteSource;
+  locator?: string;
+  chapter?: string;
+  percentage?: number;
+  page?: number;
+}
+
+/** Guarda una cita del libro para un perfil (por defecto, el activo). No duplica el mismo texto. */
+export async function createQuote(input: QuoteInput, profileId: string = getActiveProfileId()): Promise<Quote> {
+  const text = cleanQuoteText(input.text);
+  if (!text) throw new Error('La cita no puede estar vacía.');
+  const existing = (await quotesRepository.getByProfile(profileId)).find(
+    (quote) => quote.bookId === input.bookId && quote.text === text,
+  );
+  if (existing) return existing;
+  const now = nowIso();
+  const quote: Quote = {
+    id: newId('quote'),
+    bookId: input.bookId,
+    profileId,
+    text,
+    source: input.source ?? 'manual',
+    createdAt: now,
+  };
+  if (input.locator) quote.locator = input.locator;
+  if (input.chapter?.trim()) quote.chapter = input.chapter.trim();
+  if (input.percentage != null) quote.percentage = roundReadingPercentage(input.percentage);
+  if (input.page != null && Number.isFinite(input.page) && input.page > 0) quote.page = Math.round(input.page);
+  await quotesRepository.save(quote);
+  return quote;
+}
+
+/** Edita el texto de una cita guardada. */
+export async function updateQuote(quote: Quote, text: string): Promise<Quote> {
+  const clean = cleanQuoteText(text);
+  if (!clean) throw new Error('La cita no puede estar vacía.');
+  const updated: Quote = { ...quote, text: clean, updatedAt: nowIso() };
+  await quotesRepository.save(updated);
+  return updated;
+}
+
+export async function deleteQuote(quoteId: string): Promise<void> {
+  await quotesRepository.remove(quoteId);
+}
+
+/** Guarda la valoración (1–5 estrellas) de un libro para un perfil. */
+export async function saveBookRating(
+  bookId: string,
+  rating: number,
+  profileId: string = getActiveProfileId(),
+): Promise<BookRating> {
+  const value = normalizeRating(rating);
+  if (value == null) throw new Error('La valoración debe estar entre 1 y 5 estrellas.');
+  const now = nowIso();
+  const existing = await ratingsRepository.get(profileId, bookId);
+  const record: BookRating = {
+    id: ratingKey(profileId, bookId),
+    bookId,
+    profileId,
+    rating: value,
+    createdAt: existing?.createdAt ?? now,
+    updatedAt: now,
+  };
+  await ratingsRepository.save(record);
+  return record;
+}
+
+/** Quita la valoración de un libro para un perfil. */
+export async function removeBookRating(bookId: string, profileId: string = getActiveProfileId()): Promise<void> {
+  await ratingsRepository.remove(profileId, bookId);
+}
+
+/** Fija o quita (null) la valoración de un libro para el perfil indicado. */
+export async function setBookRating(
+  bookId: string,
+  rating: number | null,
+  profileId: string = getActiveProfileId(),
+): Promise<BookRating | null> {
+  if (rating == null) {
+    await removeBookRating(bookId, profileId);
+    return null;
+  }
+  return saveBookRating(bookId, rating, profileId);
+}
+
+/** Guarda en caché las frases candidatas extraídas del texto de un libro. */
+export async function saveQuoteCandidates(bookId: string, phrases: QuotePhrase[]): Promise<QuoteCandidate> {
+  const record: QuoteCandidate = {
+    id: bookId,
+    bookId,
+    phrases: phrases.filter((phrase) => phrase.text.trim()).slice(0, 60),
+    createdAt: nowIso(),
+  };
+  await quoteCandidatesRepository.save(record);
+  return record;
+}
+
+export function getQuoteCandidates(bookId: string): Promise<QuoteCandidate | undefined> {
+  return quoteCandidatesRepository.get(bookId);
 }
 
 // ------------------------------------------------------------- glosario ---

@@ -9,6 +9,7 @@ import {
   Palette,
   RefreshCw,
   ShieldCheck,
+  Users,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -17,6 +18,7 @@ export const SETTINGS_SECTION_IDS = [
   'apariencia',
   'lectura',
   'biblioteca',
+  'usuarios',
   'fuentes',
   'nube',
   'sincronizacion',
@@ -39,6 +41,7 @@ export const SETTINGS_SECTIONS: SettingsSectionInfo[] = [
   { id: 'apariencia', label: 'Apariencia', summary: 'Tema, color y movimiento', icon: Palette },
   { id: 'lectura', label: 'Lectura', summary: 'Tipografía, tamaño y márgenes', icon: BookOpenText },
   { id: 'biblioteca', label: 'Biblioteca', summary: 'Vista, orden y progreso', icon: LibraryBig },
+  { id: 'usuarios', label: 'Usuarios', summary: 'Perfiles locales y datos por lector', icon: Users },
   { id: 'fuentes', label: 'Fuentes', summary: 'Conectores y estado', icon: Cloud },
   { id: 'nube', label: 'Nube', summary: 'Google Drive y Box: credenciales y conexión', icon: CloudCog },
   { id: 'sincronizacion', label: 'Sincronización', summary: 'Entre dispositivos y copias', icon: RefreshCw },

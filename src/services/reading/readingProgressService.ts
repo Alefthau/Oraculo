@@ -9,6 +9,7 @@
  */
 import type { ReadingProgress } from '@/models';
 import { progressRepository } from '@/storage/repositories';
+import { getActiveProfileId } from '@/profiles/activeProfile';
 
 const MIRROR_PREFIX = 'folio.reader.progress.';
 /** Tiempo sin cambios de posición antes de escribir en IndexedDB. */
@@ -31,14 +32,14 @@ export interface ProgressMirror extends ProgressSnapshot {
   at: string;
 }
 
-function mirrorKey(bookId: string): string {
-  return `${MIRROR_PREFIX}${bookId}`;
+function mirrorKey(bookId: string, profileId: string): string {
+  return `${MIRROR_PREFIX}${profileId}:${bookId}`;
 }
 
 /** Lee el espejo de localStorage (null si no existe o está corrupto). */
-export function readProgressMirror(bookId: string): ProgressMirror | null {
+export function readProgressMirror(bookId: string, profileId: string = getActiveProfileId()): ProgressMirror | null {
   try {
-    const raw = window.localStorage.getItem(mirrorKey(bookId));
+    const raw = window.localStorage.getItem(mirrorKey(bookId, profileId));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<ProgressMirror>;
     if (typeof parsed.locator !== 'string' || !parsed.locator) return null;
@@ -58,17 +59,17 @@ export function readProgressMirror(bookId: string): ProgressMirror | null {
   }
 }
 
-export function writeProgressMirror(entry: ProgressMirror): void {
+export function writeProgressMirror(entry: ProgressMirror, profileId: string = getActiveProfileId()): void {
   try {
-    window.localStorage.setItem(mirrorKey(entry.bookId), JSON.stringify(entry));
+    window.localStorage.setItem(mirrorKey(entry.bookId, profileId), JSON.stringify(entry));
   } catch {
     // Sin localStorage (modo privado estricto o cuota llena): el progreso sigue yendo a IndexedDB.
   }
 }
 
-export function clearProgressMirror(bookId: string): void {
+export function clearProgressMirror(bookId: string, profileId: string = getActiveProfileId()): void {
   try {
-    window.localStorage.removeItem(mirrorKey(bookId));
+    window.localStorage.removeItem(mirrorKey(bookId, profileId));
   } catch {
     // Nada que borrar.
   }
@@ -108,14 +109,14 @@ export function resolveResumePoint(progress: ReadingProgress | undefined, mirror
 }
 
 /** Carga el progreso guardado y el espejo, y devuelve el punto de reanudación. */
-export async function loadResumePoint(bookId: string): Promise<ResumePoint> {
+export async function loadResumePoint(bookId: string, profileId: string = getActiveProfileId()): Promise<ResumePoint> {
   let progress: ReadingProgress | undefined;
   try {
-    progress = await progressRepository.get(bookId);
+    progress = await progressRepository.get(bookId, profileId);
   } catch {
     progress = undefined;
   }
-  return resolveResumePoint(progress, readProgressMirror(bookId));
+  return resolveResumePoint(progress, readProgressMirror(bookId, profileId));
 }
 
 export interface ProgressWriter {
