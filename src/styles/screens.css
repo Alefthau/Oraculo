@@ -4507,3 +4507,76 @@ a.collection-card--compact:hover .cover-stack__item--2 {
   line-height: 1.45;
   color: var(--ink-3);
 }
+
+/* Widgets de la pantalla de inicio de Android (Ajustes › Información) */
+.android-widgets {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.android-widgets__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.android-widgets__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.android-widgets__text {
+  min-width: 0;
+}
+.android-widgets__name {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.android-widgets__desc {
+  margin-top: 3px;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.android-widgets__item .btn {
+  flex: none;
+}
+.android-widgets__steps {
+  padding: 13px 14px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.android-widgets__steps-title {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.android-widgets__steps-text {
+  margin-top: 4px;
+  font-size: 0.8rem;
+  line-height: 1.58;
+  color: var(--ink-2);
+}
+.android-widgets__note {
+  font-size: 0.78rem;
+  line-height: 1.55;
+  color: var(--ink-3);
+}
+@media (max-width: 520px) {
+  .android-widgets__item {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .android-widgets__item .btn {
+    width: 100%;
+  }
+}

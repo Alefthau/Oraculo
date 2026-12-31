@@ -214,6 +214,31 @@
   font-size: 0.78rem;
   color: var(--ink-3);
 }
+.folder-import__progress-path {
+  margin: 0;
+  font-size: 0.74rem;
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+.folder-import__bar.is-indeterminate > span {
+  width: 38% !important;
+  animation: folder-import-indeterminate 1.15s ease-in-out infinite;
+}
+@keyframes folder-import-indeterminate {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(280%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .folder-import__bar.is-indeterminate > span {
+    width: 100% !important;
+    animation: none;
+    opacity: 0.6;
+  }
+}
 .folder-import__error {
   display: flex;
   align-items: flex-start;
@@ -242,6 +267,12 @@
 .folder-import__folder {
   margin: 0;
   font-size: 0.86rem;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.folder-import__books {
+  margin: 0;
+  font-size: 0.84rem;
   line-height: 1.5;
   color: var(--ink-2);
 }

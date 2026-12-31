@@ -6,6 +6,12 @@ import { newId } from '@/utils/id';
 import { normalizeText } from '@/services/metadata/normalize';
 import { diaryPlainText, isDiaryContentEmpty, sanitizeDiaryHtml } from './sanitize';
 
+/** Evento global para que los widgets (y otras vistas) se enteren de cambios del diario. */
+export const DIARY_CHANGED_EVENT = 'pliego:diary-changed';
+function notifyDiaryChanged(): void {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(DIARY_CHANGED_EVENT));
+}
+
 /** Limpia el título: espacios simples y longitud máxima. */
 export function cleanDiaryTitle(raw: string): string {
   return String(raw ?? '')
@@ -48,6 +54,7 @@ export async function createDiaryEntry(input: DiaryEntryInput, now: () => Date =
     updatedAt: timestamp,
   };
   await diaryRepository.save(entry);
+  notifyDiaryChanged();
   return entry;
 }
 /**
@@ -66,10 +73,12 @@ export async function saveDiaryEntry(id: string, input: DiaryEntryInput, now: ()
     updatedAt: now().toISOString(),
   };
   await diaryRepository.save(next);
+  notifyDiaryChanged();
   return next;
 }
 export async function deleteDiaryEntry(id: string): Promise<void> {
   await diaryRepository.remove(id);
+  notifyDiaryChanged();
 }
 /** ¿Hay algo escrito? (título o texto o casillas). */
 export function isDiaryEntryEmpty(input: DiaryEntryInput): boolean {

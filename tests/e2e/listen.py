@@ -155,7 +155,7 @@ FAKE_ANDROID_BRIDGE = """
 (() => {
   const state = { calls: [], stops: 0, screenOn: [], reject: false };
   window.PliegoAndroid = {
-    version: () => '0.17.0',
+    version: () => '0.18.0',
     setTheme: () => {},
     saveFile: () => JSON.stringify({ ok: true, name: 'archivo' }),
     openExternal: () => true,
@@ -377,7 +377,7 @@ def test_web(browser: Browser) -> None:
     page.wait_for_selector(".library-empty", timeout=10000)
     import_files(page, ["cuaderno-de-faros.epub", "epub2-con-ncx.epub"])
     finish_import(page)
-    check(page.locator(".sidebar__version").inner_text().strip() == "Pliego 0.17.0", "El pie de la barra lateral muestra «Pliego 0.17.0»")
+    check(page.locator(".sidebar__version").inner_text().strip() == "Pliego 0.18.0", "El pie de la barra lateral muestra «Pliego 0.18.0»")
     open_book_from_library(page, "Cuaderno de faros")
     page.locator(".detail__actions--primary button").first.click()
     wait_reader(page)

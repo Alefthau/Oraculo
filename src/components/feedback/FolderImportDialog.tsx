@@ -10,14 +10,54 @@ import { useFolderImport, type FolderImportState } from './useFolderImport';
 /** Bloque de progreso mientras se recorre o importa la carpeta. */
 export function FolderImportProgressView({ state }: { state: FolderImportState }) {
   if (state.status === 'picking') {
+    const download = state.download;
+    if (download) {
+      const percent = download.total > 0 ? Math.min(100, Math.round((download.done / download.total) * 100)) : 0;
+      return (
+        <div className="folder-import__progress" role="status" aria-live="polite" data-testid="folder-progress" data-phase="fetching">
+          <div className="folder-import__progress-head">
+            <LoaderCircle size={17} className="spin" aria-hidden="true" />
+            <span>
+              Preparando archivos de la carpeta… {download.done} de {download.total}
+            </span>
+            <span className="folder-import__progress-count">{percent} %</span>
+          </div>
+          <div className="folder-import__bar" aria-hidden="true">
+            <span style={{ width: `${percent}%` }} />
+          </div>
+          <p className="folder-import__progress-meta" data-testid="folder-fetch-counts">
+            {download.done} de {download.total} archivos listos{download.path ? ` · ${download.path}` : ''}
+          </p>
+        </div>
+      );
+    }
     return (
       <div className="folder-import__status" role="status" aria-live="polite" data-testid="folder-progress">
         <LoaderCircle size={18} className="spin" aria-hidden="true" />
-        <span>
-          {state.download
-            ? `Preparando archivos de la carpeta… ${state.download.done} de ${state.download.total}`
-            : 'Abriendo el selector de carpetas…'}
-        </span>
+        <span>Abriendo el selector de carpetas…</span>
+      </div>
+    );
+  }
+  if (state.status === 'scanning') {
+    const scan = state.scan;
+    const folders = scan?.folders ?? 0;
+    const files = scan?.files ?? 0;
+    const books = scan?.books ?? 0;
+    return (
+      <div className="folder-import__progress" role="status" aria-live="polite" data-testid="folder-progress" data-phase="scanning">
+        <div className="folder-import__progress-head">
+          <LoaderCircle size={17} className="spin" aria-hidden="true" />
+          <span>Buscando libros en la carpeta y subcarpetas…</span>
+          <span className="folder-import__progress-count">{books} libros</span>
+        </div>
+        <div className="folder-import__bar is-indeterminate" aria-hidden="true">
+          <span />
+        </div>
+        <p className="folder-import__progress-meta" data-testid="folder-scan-counts">
+          {folders} {folders === 1 ? 'carpeta' : 'carpetas'} · {files} {files === 1 ? 'archivo revisado' : 'archivos revisados'} ·{' '}
+          {books} {books === 1 ? 'libro encontrado' : 'libros encontrados'}
+        </p>
+        {scan?.path && <p className="folder-import__progress-path">{scan.path}</p>}
       </div>
     );
   }
@@ -26,24 +66,35 @@ export function FolderImportProgressView({ state }: { state: FolderImportState }
     const total = progress?.total ?? 0;
     const index = progress?.index ?? 0;
     const percent = total > 0 ? Math.min(100, Math.round((index / total) * 100)) : 0;
+    const folders = progress?.folders ?? 0;
+    const books = progress?.books ?? total;
+    const reviewed = progress?.reviewed ?? progress?.total ?? 0;
     return (
-      <div className="folder-import__progress" role="status" aria-live="polite" data-testid="folder-progress">
+      <div
+        className="folder-import__progress"
+        role="status"
+        aria-live="polite"
+        data-testid="folder-progress"
+        data-phase={state.status}
+      >
         <div className="folder-import__progress-head">
           <LoaderCircle size={17} className="spin" aria-hidden="true" />
           <span>
             {state.status === 'walking'
-              ? 'Recorriendo la carpeta y sus subcarpetas…'
+              ? 'Buscando libros en la carpeta y subcarpetas…'
               : `Importando ${Math.min(index + 1, Math.max(total, 1))} de ${total}${progress?.fileName ? ` · ${progress.fileName}` : ''}`}
           </span>
-          <span className="folder-import__progress-count">{percent} %</span>
+          <span className="folder-import__progress-count">{state.status === 'walking' ? `${books} libros` : `${percent} %`}</span>
         </div>
-        <div className="folder-import__bar" aria-hidden="true">
+        <div className={cn('folder-import__bar', state.status === 'walking' && 'is-indeterminate')} aria-hidden="true">
           <span style={{ width: `${percent}%` }} />
         </div>
         {progress && (
-          <p className="folder-import__progress-meta">
-            {progress.imported} añadidos · {progress.duplicates} duplicados · {progress.unsupported} no admitidos ·{' '}
-            {progress.errors} con error
+          <p className="folder-import__progress-meta" data-testid="folder-import-counts">
+            {folders > 0 ? `${folders} ${folders === 1 ? 'carpeta' : 'carpetas'} · ` : ''}
+            {reviewed} {reviewed === 1 ? 'archivo revisado' : 'archivos revisados'} · {books}{' '}
+            {books === 1 ? 'libro encontrado' : 'libros encontrados'} · {progress.imported} añadidos · {progress.duplicates}{' '}
+            duplicados · {progress.unsupported} no admitidos · {progress.errors} con error
           </p>
         )}
       </div>
@@ -94,12 +145,29 @@ export function FolderImportSummaryView({ summary }: { summary: FolderImportSumm
           <>
             Carpeta <strong>«{summary.folderName}»</strong>: {summary.total}{' '}
             {summary.total === 1 ? 'archivo encontrado' : 'archivos encontrados'}
+            {summary.folders !== undefined && summary.folders > 0
+              ? ` en ${summary.folders} ${summary.folders === 1 ? 'carpeta' : 'carpetas'} (incluidas subcarpetas)`
+              : ''}
             {summary.ignored > 0
               ? ` · ${summary.ignored === 1 ? '1 oculto o del sistema ignorado' : `${summary.ignored} ocultos o del sistema ignorados`}`
               : ''}.
           </>
         ) : (
           <>Se encontraron {summary.total} archivos.</>
+        )}
+      </p>
+      <p className="folder-import__books" data-testid="folder-books-found">
+        {summary.supported === 0 ? (
+          <>
+            No se encontraron libros en la carpeta ni en sus subcarpetas ({summary.total}{' '}
+            {summary.total === 1 ? 'archivo revisado' : 'archivos revisados'}). Formatos admitidos: EPUB, PDF, TXT, MD, FB2,
+            CBZ, CBR, DOCX y RTF.
+          </>
+        ) : (
+          <>
+            <strong>{summary.supported}</strong> {summary.supported === 1 ? 'libro encontrado' : 'libros encontrados'} en la
+            carpeta y subcarpetas; <strong>{summary.imported}</strong> {summary.imported === 1 ? 'añadido' : 'añadidos'}.
+          </>
         )}
       </p>
       <div className="folder-import__stats">

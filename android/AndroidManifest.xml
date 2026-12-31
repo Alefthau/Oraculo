@@ -6,8 +6,8 @@
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.alefthau.pliego"
-    android:versionCode="500"
-    android:versionName="0.5.0">
+    android:versionCode="1800"
+    android:versionName="0.18.0">
 
     <!-- Android 8.0 (API 26): Web Crypto (AES-GCM/PBKDF2) y WebView moderno asegurados -->
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35" />
@@ -35,12 +35,61 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|fontScale"
             android:enableOnBackInvokedCallback="false"
             android:exported="true"
-            android:launchMode="singleTask"
+            android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Widgets de la pantalla de inicio: leen los datos copiados por la app. -->
+        <receiver
+            android:name=".NowReadingWidget"
+            android:exported="true"
+            android:label="@string/widget_now_reading_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_now_reading_info" />
+        </receiver>
+
+        <receiver
+            android:name=".LatestDiaryWidget"
+            android:exported="true"
+            android:label="@string/widget_diary_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_diary_info" />
+        </receiver>
+
+        <receiver
+            android:name=".LatestNotesWidget"
+            android:exported="true"
+            android:label="@string/widget_notes_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_notes_info" />
+        </receiver>
+
+        <receiver
+            android:name=".TopRatedWidget"
+            android:exported="true"
+            android:label="@string/widget_top_rated_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_top_rated_info" />
+        </receiver>
     </application>
 </manifest>

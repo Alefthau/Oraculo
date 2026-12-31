@@ -2,6 +2,7 @@ import { HashRouter } from 'react-router-dom';
 import { ToastProvider } from '@/components/ui/Toast';
 import { TranslationNotice } from '@/components/translation/TranslationNotice';
 import { DesktopImportBridge } from '@/desktop/DesktopImportBridge';
+import { AndroidWidgetsSync } from '@/android/AndroidWidgetsSync';
 import { LibraryProvider } from '@/library/LibraryContext';
 import { ProfilesProvider } from '@/profiles/ProfilesContext';
 import { AppRoutes } from '@/navigation/AppRouter';
@@ -32,6 +33,7 @@ export function App() {
                 <TranslationNotice />
                 <PwaUpdater />
                 <DesktopImportBridge />
+                <AndroidWidgetsSync />
               </HashRouter>
             </LibraryProvider>
           </ToastProvider>

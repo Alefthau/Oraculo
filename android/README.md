@@ -5,7 +5,7 @@ La app Android de Pliego es un **contenedor WebView** de la misma PWA que se pub
 - **Descarga fija**: <https://github.com/Alefthau/Oraculo/releases/latest/download/Pliego.apk>
 - **Aplicación**: `com.alefthau.pliego` · nombre visible «Pliego»
 - **Requisitos**: Android 8.0 (API 26) o superior · `targetSdk` 35
-- **Versión**: `versionName` y `versionCode` salen de `package.json` (`0.5.0` → código `500`; fórmula `mayor×10000 + menor×100 + parche`)
+- **Versión**: `versionName` y `versionCode` salen de `package.json` (`0.18.0` → código `1800`; fórmula `mayor×10000 + menor×100 + parche`)
 
 ## Cómo instalar en el móvil
 
@@ -25,9 +25,12 @@ Todo el código nativo está en `src/com/alefthau/pliego/`:
   - `openExternal(url)` → abre enlaces `http(s)`, `mailto:` y `tel:` en el navegador o la app correspondiente.
   - `setTheme(tema)` → sincroniza las barras del sistema con el tema activo de la web (claro, sepia u oscuro).
   - `version()` → versión de la app.
-  - `pickFolder()` → abre el selector de carpetas del sistema (`ACTION_OPEN_DOCUMENT_TREE`) para «Añadir una carpeta»; el árbol se recorre con `DocumentsContract` y el resultado vuelve a la web por `window.__pliegoFolderResult`.
+  - `pickFolder()` → abre el selector de carpetas del sistema (`ACTION_OPEN_DOCUMENT_TREE`) para «Añadir una carpeta» y «Revisar una carpeta». El árbol se recorre con `DocumentsContract` en un hilo en segundo plano; el avance llega a la web por `window.__pliegoFolderProgress({folders, files, books, path, done})` y, al terminar, un JSON pequeño `{name, token, writable, total, books, folders}` vuelve por `window.__pliegoFolderResult`. La lista de archivos no viaja entera: la web la pide por páginas de 80 con `listFolderPage(token, offset, count)`, que devuelve `{ok, total, offset, entries:[{path, name, url, size, mime}]}` o `{ok:false, error}`. Desde la 0.18.0 la actividad es `singleTop` (antes `singleTask`), porque con `singleTask` `startActivityForResult` devolvía `RESULT_CANCELED` al instante y el selector de carpetas no entregaba nada.
   - `ttsSpeak(texto, idioma, velocidad)` y `ttsStop()` (0.15.0) → leen el libro en voz alta con el **`TextToSpeech` nativo de Android** (el WebView no siempre ofrece `speechSynthesis`). `ttsSpeak` devuelve `true` si se aceptó y los avisos `start`, `done` y `error` llegan a la web como `window.__pliegoTtsEvent({type, message})` desde un `UtteranceProgressListener`. El manifiesto declara `<queries>` para `android.intent.action.TTS_SERVICE` para encontrar el motor de voz en Android 11+; el idioma se toma del libro (o del dispositivo) y la voz es la del sistema, sin cuentas ni claves. La lectura se detiene en `onPause` y el motor se libera en `onDestroy`.
   - `setKeepScreenOn(activo)` (0.15.0) → `WebView.setKeepScreenOn` para mantener la pantalla encendida mientras se lee (opción «Mantener la pantalla encendida» de los ajustes de lectura, activada por defecto).
+  - `updateWidgets(json)` (0.18.0) → guarda en `filesDir/widgets` la copia local que leen los widgets (JSON con versión 1, «Leyendo ahora», «Último diario», «Últimas notas» y «Mejor valorados», con portadas opcionales en `filesDir/widgets/covers`) y actualiza los widgets colocados. Lo llama la web sola, sin abrir nada, al arrancar y cuando cambian la biblioteca, el progreso de lectura, el diario, las notas o las valoraciones.
+  - `pinWidget(tipo)` (0.18.0) → pide al sistema colocar uno de los cuatro widgets (`nowReading`, `diary`, `notes`, `topRated`) desde Ajustes › Información › «Widgets de la pantalla de inicio».
+- **Widgets de la pantalla de inicio (0.18.0)**: `WidgetProvider.java` (base común: lee la copia local, resuelve portadas y abre la ruta profunda al tocar), `WidgetStore.java` (escritura atómica del JSON y de las portadas) y los cuatro proveedores `NowReadingWidget.java` («Leyendo ahora»: portada, título, autor y barra de progreso; al tocar abre el libro por donde se dejó), `LatestDiaryWidget.java` («Último diario»), `LatestNotesWidget.java` («Últimas notas») y `TopRatedWidget.java` («Mejor valorados»: estrellas). Se declaran en `AndroidManifest.xml` como `<receiver>` con `android.appwidget.action.APPWIDGET_UPDATE` y su `appwidget-provider` en `res/xml/widget_*_info.xml`; los diseños están en `res/layout/widget_*.xml` con los colores de Pliego (crema `#F4EFE6`, verde `#1E5B54`) y un estado vacío propio. Al tocar un widget se abre la app con `EXTRA_ROUTE` (`/read/<id>`, `/diario/<id>`, `/book/<id>`), que `MainActivity` entrega a la web; si la app ya estaba abierta, `onNewIntent` entrega la ruta nueva. Solo existen en el APK: la web y la app de Windows no tienen widgets.
 - **Selector de archivos**: `onShowFileChooser` abre el selector del sistema (`ACTION_OPEN_DOCUMENT`) con los tipos que acepta cada campo (`accept`), admite varios archivos y devuelve los `Uri` a la página; se conserva el permiso persistente para releerlos. Es lo que usan «Añadir libros» (EPUB y PDF) e «Importar» del glosario.
 - **Navegación**: los enlaces externos y las descargas `http(s)` salen al navegador; el botón **atrás** recorre el historial de la app (las rutas van tras `#`) y, si no hay a dónde volver, pide una segunda pulsación en 2 segundos para salir.
 - **Apariencia**: sin barra de título; borde a borde con `WindowInsets` (barras del sistema, recorte de pantalla y teclado, que ajusta el diseño con `adjustResize`); zoom desactivado; user agent normal con el sufijo `PliegoAndroid/<versión>`; tema inicial claro u oscuro según el modo noche del sistema; pantalla de arranque con el color del papel.
@@ -41,12 +44,15 @@ Ajustes mínimos en la web (ninguna función nueva): `src/utils/env.ts` (`isAndr
 android/
 ├─ AndroidManifest.xml        manifiesto (permisos, actividad, tema, icono)
 ├─ build.sh                   compilación sin Gradle (aapt2 → javac → d8 → zipalign → apksigner)
-├─ src/com/alefthau/pliego/   MainActivity.java, AssetMap.java
+├─ src/com/alefthau/pliego/   MainActivity.java, AssetMap.java, WidgetStore.java, WidgetProvider.java, NowReadingWidget.java, LatestDiaryWidget.java, LatestNotesWidget.java, TopRatedWidget.java
 ├─ res/
 │  ├─ values/, values-night/             colores y tema claro/oscuro
 │  ├─ values-v31/, values-night-v31/     pantalla de arranque (Android 12+)
 │  ├─ mipmap-anydpi-v26/ic_launcher.xml  icono adaptativo (fondo + frente + monotema)
 │  ├─ mipmap-{mdpi..xxxhdpi}/            ic_launcher, ic_launcher_foreground, ic_launcher_monochrome
+│  ├─ layout/widget_*.xml                diseños de los cuatro widgets
+│  ├─ xml/widget_*_info.xml              metadatos de cada widget (tamaño, actualización, vista previa)
+│  ├─ drawable/widget_*.xml              fondos y formas de los widgets
 │  └─ drawable-nodpi/ic_launcher_fondo.png
 ├─ keystore/                  pliego-release.p12 y keystore.properties (firma por defecto)
 └─ assets/www/                copia de dist/ (se genera al compilar; no se versiona)
@@ -66,7 +72,7 @@ VITE_BASE=/ npm run build        # la web del APK se compila con base '/', no '/
 ./android/build.sh               # copia dist/ a android/assets/www y genera android/build/Pliego.apk
 ```
 
-`build.sh` acepta `--no-sync` para no volver a copiar `dist/` y variables `PLATFORM` y `BT_VER` para forzar plataforma o build-tools. La versión (`versionName` y `versionCode`, 0.8.0 → `800`) sale de `package.json`: `build.sh` quita `android:versionCode` y `android:versionName` de una copia del manifest antes de `aapt2 link`, porque si el manifest los trae `aapt2` no aplica `--version-code`/`--version-name` y el APK saldría con 0.5.0 (500). Al terminar verifica la firma (`apksigner verify`), muestra el `badging` (`aapt2 dump badging`), comprueba que `assets/www/index.html` está dentro del APK e imprime tamaño y SHA-256.
+`build.sh` acepta `--no-sync` para no volver a copiar `dist/` y variables `PLATFORM` y `BT_VER` para forzar plataforma o build-tools. La versión (`versionName` y `versionCode`, 0.18.0 → `1800`) sale de `package.json`: `build.sh` quita `android:versionCode` y `android:versionName` de una copia del manifest antes de `aapt2 link`, porque si el manifest los trae `aapt2` no aplica `--version-code`/`--version-name` y el APK saldría con 0.5.0 (500). Al terminar verifica la firma (`apksigner verify`), muestra el `badging` (`aapt2 dump badging`), comprueba que `assets/www/index.html` está dentro del APK e imprime tamaño y SHA-256.
 
 ## Firma
 
@@ -104,20 +110,23 @@ Para sacar una versión nueva: subir `version` en `package.json` (por ejemplo `0
 Comprobado en local con la compilación de este repositorio:
 
 - `apksigner verify`: firma v2 y v3 correctas, un firmante.
-- `aapt2 dump badging`: `com.alefthau.pliego`, `versionCode 500`, `versionName 0.5.0`, `minSdkVersion 26`, `targetSdkVersion 35`, etiqueta «Pliego», icono adaptativo `mipmap-anydpi-v26/ic_launcher.xml`, actividad lanzable `MainActivity`.
-- Contenido del APK: `classes.dex`, `resources.arsc`, `AndroidManifest.xml`, iconos de las cinco densidades, `assets/www/index.html` y todos los recursos de la web (unos 4 MB en total).
+- `aapt2 dump badging`: `com.alefthau.pliego`, `versionCode 1800`, `versionName 0.18.0`, `minSdkVersion 26`, `targetSdkVersion 35`, etiqueta «Pliego», icono adaptativo `mipmap-anydpi-v26/ic_launcher.xml`, actividad lanzable `MainActivity` y los cuatro receptores `android.appwidget.action.APPWIDGET_UPDATE` con `provides-component=app-widget`.
+- `aapt2 dump xmltree AndroidManifest.xml`: `launchMode` `singleTop` en `MainActivity`, los cuatro `<receiver>` de widgets con su `meta-data` `android.appwidget.provider` y el filtro `APPWIDGET_UPDATE`.
+- Contenido del APK: `classes.dex`, `resources.arsc`, `AndroidManifest.xml`, iconos de las cinco densidades, `res/layout/widget_*.xml` y `res/xml/widget_*_info.xml`, `assets/www/index.html` y todos los recursos de la web (unos 4 MB en total).
 - La build web con base `/` se probó en Chromium con un puente `PliegoAndroid` simulado: carga sin errores, no registra service worker, muestra los textos de la app Android en Ajustes › Información, guarda por `saveFile` (probado también con pruebas unitarias) y el código inyectado avisa de los cambios de tema y desvía `window.open`.
 
-Lo que **no** se ha podido probar aquí: la instalación y el uso en un móvil real ni en un emulador (el entorno de compilación no tiene KVM ni imágenes de sistema). Conviene un primer repaso en el móvil: abrir la app, importar un EPUB y un PDF, leer, exportar notas, traducir con OpenRouter y comprobar el botón atrás.
+Lo que **no** se ha podido probar aquí: la instalación y el uso en un móvil real ni en un emulador (el entorno de compilación no tiene KVM ni imágenes de sistema). Conviene un primer repaso en el móvil: abrir la app, importar un EPUB y un PDF, leer, exportar notas, traducir con OpenRouter y comprobar el botón atrás; añadir una carpeta con subcarpetas desde «Añadir libros» y desde Herramientas (y ver la barra de progreso y el recuento de libros); y colocar los cuatro widgets en la pantalla de inicio, comprobar que muestran los datos y que al tocarlos abren la app donde toca.
 
 Limitaciones conocidas:
 
 - **Sin service worker**: el modo sin conexión lo da el propio APK (la web va dentro); no hay aviso de «nueva versión» dentro de la app, se actualiza instalando el APK nuevo.
+- **Widgets (0.18.0)**: son widgets nativos de Android (`AppWidgetProvider`) y solo existen en el APK; la web y la app de Windows no los tienen. Muestran la última copia local que la app guardó en `filesDir/widgets` (se actualiza sola al arrancar y al cambiar biblioteca, progreso, diario, notas o valoraciones), así que un cambio hecho mientras la app está cerrada no puede reflejarse hasta abrirla. Las portadas de los widgets se guardan como data URL con tope de 900 000 caracteres. El diseño y los datos están cubiertos por pruebas unitarias, de contrato con el manifiesto y por la prueba E2E con el puente simulado (`tests/e2e/widgets.py`), pero **no se ha podido ver ningún widget funcionando en un lanzador Android real** en este entorno (sin KVM ni móvil); conviene comprobarlo en el móvil.
+- **Carpetas (0.18.0)**: se corrigió el fallo de la 0.17.0 por el que elegir una carpeta no añadía nada. La causa era `android:launchMode="singleTask"` en `MainActivity`: con `singleTask`, `startActivityForResult` devuelve `RESULT_CANCELED` al instante y Android no entrega el resultado del selector de árbol, así que la web recibía `null` y el diálogo se cerraba sin hacer nada. Ahora la actividad es `singleTop` (los `PendingIntent` de los widgets llevan `NEW_TASK | SINGLE_TOP | CLEAR_TOP` y `onNewIntent` entrega la ruta igual). Además, el recorrido del árbol se hace en un hilo en segundo plano (antes bloqueaba el hilo de la interfaz), avisa del avance por `window.__pliegoFolderProgress`, entrega un resultado pequeño y la lista de archivos se pide por páginas de 80 (`listFolderPage`), de modo que una carpeta con cientos o miles de archivos ya no rompe el puente. La corrección se ha comprobado con pruebas unitarias (paginación, progreso, error de página, carpeta vacía, contexto de recuentos) y E2E con el puente simulado (`tests/e2e/folder_import.py`), pero **no se ha podido probar el selector de carpetas en un móvil real** en este entorno; si el móvil se comporta de forma distinta, el primer sitio a mirar es el resultado de `onActivityResult`.
 - **Voz (0.15.0)**: usa el motor de texto a voz del sistema; si el móvil no trae ninguna voz en el idioma del libro se usa la del dispositivo y, si no hay ninguna instalada, el panel lo dice y no reproduce nada. El selector de voces de la web no aparece en el APK (el WebView no expone la lista). El puente `ttsSpeak`/`ttsStop`/`__pliegoTtsEvent` está cubierto por pruebas unitarias de contrato y por la prueba E2E con el puente simulado, pero **no se ha podido probar en un móvil físico** ni en un emulador en este entorno; conviene comprobar en el móvil que la voz suena, que el resaltado avanza y que al salir de la app se calla.
 - **Pantalla encendida (0.15.0)**: `WebView.setKeepScreenOn` solo actúa mientras la app está en primer plano; si se apaga la pantalla o se cambia de app, la lectura en voz alta se pausa.
 - **Descargas**: las exportaciones se guardan con el puente nativo en `Descargas/Pliego` (API 29+) o en la carpeta de la app (API 26–28); no se abre el panel de descargas del navegador.
 - **Enlaces**: los enlaces externos (y los de los PDF que usan `window.open`) se abren en el navegador del sistema, no dentro de Pliego.
-- **Archivos**: los libros se eligen con el selector del sistema; no hay acceso a carpetas completas ni sincronización automática con el almacenamiento.
+- **Archivos**: los libros se eligen con el selector del sistema; las carpetas se añaden o se revisan con el selector de árbol (con permiso persistente mientras la app lo conserve), sin sincronización automática con el almacenamiento.
 - **minSdk 26**: la bóveda de OpenRouter necesita Web Crypto (`crypto.subtle`), disponible en WebView con Android 8 o superior; en versiones anteriores la app no se instala.
 - **Firma**: la clave del repositorio es pública; si se rota, hay que desinstalar antes de instalar.
 - **Tamaño**: el APK incluye la web entera (PDF.js incluido), unos 4 MB; no se usa App Bundle ni Play Store.

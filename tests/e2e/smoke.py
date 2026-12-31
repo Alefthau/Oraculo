@@ -7,7 +7,7 @@ Recorre la compilación de producción servida bajo /Oraculo/ con Chromium
 
   * que la biblioteca vacía y la biblioteca de demostración se muestran bien;
   * que los datos sobreviven a una recarga (IndexedDB);
-  * que se navega por Ficha, Colecciones, Fuentes, Búsqueda, Ajustes (10 secciones) y 404;
+  * que se navega por Ficha, Colecciones, Fuentes, Búsqueda, Ajustes (11 secciones) y 404;
   * que los tres temas se aplican;
   * que los botones de funciones pendientes abren su ficha (sin simular nada);
   * que no hay errores de consola ni excepciones en la página;
@@ -215,7 +215,7 @@ def test_desktop(browser) -> None:
     # 10. Ajustes › Apariencia y los tres temas.
     go(page, "#/settings/apariencia", ".settings-page, .settings-layout, .theme-cards")
     check(page.locator(".theme-card").count() == 3, "Apariencia ofrece los tres temas")
-    check(page.locator(".settings-nav__link").count() == 10, "Ajustes tiene 10 secciones (incluida Nube)")
+    check(page.locator(".settings-nav__link").count() == 11, "Ajustes tiene 11 secciones (incluida Nube)")
     shot(page, "08-ajustes-apariencia-claro.png")
 
     page.get_by_role("radiogroup", name="Tema de la aplicación").get_by_role("radio", name="Oscuro").click()

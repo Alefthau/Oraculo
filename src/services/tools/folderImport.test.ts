@@ -32,6 +32,7 @@ describe('Carpetas · recorrido recursivo', () => {
     expect(walk.folderName).toBe('Mi carpeta');
     expect(walk.total).toBe(5);
     expect(walk.ignored).toBe(4);
+    expect(walk.folders).toBe(3);
     expect(walk.supported.map((entry) => entry.path)).toEqual([
       'Mi carpeta/raiz.epub',
       'Mi carpeta/sub/capitulo.pdf',
@@ -94,6 +95,7 @@ describe('Carpetas · importación y resumen', () => {
       folderFile('Biblioteca/.oculto.epub'),
     ];
     const progress: Array<{ phase: string; index: number; total: number }> = [];
+    const counters: Array<{ phase: string; folders?: number; books?: number }> = [];
     const imported: string[] = [];
     const importFile = async (file: File): Promise<ImportResult> => {
       imported.push(file.name);
@@ -105,12 +107,18 @@ describe('Carpetas · importación y resumen', () => {
       importFile,
       existingBooks: [],
       existingAuthors: [],
-      onProgress: (p) => progress.push({ phase: p.phase, index: p.index, total: p.total }),
+      onProgress: (p) => {
+        progress.push({ phase: p.phase, index: p.index, total: p.total });
+        counters.push({ phase: p.phase, folders: p.folders, books: p.books });
+      },
     });
     expect(imported).toEqual(['bueno.epub', 'duplicado.pdf', 'roto.epub']);
     expect(summary.folderName).toBe('Biblioteca');
     expect(summary.total).toBe(5);
+    expect(summary.folders).toBe(2);
     expect(summary.supported).toBe(3);
+    expect(counters[0]).toEqual({ phase: 'walking', folders: 2, books: 3 });
+    expect(counters.at(-1)).toEqual({ phase: 'importing', folders: 2, books: 3 });
     expect(summary.imported).toBe(1);
     expect(summary.duplicates).toBe(1);
     expect(summary.unsupported).toBe(2);
@@ -153,5 +161,31 @@ describe('Carpetas · importación y resumen', () => {
     expect(summary.imported).toBe(1);
     expect(summary.errors).toBe(1);
     expect(summary.errorDetails[0]).toEqual({ path: 'C/a.epub', message: 'Fallo inesperado' });
+  });
+
+  it('usa los recuentos del selector de Android y suma los archivos omitidos como no admitidos', async () => {
+    const seen: Array<{ phase: string; reviewed?: number; folders?: number; books?: number }> = [];
+    const summary = await importFolderFiles([folderFile('Mi biblioteca/sub/a.epub'), folderFile('Mi biblioteca/b.pdf')], {
+      existingBooks: [],
+      existingAuthors: [],
+      context: {
+        folderName: 'Mi biblioteca',
+        totalEntries: 1200,
+        folderCount: 14,
+        skipped: [{ path: 'sub/foto.jpg', name: 'foto.jpg' }],
+      },
+      importFile: async (file) => ({ fileName: file.name, status: 'imported', message: 'Importado.' }),
+      onProgress: (progress) => seen.push({ phase: progress.phase, reviewed: progress.reviewed, folders: progress.folders, books: progress.books }),
+    });
+    expect(summary.total).toBe(1200);
+    expect(summary.folders).toBe(14);
+    expect(summary.supported).toBe(2);
+    expect(summary.imported).toBe(2);
+    expect(summary.unsupported).toBe(1);
+    expect(summary.unsupportedDetails).toEqual([
+      { path: 'Mi biblioteca/sub/foto.jpg', message: 'Formato no admitido (.jpg).' },
+    ]);
+    expect(seen[0]).toEqual({ phase: 'walking', reviewed: 1200, folders: 14, books: 2 });
+    expect(seen.at(-1)).toEqual({ phase: 'importing', reviewed: 1200, folders: 14, books: 2 });
   });
 });

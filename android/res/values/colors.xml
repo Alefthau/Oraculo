@@ -6,4 +6,15 @@
     <color name="accent">#1E5B54</color>
     <color name="brass">#D9B373</color>
     <color name="transparent">#00000000</color>
+
+    <!-- Widgets de la pantalla de inicio -->
+    <color name="widget_paper">#F4EFE6</color>
+    <color name="widget_ink">#1E2320</color>
+    <color name="widget_muted">#6B6258</color>
+    <color name="widget_accent">#1E5B54</color>
+    <color name="widget_on_accent">#F7F2E8</color>
+    <color name="widget_gold">#B07A22</color>
+    <color name="widget_stroke">#DCD1BF</color>
+    <color name="widget_cover_bg">#E4DACA</color>
+    <color name="widget_progress_track">#DED4C4</color>
 </resources>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Download, Feather, Info, Library, Smartphone } from 'lucide-react';
+import { Download, Feather, Info, Library, Plus, Smartphone } from 'lucide-react';
 import { StatusPill } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { LogoMark } from '@/components/ui/Logo';
@@ -8,7 +8,31 @@ import { promptInstall } from '@/pwa/installPrompt';
 import { useInstallPrompt } from '@/pwa/useInstallPrompt';
 import { copy } from '@/translations';
 import { isAndroidApp, isDesktopApp, isStandalone, supportsIndexedDb, supportsServiceWorker } from '@/utils/env';
+import { pinAndroidWidget, type AndroidWidgetKind } from '@/services/widgets/androidWidgets';
 import { SettingsBlock } from '../usePreferenceActions';
+
+const ANDROID_WIDGETS: Array<{ kind: AndroidWidgetKind; name: string; description: string }> = [
+  {
+    kind: 'nowReading',
+    name: 'Leyendo ahora',
+    description: 'Portada, título, autor y barra de progreso del libro en curso. Al tocarlo se abre por donde lo dejaste.',
+  },
+  {
+    kind: 'diary',
+    name: 'Último diario',
+    description: 'Tu última entrada del diario en texto plano. Al tocarla se abre directamente.',
+  },
+  {
+    kind: 'notes',
+    name: 'Últimas notas',
+    description: 'Tus últimas notas, resaltados y subrayados, con el libro al que pertenecen.',
+  },
+  {
+    kind: 'topRated',
+    name: 'Mejor valorados',
+    description: 'Los libros con mejor valoración, con sus estrellas.',
+  },
+];
 
 const CREDITS = [
   {
@@ -55,6 +79,15 @@ export function InformacionSection() {
     } finally {
       setInstalling(false);
     }
+  };
+
+  const handlePinWidget = (kind: AndroidWidgetKind, name: string) => {
+    const opened = pinAndroidWidget(kind);
+    if (opened) toast(`Abriendo el selector para añadir «${name}» a la pantalla de inicio…`, { tone: 'success' });
+    else
+      toast('Este Android no ofrece el botón directo. Mantén pulsado un hueco libre del escritorio › Widgets › Pliego.', {
+        tone: 'info',
+      });
   };
 
   return (
@@ -170,6 +203,47 @@ export function InformacionSection() {
           </div>
         )}
       </SettingsBlock>
+
+      {androidApp && (
+        <SettingsBlock
+          title="Widgets de la pantalla de inicio"
+          description="Pliego copia tus libros en curso, el diario, las notas y las valoraciones para que los widgets los muestren sin abrir la app."
+        >
+          <div className="android-widgets" data-testid="android-widgets">
+            <ul className="android-widgets__list">
+              {ANDROID_WIDGETS.map((widget) => (
+                <li key={widget.kind} className="android-widgets__item">
+                  <div className="android-widgets__text">
+                    <p className="android-widgets__name">{widget.name}</p>
+                    <p className="android-widgets__desc">{widget.description}</p>
+                  </div>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon={<Plus size={15} />}
+                    data-widget-kind={widget.kind}
+                    onClick={() => handlePinWidget(widget.kind, widget.name)}
+                  >
+                    Añadir al escritorio
+                  </Button>
+                </li>
+              ))}
+            </ul>
+            <div className="android-widgets__steps">
+              <p className="android-widgets__steps-title">Cómo añadirlos a mano</p>
+              <p className="android-widgets__steps-text">
+                Mantén pulsado un hueco libre de la pantalla de inicio, entra en <strong>Widgets</strong>, busca{' '}
+                <strong>Pliego</strong> y arrastra el que quieras. También puedes usar los botones de arriba: el sistema
+                abrirá su selector para colocarlo.
+              </p>
+            </div>
+            <p className="android-widgets__note">
+              Los widgets se actualizan solos al cambiar tu biblioteca, el progreso de lectura, el diario, las notas o las
+              valoraciones. Leen una copia local de esos datos: no necesitan conexión ni abrir Pliego.
+            </p>
+          </div>
+        </SettingsBlock>
+      )}
 
       <SettingsBlock title="Créditos y licencias">
         <ul className="fact-list">

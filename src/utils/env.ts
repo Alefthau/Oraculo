@@ -12,10 +12,17 @@ export interface PliegoAndroidBridge {
   version?: () => string;
   /**
    * Abre el selector de carpetas del sistema (ACTION_OPEN_DOCUMENT_TREE). El
-   * resultado llega de forma asíncrona a window.__pliegoFolderResult con la
-   * lista de archivos (ruta relativa, nombre, tipo, tamaño y URL local).
+   * resultado llega de forma asíncrona a window.__pliegoFolderResult con el
+   * nombre, el token y los recuentos; el progreso del recorrido llega a
+   * window.__pliegoFolderProgress. La lista de archivos se pide por páginas con
+   * listFolderPage para no enviar un JSON enorme por el puente.
    */
   pickFolder?: () => boolean;
+  /**
+   * Devuelve una página de archivos de la carpeta elegida con pickFolder:
+   * JSON {ok, total, offset, entries:[{path, name, url, size?, mime?}], error?}.
+   */
+  listFolderPage?: (token: string, offset: number, count: number) => string;
   /**
    * Escribe bytes (en base64) en un archivo de la carpeta elegida con
    * pickFolder. Devuelve un JSON {ok, error?, backup?}. Requiere que Android
@@ -34,6 +41,17 @@ export interface PliegoAndroidBridge {
   ttsStop?: () => void;
   /** Mantiene la pantalla encendida mientras la app está en primer plano. */
   setKeepScreenOn?: (on: boolean) => void;
+  /**
+   * Copia el JSON de los widgets (libros en curso, diario, notas y
+   * valoraciones) al almacenamiento privado de Android y repinta los widgets
+   * colocados en la pantalla de inicio. Devuelve true si se guardó.
+   */
+  updateWidgets?: (json: string) => boolean;
+  /**
+   * Pide al sistema añadir un widget a la pantalla de inicio.
+   * kind: 'nowReading' | 'diary' | 'notes' | 'topRated'.
+   */
+  pinWidget?: (kind: string) => boolean;
 }
 
 /** Archivo que el menú de escritorio entrega a la app para importarlo. */

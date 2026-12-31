@@ -1,8 +1,10 @@
 package com.alefthau.pliego;
 
 import android.app.Activity;
+import android.appwidget.AppWidgetManager;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
+import android.content.ComponentName;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Intent;
@@ -54,6 +56,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Pliego · contenedor Android.
@@ -73,6 +78,8 @@ import java.util.Map;
  *   ttsSpeak(texto, idioma, vel.)   lee en voz alta con el TextToSpeech del sistema
  *   ttsStop()                       detiene la lectura en voz alta
  *   setKeepScreenOn(activo)         mantiene la pantalla encendida mientras se lee
+ *   updateWidgets(json)             copia los datos de los widgets y los repinta
+ *   pinWidget(tipo)                 abre el diálogo del sistema para añadir un widget
  *   version()                       versión de la app (versionName)
  */
 public class MainActivity extends Activity {
@@ -87,6 +94,8 @@ public class MainActivity extends Activity {
     private static final int REQ_FILE = 1001;
     private static final int REQ_FOLDER = 1002;
     private static final long DOUBLE_BACK_MS = 2000L;
+    /** Extra con la ruta interna que abre un widget (por ejemplo /read/<libro>). */
+    public static final String EXTRA_ROUTE = "pliego_route";
 
     // Colores de los tres temas de Pliego (src/styles/tokens.css, variable --bg).
     private static final int COLOR_LIGHT = 0xFFF3EEE4;
@@ -147,15 +156,27 @@ public class MainActivity extends Activity {
         /** Verdadero si Android concedió permiso persistente de escritura. */
         boolean writable = false;
         final List<FolderFile> files = new ArrayList<FolderFile>();
+        /** Progreso del recorrido en segundo plano (lo lee el hilo de interfaz). */
+        volatile boolean cancelled = false;
+        volatile int folderCount = 0;
+        volatile int fileCount = 0;
+        volatile int bookCount = 0;
+        volatile long lastProgressAt = 0L;
     }
 
     private FrameLayout root;
     private WebView webView;
     private ValueCallback<Uri[]> fileCallback;
-    private final Map<String, FolderSession> folderSessions = new HashMap<String, FolderSession>();
+    private final Map<String, FolderSession> folderSessions = new ConcurrentHashMap<String, FolderSession>();
+    private final Object folderLock = new Object();
+    /** Recorre las carpetas fuera del hilo de interfaz para no colgar la app. */
+    private final ExecutorService folderExecutor = Executors.newSingleThreadExecutor();
     private int folderTokenSeq = 0;
     private long lastBackPress = 0L;
-    private String versionName = "0.5.0";
+    private String versionName = "0.18.0";
+    /** Ruta pedida por un widget; se aplica cuando la página ya está cargada. */
+    private String pendingRoute;
+    private boolean pageLoaded = false;
     /** Motor de voz del sistema (gratuito, incluido en Android). */
     private TextToSpeech tts;
     private boolean ttsReady = false;
@@ -221,10 +242,48 @@ public class MainActivity extends Activity {
 
         configureWebView();
         initTts();
+        handleWidgetIntent(getIntent());
 
         if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) {
+            pageLoaded = false;
             webView.loadUrl(START_URL);
+        } else {
+            pageLoaded = true;
+            applyPendingRoute();
         }
+    }
+
+    /** Recoge la ruta que trae un toque en cualquiera de los widgets. */
+    private void handleWidgetIntent(Intent intent) {
+        if (intent == null) return;
+        String route = intent.getStringExtra(EXTRA_ROUTE);
+        if (route == null || route.trim().isEmpty()) {
+            Uri data = intent.getData();
+            if (data != null && "pliego".equals(data.getScheme()) && "open".equals(data.getHost())) {
+                route = data.getPath();
+            }
+        }
+        if (route == null || route.trim().isEmpty()) return;
+        String clean = route.trim();
+        if (!clean.startsWith("/")) clean = "/" + clean;
+        pendingRoute = clean;
+    }
+
+    /** Navega a la ruta pendiente dentro del enrutador hash de la web. */
+    private void applyPendingRoute() {
+        if (!pageLoaded || pendingRoute == null || pendingRoute.isEmpty() || webView == null) return;
+        String route = pendingRoute;
+        pendingRoute = null;
+        String js = "window.location.hash=" + JSONObject.quote("#" + route) + ";";
+        webView.evaluateJavascript(js, null);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleWidgetIntent(intent);
+        applyPendingRoute();
     }
 
     /** Prepara la ventana: sin barra de título, transparente y de borde a borde. */
@@ -275,7 +334,9 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
+                pageLoaded = true;
                 view.evaluateJavascript(INJECT_JS, null);
+                applyPendingRoute();
             }
 
             @Override
@@ -386,8 +447,11 @@ public class MainActivity extends Activity {
         } catch (NumberFormatException e) {
             return error(404, "Not Found");
         }
-        if (index < 0 || index >= session.files.size()) return error(404, "Not Found");
-        FolderFile file = session.files.get(index);
+        FolderFile file;
+        synchronized (session.files) {
+            if (index < 0 || index >= session.files.size()) return error(404, "Not Found");
+            file = session.files.get(index);
+        }
         if (file.deleted) return error(404, "Not Found");
         try {
             InputStream in = getContentResolver().openInputStream(file.uri);
@@ -416,7 +480,7 @@ public class MainActivity extends Activity {
             startActivityForResult(intent, REQ_FOLDER);
         } catch (ActivityNotFoundException e) {
             Toast.makeText(this, "No hay un selector de carpetas disponible", Toast.LENGTH_SHORT).show();
-            deliverFolderResult(null);
+            deliverFolderResult(folderErrorJson("No hay un selector de carpetas disponible en este dispositivo."));
         }
     }
 
@@ -425,51 +489,72 @@ public class MainActivity extends Activity {
             deliverFolderResult(null);
             return;
         }
-        Uri treeUri = data.getData();
-        FolderSession session = new FolderSession();
+        final Uri treeUri = data.getData();
+        final FolderSession session = new FolderSession();
         session.rootName = folderRootName(treeUri);
         session.treeUri = treeUri;
-        session.writable = keepReadWritePermission(treeUri);
-        try {
-            collectFolder(treeUri, treeUri, "", session.files, 0);
-        } catch (Exception e) {
-            Log.w(TAG, "No se pudo recorrer la carpeta elegida", e);
-            deliverFolderResult(null);
-            return;
-        }
         // Se conservan solo las últimas carpetas elegidas para no acumular memoria.
-        if (folderSessions.size() >= 4) folderSessions.clear();
-        String token = "c" + (++folderTokenSeq) + "-" + SystemClock.elapsedRealtime();
-        folderSessions.put(token, session);
-        try {
-            JSONObject payload = new JSONObject();
-            payload.put("name", session.rootName);
-            payload.put("token", token);
-            payload.put("writable", session.writable);
-            JSONArray files = new JSONArray();
-            for (int i = 0; i < session.files.size(); i++) {
-                FolderFile f = session.files.get(i);
-                JSONObject item = new JSONObject();
-                item.put("path", f.path);
-                item.put("name", f.name);
-                item.put("url", FOLDER_URL_PREFIX + token + "/" + i);
-                if (f.size >= 0) item.put("size", f.size);
-                if (f.mime != null) item.put("mime", f.mime);
-                files.put(item);
+        final String token = "c" + (++folderTokenSeq) + "-" + SystemClock.elapsedRealtime();
+        synchronized (folderLock) {
+            if (folderSessions.size() >= 4) {
+                for (FolderSession old : folderSessions.values()) old.cancelled = true;
+                folderSessions.clear();
             }
-            payload.put("files", files);
-            deliverFolderResult(payload.toString());
-        } catch (Exception e) {
-            Log.w(TAG, "No se pudo preparar la carpeta elegida", e);
-            deliverFolderResult(null);
+            folderSessions.put(token, session);
         }
+        // El recorrido se hace fuera del hilo de interfaz: una carpeta grande o
+        // un proveedor lento (SD, Drive…) no bloquea la app ni la deja colgada.
+        folderExecutor.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    session.writable = keepReadWritePermission(treeUri);
+                    publishFolderProgress(session, "", true);
+                    String rootId = DocumentsContract.getTreeDocumentId(treeUri);
+                    if (rootId == null || rootId.isEmpty()) {
+                        throw new IOException("Android no ha devuelto el identificador de la carpeta.");
+                    }
+                    collectFolder(treeUri, rootId, "", session, 0);
+                    if (session.cancelled) return;
+                    publishFolderProgress(session, "", true);
+                    deliverFolderResult(folderResultJson(session, token));
+                } catch (Exception e) {
+                    Log.w(TAG, "No se pudo recorrer la carpeta elegida", e);
+                    if (session.cancelled) return;
+                    String detail = e.getMessage();
+                    if (detail == null || detail.trim().isEmpty()) detail = "comprueba que la carpeta se puede leer";
+                    deliverFolderResult(folderErrorJson("No se pudo leer la carpeta elegida (" + detail + ")."));
+                }
+            }
+        });
     }
 
-    /** Recorre el árbol elegido con DocumentsContract (sin androidx). */
-    private void collectFolder(Uri treeUri, Uri dirUri, String basePath, List<FolderFile> out, int depth) {
-        if (depth > 24) return;
-        Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(
-                treeUri, DocumentsContract.getDocumentId(dirUri));
+    /** Extensiones de libro que Pliego importa (MOBI y AZW3 quedan fuera). */
+    private static final String[] BOOK_EXTENSIONS = {
+            ".epub", ".pdf", ".txt", ".md", ".markdown", ".fb2", ".cbz", ".cbr", ".docx", ".rtf"
+    };
+
+    private static boolean isBookName(String name) {
+        String lower = name.toLowerCase(Locale.ROOT);
+        int dot = lower.lastIndexOf('.');
+        if (dot <= 0 || dot == lower.length() - 1) return false;
+        String ext = lower.substring(dot);
+        for (String candidate : BOOK_EXTENSIONS) {
+            if (candidate.equals(ext)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Recorre el árbol elegido con DocumentsContract (sin androidx) en el hilo
+     * de fondo y avisa del progreso. La raíz se consulta con getTreeDocumentId,
+     * que es el identificador válido para buildChildDocumentsUriUsingTree.
+     */
+    private void collectFolder(Uri treeUri, String dirId, String basePath, FolderSession session, int depth) throws IOException {
+        if (session.cancelled || depth > 24) return;
+        session.folderCount += 1;
+        publishFolderProgress(session, basePath, false);
+        Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, dirId);
         Cursor cursor = null;
         try {
             cursor = getContentResolver().query(
@@ -481,24 +566,36 @@ public class MainActivity extends Activity {
                             DocumentsContract.Document.COLUMN_SIZE
                     },
                     null, null, null);
-            if (cursor == null) return;
+            if (cursor == null) {
+                if (depth == 0) throw new IOException("el proveedor de archivos no ha devuelto la carpeta");
+                return;
+            }
             while (cursor.moveToNext()) {
+                if (session.cancelled) return;
                 String id = cursor.getString(0);
                 String name = cursor.getString(1);
                 String mime = cursor.getString(2);
                 long size = cursor.isNull(3) ? -1L : cursor.getLong(3);
                 if (id == null || name == null || name.isEmpty()) continue;
+                if (name.startsWith(".") || "__MACOSX".equals(name)) continue;
                 Uri childUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, id);
                 String path = basePath.isEmpty() ? name : basePath + "/" + name;
                 if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
-                    if (name.startsWith(".")) continue;
-                    collectFolder(treeUri, childUri, path, out, depth + 1);
+                    collectFolder(treeUri, id, path, session, depth + 1);
                 } else {
-                    out.add(new FolderFile(path, name, mime, size, childUri, id, DocumentsContract.getDocumentId(dirUri)));
+                    session.fileCount += 1;
+                    if (isBookName(name)) session.bookCount += 1;
+                    synchronized (session.files) {
+                        session.files.add(new FolderFile(path, name, mime, size, childUri, id, dirId));
+                    }
+                    publishFolderProgress(session, path, false);
                 }
             }
         } catch (Exception e) {
-            Log.w(TAG, "No se pudo leer una subcarpeta de la carpeta elegida", e);
+            if (depth == 0) {
+                throw new IOException("no se ha podido leer la carpeta (" + e.getClass().getSimpleName() + ")", e);
+            }
+            Log.w(TAG, "No se pudo leer una subcarpeta de la carpeta elegida: " + basePath, e);
         } finally {
             if (cursor != null) {
                 try {
@@ -508,6 +605,64 @@ public class MainActivity extends Activity {
                 }
             }
         }
+    }
+
+    /** JSON pequeño que la web recibe al terminar el recorrido; los archivos se piden por páginas. */
+    private String folderResultJson(FolderSession session, String token) {
+        try {
+            JSONObject payload = new JSONObject();
+            payload.put("name", session.rootName);
+            payload.put("token", token);
+            payload.put("writable", session.writable);
+            payload.put("total", session.files.size());
+            payload.put("books", session.bookCount);
+            payload.put("folders", session.folderCount);
+            return payload.toString();
+        } catch (Exception e) {
+            Log.w(TAG, "No se pudo preparar la carpeta elegida", e);
+            return folderErrorJson("No se pudo preparar la carpeta elegida.");
+        }
+    }
+
+    private static String folderErrorJson(String message) {
+        try {
+            JSONObject payload = new JSONObject();
+            payload.put("error", message);
+            return payload.toString();
+        } catch (Exception e) {
+            return "{\"error\":\"No se pudo leer la carpeta elegida.\"}";
+        }
+    }
+
+    /** Entrega el progreso del recorrido a la web (con límite de frecuencia). */
+    private void publishFolderProgress(FolderSession session, String path, boolean force) {
+        long now = SystemClock.elapsedRealtime();
+        if (!force && now - session.lastProgressAt < 120L) return;
+        session.lastProgressAt = now;
+        try {
+            JSONObject payload = new JSONObject();
+            payload.put("folders", session.folderCount);
+            payload.put("files", session.fileCount);
+            payload.put("books", session.bookCount);
+            if (path != null && !path.isEmpty()) {
+                payload.put("path", path.length() > 160 ? path.substring(0, 157) + "…" : path);
+            }
+            payload.put("done", force);
+            deliverFolderProgress(payload.toString());
+        } catch (Exception ignored) {
+            // El progreso es informativo: si falla, el resultado final sigue llegando.
+        }
+    }
+
+    private void deliverFolderProgress(final String json) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (webView == null) return;
+                webView.evaluateJavascript(
+                        "window.__pliegoFolderProgress && window.__pliegoFolderProgress(" + JSONObject.quote(json) + ");", null);
+            }
+        });
     }
 
     /** Nombre visible de la carpeta raíz elegida (último tramo de su id de documento). */
@@ -930,6 +1085,11 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         pendingTtsText = null;
+        folderExecutor.shutdownNow();
+        synchronized (folderLock) {
+            for (FolderSession session : folderSessions.values()) session.cancelled = true;
+            folderSessions.clear();
+        }
         if (tts != null) {
             try {
                 tts.stop();
@@ -988,7 +1148,9 @@ public class MainActivity extends Activity {
 
         /**
          * Abre el selector de carpetas del sistema. El resultado llega después a
-         * window.__pliegoFolderResult(json) con la lista de archivos de la carpeta.
+         * window.__pliegoFolderResult(json) con el nombre, token y recuentos; la
+         * lista de archivos se pide por páginas con listFolderPage. Durante el
+         * recorrido se avisa en window.__pliegoFolderProgress(json).
          */
         @JavascriptInterface
         public boolean pickFolder() {
@@ -999,6 +1161,58 @@ public class MainActivity extends Activity {
                 }
             });
             return true;
+        }
+
+        /**
+         * Devuelve una página de archivos de la carpeta elegida (hasta 200) para
+         * no enviar un JSON enorme por el puente. Respuesta:
+         * {"ok":true,"total":N,"offset":X,"entries":[{"path","name","url","size","mime"}]}.
+         */
+        @JavascriptInterface
+        public String listFolderPage(String token, int offset, int count) {
+            FolderSession session = token == null ? null : folderSessions.get(token);
+            if (session == null) {
+                try {
+                    JSONObject error = new JSONObject();
+                    error.put("ok", false);
+                    error.put("error", "La carpeta elegida ya no está disponible. Vuelve a elegirla.");
+                    return error.toString();
+                } catch (Exception e) {
+                    return "{\"ok\":false,\"error\":\"La carpeta elegida ya no está disponible.\"}";
+                }
+            }
+            if (offset < 0) offset = 0;
+            if (count <= 0) count = 80;
+            if (count > 200) count = 200;
+            try {
+                JSONArray entries = new JSONArray();
+                int end;
+                int total;
+                synchronized (session.files) {
+                    total = session.files.size();
+                    end = Math.min(total, offset + count);
+                    for (int i = offset; i < end; i++) {
+                        FolderFile f = session.files.get(i);
+                        if (f.deleted) continue;
+                        JSONObject item = new JSONObject();
+                        item.put("path", f.path);
+                        item.put("name", f.name);
+                        item.put("url", FOLDER_URL_PREFIX + token + "/" + i);
+                        if (f.size >= 0) item.put("size", f.size);
+                        if (f.mime != null) item.put("mime", f.mime);
+                        entries.put(item);
+                    }
+                }
+                JSONObject payload = new JSONObject();
+                payload.put("ok", true);
+                payload.put("offset", offset);
+                payload.put("total", total);
+                payload.put("entries", entries);
+                return payload.toString();
+            } catch (Exception e) {
+                Log.w(TAG, "No se pudo preparar una página de la carpeta elegida", e);
+                return "{\"ok\":false,\"error\":\"No se pudo leer la lista de archivos de la carpeta.\"}";
+            }
         }
 
         /**
@@ -1069,6 +1283,64 @@ public class MainActivity extends Activity {
                 }
             });
         }
+
+        /**
+         * Copia el JSON de los widgets (libros en curso, diario, notas y
+         * valoraciones) al almacenamiento privado y repinta los que estén
+         * colocados en la pantalla de inicio. Se llama desde la web al cambiar
+         * los datos y al arrancar, sin que el usuario abra nada más.
+         */
+        @JavascriptInterface
+        public boolean updateWidgets(final String json) {
+            if (json == null || json.trim().isEmpty()) return false;
+            try {
+                WidgetStore.save(MainActivity.this, json);
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        WidgetProvider.refreshAll(MainActivity.this);
+                    }
+                });
+                return true;
+            } catch (Exception e) {
+                Log.w(TAG, "No se pudieron actualizar los widgets", e);
+                return false;
+            }
+        }
+
+        /**
+         * Pide al sistema añadir uno de los widgets a la pantalla de inicio
+         * (Android 8+). kind: nowReading | diary | notes | topRated.
+         */
+        @JavascriptInterface
+        public boolean pinWidget(final String kind) {
+            final Class<? extends WidgetProvider> provider = widgetProviderFor(kind);
+            if (provider == null) return false;
+            final AppWidgetManager manager = AppWidgetManager.getInstance(MainActivity.this);
+            if (!manager.isRequestPinAppWidgetSupported()) return false;
+            final ComponentName component = new ComponentName(MainActivity.this, provider);
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        manager.requestPinAppWidget(component, null, null);
+                    } catch (Exception e) {
+                        Log.w(TAG, "No se pudo abrir el selector de widgets", e);
+                    }
+                }
+            });
+            return true;
+        }
+    }
+
+    /** Relaciona el tipo que envía la web con su proveedor de widget. */
+    private static Class<? extends WidgetProvider> widgetProviderFor(String kind) {
+        if (kind == null) return null;
+        if ("nowReading".equals(kind)) return NowReadingWidget.class;
+        if ("diary".equals(kind)) return LatestDiaryWidget.class;
+        if ("notes".equals(kind)) return LatestNotesWidget.class;
+        if ("topRated".equals(kind)) return TopRatedWidget.class;
+        return null;
     }
 
     /* ---------- lectura en voz alta (TextToSpeech) ---------- */

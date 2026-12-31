@@ -42,6 +42,8 @@ export interface FolderWalkResult {
   total: number;
   /** Archivos ocultos o basura ignorados en silencio. */
   ignored: number;
+  /** Carpetas recorridas (la raíz y sus subcarpetas). */
+  folders: number;
   supported: FolderFileEntry[];
   unsupported: FolderUnsupportedEntry[];
   folderName?: string;
@@ -80,6 +82,7 @@ function isIgnoredPath(path: string): boolean {
 export function walkFolderFiles(files: File[]): FolderWalkResult {
   const supported: FolderFileEntry[] = [];
   const unsupported: FolderUnsupportedEntry[] = [];
+  const folders = new Set<string>();
   let ignored = 0;
   let folderName: string | undefined;
   for (const file of files) {
@@ -88,6 +91,10 @@ export function walkFolderFiles(files: File[]): FolderWalkResult {
     if (isIgnoredPath(path)) {
       ignored += 1;
       continue;
+    }
+    const segments = path.split('/').filter(Boolean);
+    for (let depth = 1; depth < segments.length; depth += 1) {
+      folders.add(segments.slice(0, depth).join('/'));
     }
     if (isImportableFile(file)) {
       supported.push({ file, path });
@@ -101,6 +108,7 @@ export function walkFolderFiles(files: File[]): FolderWalkResult {
   return {
     total: supported.length + unsupported.length,
     ignored,
+    folders: folders.size,
     supported,
     unsupported,
     folderName,
@@ -111,6 +119,12 @@ export interface FolderImportProgress {
   phase: 'walking' | 'importing';
   index: number;
   total: number;
+  /** Archivos revisados en la carpeta y subcarpetas (incluidos los no admitidos). */
+  reviewed?: number;
+  /** Carpetas recorridas (incluidas subcarpetas), si se conocen. */
+  folders?: number;
+  /** Libros con formato admitido encontrados. */
+  books?: number;
   fileName?: string;
   path?: string;
   imported: number;
@@ -128,6 +142,8 @@ export interface FolderImportSummary {
   folderName?: string;
   /** Archivos encontrados (sin ocultos ni basura). */
   total: number;
+  /** Carpetas recorridas (la raíz y sus subcarpetas). */
+  folders?: number;
   supported: number;
   imported: number;
   duplicates: number;
@@ -146,6 +162,13 @@ export interface ImportFolderOptions {
   importFile?: typeof importLocalFile;
   existingBooks?: Book[];
   existingAuthors?: Author[];
+  /** Datos del selector nativo (Android): recuentos totales y archivos omitidos. */
+  context?: {
+    folderName?: string;
+    totalEntries?: number;
+    folderCount?: number;
+    skipped?: Array<{ path: string; name: string }>;
+  };
 }
 
 /** Importa todos los archivos admitidos de una carpeta, uno detrás de otro. */
@@ -153,11 +176,12 @@ export async function importFolderFiles(files: File[], options: ImportFolderOpti
   const importFile = options.importFile ?? importLocalFile;
   const { onProgress } = options;
   const counts = { imported: 0, duplicates: 0, unsupported: 0, errors: 0 };
-  onProgress?.({ phase: 'walking', index: 0, total: files.length, ...counts });
   const walk = walkFolderFiles(files);
+  const context = options.context;
   const summary: FolderImportSummary = {
-    folderName: walk.folderName,
-    total: walk.total,
+    folderName: context?.folderName ?? walk.folderName,
+    total: typeof context?.totalEntries === 'number' ? context.totalEntries : walk.total,
+    folders: typeof context?.folderCount === 'number' ? context.folderCount : walk.folders,
     supported: walk.supported.length,
     imported: 0,
     duplicates: 0,
@@ -169,6 +193,24 @@ export async function importFolderFiles(files: File[], options: ImportFolderOpti
     unsupportedDetails: [],
     errorDetails: [],
   };
+  const reviewed = summary.total;
+  for (const skipped of context?.skipped ?? []) {
+    counts.unsupported += 1;
+    summary.unsupportedDetails.push({
+      path: summary.folderName && !skipped.path.startsWith(`${summary.folderName}/`) ? `${summary.folderName}/${skipped.path}` : skipped.path,
+      message: `Formato no admitido (${fileExtensionOf(skipped.name) || '(sin extensión)'}).`,
+    });
+  }
+  summary.unsupported = counts.unsupported;
+  onProgress?.({
+    phase: 'walking',
+    index: walk.total,
+    total: walk.total,
+    reviewed,
+    folders: summary.folders,
+    books: walk.supported.length,
+    ...counts,
+  });
   for (const item of walk.unsupported) {
     counts.unsupported += 1;
     summary.unsupportedDetails.push({
@@ -187,6 +229,9 @@ export async function importFolderFiles(files: File[], options: ImportFolderOpti
       phase: 'importing',
       index,
       total: walk.supported.length,
+      reviewed,
+      folders: summary.folders,
+      books: walk.supported.length,
       fileName: file.name,
       path,
       ...counts,
@@ -219,6 +264,9 @@ export async function importFolderFiles(files: File[], options: ImportFolderOpti
       phase: 'importing',
       index: index + 1,
       total: walk.supported.length,
+      reviewed,
+      folders: summary.folders,
+      books: walk.supported.length,
       fileName: file.name,
       path,
       ...counts,

@@ -6,13 +6,16 @@ import {
   pickAndroidFolderFiles,
   supportsAndroidFolderPicker,
   type AndroidFolderFetchProgress,
+  type AndroidFolderScanProgress,
 } from '@/services/tools/androidFolderPicker';
 
-export type FolderImportStatus = 'idle' | 'picking' | 'walking' | 'importing' | 'done' | 'error';
+export type FolderImportStatus = 'idle' | 'picking' | 'scanning' | 'walking' | 'importing' | 'done' | 'error';
 
 export interface FolderImportState {
   status: FolderImportStatus;
   progress?: FolderImportProgress;
+  /** Recorrido de la carpeta en el lado Android (carpetas, archivos y libros). */
+  scan?: AndroidFolderScanProgress;
   /** Descarga de archivos desde el selector de Android. */
   download?: AndroidFolderFetchProgress;
   summary?: FolderImportSummary;
@@ -38,12 +41,13 @@ export function useFolderImport() {
   }, []);
 
   const startWithFiles = useCallback(
-    async (files: File[]) => {
+    async (files: File[], context?: { folderName?: string; totalEntries?: number; folderCount?: number; skipped?: Array<{ path: string; name: string }> }) => {
       if (runningRef.current) return;
       runningRef.current = true;
       setState({ status: 'walking' });
       try {
         const summary = await importFolderFiles(files, {
+          context,
           onProgress: (progress) => {
             setState((current) => ({
               ...current,
@@ -79,6 +83,7 @@ export function useFolderImport() {
     setState({ status: 'picking' });
     try {
       const picked = await pickAndroidFolderFiles({
+        onScanProgress: (scan) => setState((current) => ({ ...current, status: 'scanning', scan })),
         onProgress: (download) => setState((current) => ({ ...current, status: 'picking', download })),
       });
       if (!picked) {
@@ -90,7 +95,8 @@ export function useFolderImport() {
       if (picked.files.length === 0) {
         const summary: FolderImportSummary = {
           folderName: picked.name,
-          total: picked.skipped,
+          total: picked.totalEntries,
+          folders: picked.folderCount,
           supported: 0,
           imported: 0,
           duplicates: 0,
@@ -103,16 +109,21 @@ export function useFolderImport() {
           errorDetails: [],
         };
         setState({ status: 'done', summary });
-        toast('La carpeta no tiene archivos con formatos admitidos.', { tone: 'info' });
+        toast('La carpeta no tiene libros con formatos admitidos.', { tone: 'info' });
         return;
       }
-      await startWithFiles(picked.files);
+      await startWithFiles(picked.files, {
+        folderName: picked.name,
+        totalEntries: picked.totalEntries,
+        folderCount: picked.folderCount,
+        skipped: picked.skippedEntries,
+      });
     } catch (error) {
       runningRef.current = false;
       setState({ status: 'error', error: error instanceof Error ? error.message : 'No se pudo abrir la carpeta.' });
     }
   }, [startWithFiles, toast]);
 
-  const busy = state.status === 'picking' || state.status === 'walking' || state.status === 'importing';
+  const busy = state.status === 'picking' || state.status === 'scanning' || state.status === 'walking' || state.status === 'importing';
   return { state, busy, startWithFiles, startAndroid, reset };
 }

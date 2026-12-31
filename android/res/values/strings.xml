@@ -2,4 +2,22 @@
 <resources>
     <string name="app_name">Pliego</string>
     <string name="exit_hint">Pulsa atrás otra vez para salir</string>
+
+    <!-- Widgets de la pantalla de inicio -->
+    <string name="widget_now_reading_label">Leyendo ahora</string>
+    <string name="widget_now_reading_description">Portada, título, autor y progreso del libro que estás leyendo. Tócalo para seguir donde lo dejaste.</string>
+    <string name="widget_now_reading_empty">Abre un libro y aparecerá aquí con tu progreso.</string>
+
+    <string name="widget_diary_label">Último diario</string>
+    <string name="widget_diary_description">Tu última entrada del diario, en texto plano. Tócala para abrirla.</string>
+    <string name="widget_diary_empty">Escribe una entrada en Diario y aparecerá aquí.</string>
+    <string name="widget_diary_untitled">Sin título</string>
+
+    <string name="widget_notes_label">Últimas notas</string>
+    <string name="widget_notes_description">Tus últimas notas, subrayados y pasajes guardados. Tócalos para abrir el libro.</string>
+    <string name="widget_notes_empty">Resalta, subraya o añade una nota al leer y aparecerá aquí.</string>
+
+    <string name="widget_top_rated_label">Mejor valorados</string>
+    <string name="widget_top_rated_description">Tus libros con mejor valoración, con estrellas. Tócalos para abrirlos.</string>
+    <string name="widget_top_rated_empty">Valora tus libros con estrellas y aparecerán aquí.</string>
 </resources>
