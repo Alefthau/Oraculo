@@ -1326,6 +1326,33 @@ a.collection-card--compact:hover .cover-stack__item--2 {
   color: var(--ink);
   font-weight: 600;
 }
+.search-hint {
+  max-width: 820px;
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.search-results__more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 22px;
+  padding: 14px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.search-results__more-count {
+  font-size: 0.82rem;
+  color: var(--ink-2);
+}
 .search-results .shelf-section:last-child {
   margin-bottom: 0;
 }

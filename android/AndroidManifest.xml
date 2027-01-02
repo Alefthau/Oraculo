@@ -6,8 +6,8 @@
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.alefthau.pliego"
-    android:versionCode="1800"
-    android:versionName="0.18.0">
+    android:versionCode="1801"
+    android:versionName="0.18.1">
 
     <!-- Android 8.0 (API 26): Web Crypto (AES-GCM/PBKDF2) y WebView moderno asegurados -->
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35" />

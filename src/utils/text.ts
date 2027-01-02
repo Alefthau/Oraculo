@@ -1,7 +1,16 @@
 /** Utilidades de texto: normalización para búsquedas, iniciales y recortes. */
 
+/**
+ * Texto que ya está normalizado: solo ASCII imprimible en minúsculas, sin
+ * tildes ni otros signos, con un único espacio entre palabras y sin espacios
+ * en los extremos. En ese caso el resultado de normalizar es el propio texto.
+ */
+const ALREADY_NORMALIZED = /^[\x21-\x40\x5b-\x7e]+(?: [\x21-\x40\x5b-\x7e]+)*$/;
+
 /** Minúsculas y sin diacríticos, para comparar búsquedas («García» = «garcia»). */
 export function normalizeText(value: string): string {
+  if (value === '') return '';
+  if (ALREADY_NORMALIZED.test(value)) return value;
   return value
     .toLowerCase()
     .normalize('NFD')

@@ -328,7 +328,7 @@ BRIDGE_SCRIPT = """
   };
   if (__ANDROID__) {
     window.PliegoAndroid = {
-      version: () => '0.18.0',
+      version: () => '0.18.1',
       pickFolder() {
         state.picks += 1;
         const payload = { name: 'carpeta-prueba', token: 't1', writable: state.writable, files: listing() };
@@ -359,7 +359,7 @@ BRIDGE_SCRIPT = """
   if (__DESKTOP__) {
     window.PliegoDesktop = {
       platform: 'win32',
-      version: async () => '0.18.0',
+      version: async () => '0.18.1',
       pickFolder: async () => {
         state.picks += 1;
         return {

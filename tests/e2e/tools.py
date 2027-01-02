@@ -348,7 +348,7 @@ def test_desktop(browser: Browser) -> None:
     labels = [label.strip() for label in page.locator(".side-nav__link").all_inner_texts()]
     check(labels[:5] == ["Biblioteca", "Diario", "Colecciones", "Fuentes", "Traducciones"], f"La barra lateral conserva sus cinco primeras secciones ({labels[:5]})")
     check("Herramientas" in labels, f"La barra lateral incluye «Herramientas» ({labels})")
-    check(text_of(page, ".sidebar__version") == "Pliego 0.18.0", f"El pie de la barra lateral dice «Pliego 0.18.0» ({text_of(page, '.sidebar__version')})")
+    check(text_of(page, ".sidebar__version") == "Pliego 0.18.1", f"El pie de la barra lateral dice «Pliego 0.18.1» ({text_of(page, '.sidebar__version')})")
     check(page.locator(".bottom-nav").is_hidden(), "En escritorio la barra inferior está oculta")
     check(page.locator(".app-header__tools").is_hidden(), "En escritorio el botón de cabecera de Herramientas está oculto (ya está en la barra lateral)")
 

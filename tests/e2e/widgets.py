@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Prueba E2E de los widgets nativos de Android de Pliego 0.18.0:
+Prueba E2E de los widgets nativos de Android de Pliego 0.18.1:
   * Puente simulado PliegoAndroid.updateWidgets / pinWidget: la app copia de
     forma desatendida el JSON de los widgets (Leyendo ahora, Último diario,
     Últimas notas y Mejor valorados) al arrancar y al cambiar la biblioteca, el
@@ -61,7 +61,7 @@ FAKE_ANDROID_BRIDGE = """
 (() => {
   const state = { updates: [], pins: [] };
   window.PliegoAndroid = {
-    version: () => '0.18.0',
+    version: () => '0.18.1',
     setTheme: () => {},
     saveFile: () => JSON.stringify({ ok: true, name: 'archivo' }),
     openExternal: () => true,

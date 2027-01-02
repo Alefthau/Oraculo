@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Prueba E2E de «Añadir una carpeta» en el APK de Android (Pliego 0.18.0): la
+Prueba E2E de «Añadir una carpeta» en el APK de Android (Pliego 0.18.1): la
 corrección del fallo por el que, tras elegir una carpeta y sus subcarpetas, el
 diálogo se cerraba sin añadir nada.
 
@@ -183,7 +183,7 @@ BRIDGE_SCRIPT = """
     if (window.__pliegoFolderProgress) window.__pliegoFolderProgress(JSON.stringify(payload));
   };
   window.PliegoAndroid = {
-    version: () => '0.18.0',
+    version: () => '0.18.1',
     setTheme: () => {},
     saveFile: () => JSON.stringify({ ok: true, name: 'archivo' }),
     openExternal: () => true,

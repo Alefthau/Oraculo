@@ -173,7 +173,7 @@ public class MainActivity extends Activity {
     private final ExecutorService folderExecutor = Executors.newSingleThreadExecutor();
     private int folderTokenSeq = 0;
     private long lastBackPress = 0L;
-    private String versionName = "0.18.0";
+    private String versionName = "0.18.1";
     /** Ruta pedida por un widget; se aplica cuando la página ya está cargada. */
     private String pendingRoute;
     private boolean pageLoaded = false;

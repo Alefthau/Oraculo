@@ -82,50 +82,118 @@ export function getCollectionNamesForBook(bookId: string, collections: Collectio
   return collections.filter((collection) => collection.bookIds.includes(bookId)).map((collection) => collection.name);
 }
 
-function buildSearchHaystack(book: Book, lookup: LibraryLookup, collections: Collection[]): string {
-  return normalizeText(
-    [
-      book.title,
-      book.subtitle ?? '',
-      ...getAuthorNames(book, lookup),
-      book.publisher ?? '',
-      book.isbn ?? '',
-      book.publicationDate ?? '',
-      ...getTagNames(book, lookup),
-      ...getCollectionNamesForBook(book.id, collections),
-    ].join(' '),
-  );
+/**
+ * Un libro con su texto ya normalizado para buscar. Se calcula una sola vez
+ * por biblioteca (ver `buildSearchIndex`) y así cada búsqueda no repite la
+ * normalización de títulos, autorías, etiquetas y colecciones.
+ */
+export interface SearchIndexEntry {
+  book: Book;
+  /** Título normalizado (para la puntuación por relevancia). */
+  title: string;
+  /** Título, subtítulo, autoría, editorial, ISBN, fecha, etiquetas y colecciones, normalizados. */
+  haystack: string;
+  /** Nombres de autoría normalizados. */
+  authors: string[];
+  /** ISBN normalizado. */
+  isbn: string;
+}
+
+/** Índice de búsqueda de una biblioteca: un elemento por libro. */
+export type SearchIndex = SearchIndexEntry[];
+
+/** Nombres de colección a los que pertenece cada libro, sin repetir colecciones. */
+function getCollectionNamesByBook(collections: Collection[]): Map<string, string[]> {
+  const byBook = new Map<string, string[]>();
+  for (const collection of collections) {
+    const seen = new Set<string>();
+    for (const bookId of collection.bookIds) {
+      if (seen.has(bookId)) continue;
+      seen.add(bookId);
+      const names = byBook.get(bookId);
+      if (names) names.push(collection.name);
+      else byBook.set(bookId, [collection.name]);
+    }
+  }
+  return byBook;
+}
+
+/**
+ * Prepara el texto de cada libro para buscar: se llama una vez por biblioteca
+ * (libros, autoría, etiquetas o colecciones cambian) y no en cada consulta.
+ */
+export function buildSearchIndex(books: Book[], lookup: LibraryLookup, collections: Collection[] = []): SearchIndex {
+  const collectionNamesByBook = getCollectionNamesByBook(collections);
+  const entries: SearchIndex = new Array(books.length);
+  for (let i = 0; i < books.length; i += 1) {
+    const book = books[i];
+    const authorNames = getAuthorNames(book, lookup);
+    entries[i] = {
+      book,
+      title: normalizeText(book.title),
+      haystack: normalizeText(
+        [
+          book.title,
+          book.subtitle ?? '',
+          ...authorNames,
+          book.publisher ?? '',
+          book.isbn ?? '',
+          book.publicationDate ?? '',
+          ...getTagNames(book, lookup),
+          ...(collectionNamesByBook.get(book.id) ?? []),
+        ].join(' '),
+      ),
+      authors: authorNames.map((name) => normalizeText(name)),
+      isbn: normalizeText(book.isbn ?? ''),
+    };
+  }
+  return entries;
+}
+
+/** Orden alfabético en español, reutilizado: crear el colador en cada
+ *  comparación es mucho más lento que comparar con uno ya creado. */
+const spanishCollator = new Intl.Collator('es');
+
+/**
+ * Búsqueda global sobre un índice ya calculado: cada palabra de la consulta
+ * debe aparecer en el título, autor, editorial, ISBN, etiquetas o colecciones
+ * (sin distinguir mayúsculas ni tildes). Los resultados se ordenan por
+ * relevancia.
+ */
+export function searchBooksIndexed(index: SearchIndex, query: string): Book[] {
+  const tokens = normalizeText(query).split(' ').filter(Boolean);
+  if (tokens.length === 0) return [];
+
+  const scored: Array<{ book: Book; score: number }> = [];
+  for (const entry of index) {
+    if (!tokens.every((token) => entry.haystack.includes(token))) continue;
+
+    let score = 0;
+    for (const token of tokens) {
+      if (entry.title.startsWith(token)) score += 6;
+      else if (entry.title.includes(token)) score += 4;
+      if (entry.authors.some((name) => name.includes(token))) score += 3;
+      if (entry.isbn === token) score += 10;
+    }
+    if (entry.book.favorite) score += 0.5;
+    scored.push({ book: entry.book, score });
+  }
+
+  return scored
+    .sort((a, b) => b.score - a.score || spanishCollator.compare(a.book.title, b.book.title))
+    .map((entry) => entry.book);
 }
 
 /**
  * Búsqueda global: cada palabra de la consulta debe aparecer en el título,
  * autor, editorial, ISBN, etiquetas o colecciones (sin distinguir mayúsculas
  * ni tildes). Los resultados se ordenan por relevancia.
+ *
+ * Prepara el índice al vuelo; para varias consultas sobre la misma biblioteca
+ * conviene guardar `buildSearchIndex` y usar `searchBooksIndexed`.
  */
 export function searchBooks(books: Book[], query: string, lookup: LibraryLookup, collections: Collection[] = []): Book[] {
-  const tokens = normalizeText(query).split(' ').filter(Boolean);
-  if (tokens.length === 0) return [];
-
-  const scored: Array<{ book: Book; score: number }> = [];
-  for (const book of books) {
-    const title = normalizeText(book.title);
-    const haystack = buildSearchHaystack(book, lookup, collections);
-    if (!tokens.every((token) => haystack.includes(token))) continue;
-
-    let score = 0;
-    for (const token of tokens) {
-      if (title.startsWith(token)) score += 6;
-      else if (title.includes(token)) score += 4;
-      if (getAuthorNames(book, lookup).some((name) => normalizeText(name).includes(token))) score += 3;
-      if (normalizeText(book.isbn ?? '') === token) score += 10;
-    }
-    if (book.favorite) score += 0.5;
-    scored.push({ book, score });
-  }
-
-  return scored
-    .sort((a, b) => b.score - a.score || a.book.title.localeCompare(b.book.title, 'es'))
-    .map((entry) => entry.book);
+  return searchBooksIndexed(buildSearchIndex(books, lookup, collections), query);
 }
 
 export function filterBooks(books: Book[], filter: LibraryFilter, progressByBookId: ProgressByBook): Book[] {

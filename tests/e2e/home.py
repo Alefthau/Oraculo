@@ -40,7 +40,7 @@ OUT = Path(os.environ.get("FOLIO_CAPTURAS", str(ROOT / "capturas")))
 OUT.mkdir(parents=True, exist_ok=True)
 DESKTOP = {"width": 1440, "height": 900}
 MOBILE = {"width": 390, "height": 844}
-VERSION = "0.18.0"
+VERSION = "0.18.1"
 FAROS = "Cuaderno de faros"
 FAROS_AUTHOR = "Marta Salgado"
 
